@@ -104,12 +104,16 @@ if (Object.keys(ticketPaths).length === 0) {
 // Picks an analysis to read back, preferring a failed one.
 let failedPath: string | undefined;
 let anyPath: string | undefined;
+let projectPath: string | undefined;
+let projectListPath: string | undefined;
 for (const id of orgIds) {
   const projects = (await call(
     `/org/${id}/projects?page=0&entries_per_page=50`,
     cookie,
   )) as List;
   for (const project of projects.data) {
+    projectPath ??= `/org/${id}/projects/${project.id}`;
+    projectListPath ??= `/org/${id}/projects?page=0&entries_per_page=100&search_key=&sort_key=name&sort_direction=ASC`;
     for (const analysis of project.analyses ?? []) {
       const path = `/org/${id}/projects/${project.id}/analyses/${analysis.id}`;
       anyPath ??= path;
@@ -176,6 +180,19 @@ function redactProjectNames(value: unknown): unknown {
   return value;
 }
 
+// Replaces a project's own names and links, which can name private repositories.
+function redactProject(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactProject);
+  if (!value || typeof value !== "object") return value;
+  const project = value as Record<string, unknown>;
+  return {
+    ...project,
+    name: "example/project",
+    description: "example/project",
+    url: "",
+  };
+}
+
 const captures: Record<string, [string, string]> = {
   ...ticketPaths,
   "org-vulnerability": [
@@ -218,6 +235,22 @@ const captures: Record<string, [string, string]> = {
   // Needs an active hold on one of those updates.
   "held-updates": ["GET /org/:org/updates", `/org/${org}/updates?tab=held`],
 };
+
+// One project and the organization's project list, for the project page and the Updates filter.
+const projectCaptures: Record<string, [string, string]> = {
+  project: ["GET /org/:org/projects/:project", projectPath!],
+  "project-list": ["GET /org/:org/projects", projectListPath!],
+};
+for (const [name, [endpoint, path]] of Object.entries(projectCaptures)) {
+  const response = (await call(path, cookie)) as { data: unknown };
+  const file = join(dir, `${name}.json`);
+  const redacted = { ...response, data: redactProject(response.data) };
+  writeFileSync(
+    file,
+    `${JSON.stringify({ endpoint, response: redacted }, null, 2)}\n`,
+  );
+  process.stdout.write(`wrote ${file}\n`);
+}
 
 for (const [name, [endpoint, path]] of Object.entries(captures)) {
   const response = redactProjectNames(await call(path, cookie));

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Play } from "@lucide/vue";
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -30,6 +30,7 @@ async function fetch(): Promise<void> {
     const list = await repository.getUpdates({
       orgId: props.orgId,
       tab: UpdatesTab.Held,
+      projectId: props.projectId || undefined,
       handleBusinessErrors: true,
     });
     rows.value = list.rows;
@@ -40,17 +41,6 @@ async function fetch(): Promise<void> {
   }
 }
 onMounted(fetch);
-
-// The rows of the chosen project, showing only that project's commands.
-const shown = computed<AvailableUpdate[]>(() => {
-  if (!props.projectId) return rows.value;
-  return rows.value.flatMap((row) => {
-    const own = row.projects.filter((p) => p.project_id === props.projectId);
-    return own.length > 0
-      ? [{ ...row, projects: own, project_count: own.length }]
-      : [];
-  });
-});
 
 async function lift(row: AvailableUpdate): Promise<void> {
   const hold = row.hold!;
@@ -87,7 +77,7 @@ async function lift(row: AvailableUpdate): Promise<void> {
     <Skeleton v-for="i in 2" :key="i" class="h-20 w-full" />
   </div>
   <OwlEmptyState
-    v-else-if="shown.length === 0"
+    v-else-if="rows.length === 0"
     title="No held updates"
     description="Hold an update from the Eligible tab when it cannot be taken yet."
   />
@@ -96,7 +86,7 @@ async function lift(row: AvailableUpdate): Promise<void> {
     aria-label="Held updates"
     class="flex flex-col divide-y rounded-card border bg-card px-4"
   >
-    <UpdateRow v-for="row in shown" :key="row.key" :row="row">
+    <UpdateRow v-for="row in rows" :key="row.key" :row="row">
       <template #actions>
         <Button
           variant="outline"

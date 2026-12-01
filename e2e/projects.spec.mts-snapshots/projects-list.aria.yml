@@ -27,7 +27,9 @@
         - columnheader "Actions"
     - rowgroup:
       - row /example\/web-frontend GitHub JavaScript Completed Nov 2, \d+, 9:\d+ AM 2 analyses of example\/web-frontend Oct 3, \d+ New analysis of example\/web-frontend Results of example\/web-frontend Settings of example\/web-frontend Delete example\/web-frontend/:
-        - cell "example/web-frontend"
+        - cell "example/web-frontend":
+          - link "example/web-frontend":
+            - /url: /project/p-1
         - cell "GitHub"
         - cell "JavaScript"
         - cell /Completed Nov 2, \d+, 9:\d+ AM/
@@ -44,7 +46,9 @@
           - button "Settings of example/web-frontend"
           - button "Delete example/web-frontend"
       - 'row /example\/api-server GitLab Analysis failed Failed Nov 1, \d+, 9:\d+ AM Clone failed: not found 1 analysis of example\/api-server Oct 2, \d+ New analysis of example\/api-server Settings of example\/api-server Delete example\/api-server/':
-        - cell "example/api-server"
+        - cell "example/api-server":
+          - link "example/api-server":
+            - /url: /project/p-2
         - cell "GitLab"
         - cell "Analysis failed"
         - 'cell /Failed Nov 1, \d+, 9:\d+ AM Clone failed: not found/':
@@ -60,7 +64,9 @@
           - button "Settings of example/api-server"
           - button "Delete example/api-server"
       - row /Local archive Upload Not analysed Not analysed None Oct 1, \d+ New analysis of Local archive Settings of Local archive Delete Local archive/:
-        - cell "Local archive"
+        - cell "Local archive":
+          - link "Local archive":
+            - /url: /project/p-3
         - cell "Upload"
         - cell "Not analysed"
         - cell "Not analysed"

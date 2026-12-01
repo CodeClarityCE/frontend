@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import {
@@ -7,6 +7,10 @@ import {
   OwlEmptyState,
   PageHeading,
 } from "@/base_components/page";
+import {
+  ProjectRepository,
+  ProjectsSortInterface,
+} from "@/codeclarity_components/projects/project.repository";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
@@ -14,6 +18,7 @@ import { Skeleton } from "@/shadcn/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shadcn/ui/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
+import { SortDirection } from "@/utils/api/PaginatedRequestOptions";
 import { formatShortDate } from "@/utils/dateUtils";
 
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
@@ -55,6 +60,14 @@ const versionsAsOf = ref<string | null>(null);
 const loading = ref(true);
 const error = ref(false);
 
+// The project filter lives in the URL, so a reload or a shared link keeps it.
+const project = ref(
+  typeof route.query.project === "string" ? route.query.project : "",
+);
+watch(project, (id) => {
+  void router.replace({ query: { ...route.query, project: id || undefined } });
+});
+
 async function fetch(): Promise<void> {
   const orgId = userStore.getDefaultOrg?.id;
   if (!orgId || !auth.getAuthenticated) return;
@@ -66,6 +79,8 @@ async function fetch(): Promise<void> {
     const list = await repository.getUpdates({
       orgId,
       tab: requested,
+      // The API rates each row's impact and counts on that project alone.
+      projectId: project.value || undefined,
       handleBusinessErrors: true,
     });
     // A tab switched during the request gets its own response.
@@ -79,37 +94,31 @@ async function fetch(): Promise<void> {
     if (requested === tab.value) loading.value = false;
   }
 }
+// A new project changes the URL, which opens the page afresh with it.
 watch([() => userStore.getDefaultOrg?.id, tab], fetch, { immediate: true });
 
-// The project filter lives in the URL, so a reload or a shared link keeps it.
-const project = ref(
-  typeof route.query.project === "string" ? route.query.project : "",
-);
-watch(project, (id) => {
-  void router.replace({ query: { ...route.query, project: id || undefined } });
-});
-
-// Every project with an update, by name, for the filter.
-const projects = computed(() => {
-  const names = new Map<string, string>();
-  for (const row of rows.value) {
-    for (const p of row.projects) names.set(p.project_id, p.project_name);
+// The organization's projects by name, for the filter.
+const projects = ref<{ id: string; name: string }[]>([]);
+async function fetchProjects(): Promise<void> {
+  const orgId = userStore.getDefaultOrg?.id;
+  if (!orgId || !auth.getAuthenticated) return;
+  try {
+    const response = await new ProjectRepository().getProjects({
+      orgId,
+      pagination: { page: 0, entries_per_page: 100 },
+      search: { searchKey: "" },
+      sort: {
+        sortKey: ProjectsSortInterface.NAME,
+        sortDirection: SortDirection.ASC,
+      },
+      handleBusinessErrors: true,
+    });
+    projects.value = response.data.map((p) => ({ id: p.id, name: p.name }));
+  } catch {
+    // The filter then offers only All projects.
   }
-  return [...names.entries()]
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-});
-
-// The rows of the chosen project, showing only that project's commands.
-const shown = computed<AvailableUpdate[]>(() => {
-  if (!project.value) return rows.value;
-  return rows.value.flatMap((row) => {
-    const own = row.projects.filter((p) => p.project_id === project.value);
-    return own.length > 0
-      ? [{ ...row, projects: own, project_count: own.length }]
-      : [];
-  });
-});
+}
+watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
 </script>
 
 <template>
@@ -164,7 +173,7 @@ const shown = computed<AvailableUpdate[]>(() => {
           <Skeleton v-for="i in 3" :key="i" class="h-20 w-full" />
         </div>
         <OwlEmptyState
-          v-else-if="shown.length === 0"
+          v-else-if="rows.length === 0"
           :title="t.emptyTitle"
           :description="t.emptyDescription"
         />
@@ -173,7 +182,7 @@ const shown = computed<AvailableUpdate[]>(() => {
           :aria-label="t.list"
           class="flex flex-col divide-y rounded-card border bg-card px-4"
         >
-          <UpdateRow v-for="row in shown" :key="row.key" :row="row">
+          <UpdateRow v-for="row in rows" :key="row.key" :row="row">
             <template v-if="userStore.getDefaultOrg" #actions>
               <HoldUpdateAction
                 :org-id="userStore.getDefaultOrg.id"

@@ -211,6 +211,8 @@ export class DashboardPage {
   readonly projects: Locator;
   /** How often each endpoint was requested, by path below the organisation */
   readonly requests = new Map<string, number>();
+  /** Query strings of the Update next card's requests */
+  readonly updatesQueries: string[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -240,6 +242,8 @@ export class DashboardPage {
       /** Points of the trend, oldest first */
       trend?: unknown[];
       licenseDist?: Record<string, number>;
+      /** Rows of the Update next card */
+      updates?: unknown[];
     } = {},
   ): Promise<() => void> {
     await this.shell.signIn();
@@ -302,6 +306,17 @@ export class DashboardPage {
       if (path in dashboard) return fulfil(route, { data: dashboard[path] });
       if (path === "/vulnerabilities") return fulfil(route, vulnerabilities);
       if (path === "/remediations/fix-next") return fulfil(route, { data: [] });
+      if (path === "/updates") {
+        this.updatesQueries.push(new URL(route.request().url()).search);
+        return fulfil(route, {
+          status_code: 200,
+          status: "success",
+          data: {
+            rows: options.updates ?? [],
+            versions_as_of: "2026-11-30T06:00:00.000Z",
+          },
+        });
+      }
       if (path === "/freshness") {
         return fulfil(route, { data: { threshold_days: 14, projects: [] } });
       }

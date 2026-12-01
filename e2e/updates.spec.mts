@@ -67,6 +67,42 @@ test.describe("Updates list", () => {
 
     await updates.projectFilter.selectOption({ label: "All projects" });
     await expect(updates.rows()).toHaveCount(3);
+    expect(updates.requests).toEqual([
+      "?tab=eligible",
+      "?tab=eligible&project_id=proj-3",
+      // The reload
+      "?tab=eligible&project_id=proj-3",
+      "?tab=eligible",
+    ]);
+  });
+
+  test("a filtered row shows the impact and fixes the API rates for that project alone", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({
+      projectRows: {
+        "proj-1": [
+          availableUpdate(
+            "lodash",
+            "4.17.21",
+            [
+              updateProject("proj-1", "api-gateway", [
+                updateWorkspace(".", "lockfile", "npm update lodash"),
+              ]),
+            ],
+            { impact: "review", impact_reasons: ["minor_jump"] },
+          ),
+        ],
+      },
+    });
+    await updates.goto("/updates?project=proj-1");
+
+    const lodash = updates.row("lodash");
+    await expect(lodash.getByText("Review", { exact: true })).toBeVisible();
+    await expect(lodash.getByRole("link", { name: /Fixes/ })).toHaveCount(0);
+    await expect(lodash).toContainText("1 project");
+    await expect(updates.rows()).toHaveCount(1);
   });
 
   test("expanding a row shows each project's workspaces and copies a command", async ({

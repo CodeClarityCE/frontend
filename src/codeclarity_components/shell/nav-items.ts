@@ -67,7 +67,7 @@ export const navGroups: NavGroup[] = [
       {
         label: "Projects",
         icon: FolderGit2,
-        routes: ["projects", "analyses"],
+        routes: ["projects", "project", "analyses"],
         to: () => ({ name: "projects" }),
       },
       {

@@ -1,8 +1,19 @@
 import { type Locator, type Page } from "@playwright/test";
 
+import { projectList, updateProjects } from "./project-fixtures.mjs";
 import { ShellPage } from "./shell.page.mjs";
 
 const ORG = "org-123";
+
+// The rows as the API answers them for one project: that project's share of each row.
+function rowsOfProject(rows: unknown[], projectId: string): unknown[] {
+  return (rows as { projects: { project_id: string }[] }[]).flatMap((row) => {
+    const own = row.projects.filter((p) => p.project_id === projectId);
+    return own.length > 0
+      ? [{ ...row, projects: own, project_count: own.length }]
+      : [];
+  });
+}
 
 /** One workspace's share of a row, as the list endpoint returns it. */
 export function updateWorkspace(
@@ -285,9 +296,25 @@ export class UpdatesPage {
       held?: unknown[];
       fail?: boolean;
       versionsAsOf?: string | null;
+      /** Eligible rows by project id, as the API rates them for that project alone */
+      projectRows?: Record<string, unknown[]>;
+      /** The organization's projects */
+      projects?: Record<string, unknown>[];
     } = {},
   ): Promise<void> {
     await this.shell.signIn();
+    const projects = options.projects ?? updateProjects;
+    await this.page.route(`**/api/org/${ORG}/projects**`, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const id = /\/projects\/([^/]+)$/.exec(path)?.[1];
+      if (!id) return route.fulfill({ json: projectList(projects) });
+      const project = projects.find((p) => p.id === id);
+      return project
+        ? route.fulfill({
+            json: { status_code: 200, status: "success", data: project },
+          })
+        : route.fulfill({ status: 404, json: { status: "failure" } });
+    });
     const held = [...(options.held ?? sampleHeld)] as Record<string, unknown>[];
     await this.page.route(
       (url) => url.pathname.startsWith(`/api/org/${ORG}/updates/holds`),
@@ -318,10 +345,16 @@ export class UpdatesPage {
           held,
           too_new: options.tooNew ?? sampleTooNewUpdates,
         };
-        const rows =
-          byTab[url.searchParams.get("tab") ?? ""] ??
-          options.rows ??
-          sampleUpdates;
+        const tab = url.searchParams.get("tab") ?? "";
+        const all = byTab[tab] ?? options.rows ?? sampleUpdates;
+        const projectId = url.searchParams.get("project_id");
+        const projectRows =
+          tab === "eligible" && projectId
+            ? options.projectRows?.[projectId]
+            : undefined;
+        const rows = projectId
+          ? (projectRows ?? rowsOfProject(all, projectId))
+          : all;
         return route.fulfill({
           json: {
             status_code: 200,

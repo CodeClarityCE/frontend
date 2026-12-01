@@ -1,0 +1,33 @@
+{
+  "endpoint": "GET /org/:org/projects/:project",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": {
+      "id": "edb4c9e5-928a-4838-ac2c-cc6abafb2e7b",
+      "added_on": "2026-12-01T10:30:21.208Z",
+      "default_branch": "main",
+      "url": "",
+      "name": "example/project",
+      "description": "example/project",
+      "type": "FILE",
+      "minimum_release_age_days": null,
+      "files": [],
+      "added_by": {
+        "id": "3cd60fd5-ff6f-487f-8ca0-6e3ac0f50c0a",
+        "first_name": "Test",
+        "last_name": "User",
+        "handle": "c",
+        "email": "c@c.com",
+        "social": false,
+        "social_register_type": null,
+        "setup_done": true,
+        "activated": true,
+        "avatar_url": null,
+        "created_on": "2026-12-01T10:30:21.107Z",
+        "registration_verified": true,
+        "setup_temporary_conf": null
+      }
+    }
+  }
+}

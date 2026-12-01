@@ -1,0 +1,157 @@
+import { expect, test } from "@playwright/test";
+
+import { expectNoAxeViolations } from "./helpers/a11y.mjs";
+import { expectPageSweep } from "./helpers/page-sweep.mjs";
+import { describeOnAPhone } from "./helpers/phone.mjs";
+import { UpdatesPage } from "./pages/updates.page.mjs";
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1024 });
+});
+
+test.describe("Updates list", () => {
+  test("lists each eligible update with its target, versions and projects", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await expect(updates.heading).toHaveText("Updates");
+    await expect(page.getByRole("tab", { name: "Eligible" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(updates.rows()).toHaveCount(3);
+    await expect(updates.rows().getByRole("heading", { level: 3 })).toHaveText([
+      "lodash",
+      "express",
+      "monolog/monolog",
+    ]);
+
+    const lodash = updates.row("lodash");
+    await expect(lodash).toContainText("4.17.15, 4.17.19 to 4.17.21");
+    await expect(lodash).toContainText("Same major");
+    await expect(lodash).toContainText("2 projects");
+    const express = updates.row("express");
+    await expect(express).toContainText("4.18.0 to 5.1.0");
+    await expect(express).toContainText("Latest");
+    await expect(express).toContainText("Major");
+    await expect(updates.row("monolog/monolog")).toContainText("Packagist");
+    expect(updates.requests).toEqual(["?tab=eligible"]);
+
+    await expectNoAxeViolations(page);
+  });
+
+  test("the project filter keeps the rows of one project", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.rows()).toHaveCount(3);
+
+    await updates.projectFilter.selectOption({ label: "shop" });
+
+    await expect(updates.rows()).toHaveCount(1);
+    await expect(updates.rows().first()).toContainText("monolog/monolog");
+    await expect(page).toHaveURL(/\?project=proj-3$/);
+
+    // The filter survives a reload.
+    await page.reload();
+    await expect(updates.rows()).toHaveCount(1);
+    await expect(updates.projectFilter).toHaveValue("proj-3");
+
+    await updates.projectFilter.selectOption({ label: "All projects" });
+    await expect(updates.rows()).toHaveCount(3);
+  });
+
+  test("expanding a row shows each project's workspaces and copies a command", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    const lodash = updates.row("lodash");
+    const toggle = lodash.getByRole("button", {
+      name: "Projects and commands",
+    });
+
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    const web = lodash.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: "web-frontend" }),
+    });
+    await expect(web).toContainText("Manifest change");
+    await expect(web).toContainText("packages/ui");
+    await expect(web).toContainText("Lockfile only");
+    await expect(web).toContainText("Dev");
+    await expect(
+      lodash.getByRole("heading", { name: "api-gateway" }),
+    ).toBeVisible();
+
+    await lodash
+      .getByRole("button", {
+        name: "Copy lodash in web-frontend packages/ui command",
+      })
+      .click();
+
+    await expect(
+      lodash.getByRole("status").filter({ hasText: "Copied" }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      "npm update lodash --workspace packages/ui",
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test("says when there is nothing to update", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ rows: [] });
+    await updates.goto();
+
+    await expect(page.getByText("No updates to take")).toBeVisible();
+  });
+
+  test("offers a retry when the list cannot be loaded", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ fail: true });
+    await updates.goto();
+
+    await expect(
+      page.getByText("The available updates could not be loaded."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("the sidebar links to the page", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.shell.goto("/tickets");
+
+    await updates.shell.link("Updates").click();
+
+    await expect(page).toHaveURL(/\/updates$/);
+    await expect(updates.heading).toHaveText("Updates");
+  });
+});
+
+describeOnAPhone("On a phone", () => {
+  test("the updates list does not scroll sideways, expanded or not", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.rows()).toHaveCount(3);
+    await expectPageSweep(page);
+
+    await updates
+      .row("lodash")
+      .getByRole("button", { name: "Projects and commands" })
+      .click();
+    await expectPageSweep(page);
+  });
+});

@@ -206,6 +206,11 @@ const captures: Record<string, [string, string]> = {
     "GET /org/:org/projects/:project/analyses/:analysis",
     analysisPath,
   ],
+  // Needs a current analysis declaring a dependency with a newer eligible version.
+  "available-updates": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=eligible`,
+  ],
 };
 
 for (const [name, [endpoint, path]] of Object.entries(captures)) {

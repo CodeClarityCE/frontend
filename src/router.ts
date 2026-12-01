@@ -29,6 +29,7 @@ import SettingsView from "@/codeclarity_components/settings/SettingsView.vue";
 import ClickUpOAuthCallback from "@/codeclarity_components/tickets/integrations/ClickUpOAuthCallback.vue";
 import TicketsView from "@/codeclarity_components/tickets/TicketsView.vue";
 import TicketView from "@/codeclarity_components/tickets/TicketView.vue";
+import UpdatesView from "@/codeclarity_components/updates/UpdatesView.vue";
 import HelpView from "@/codeclarity_components/views/HelpView.vue";
 import NotFoundView from "@/codeclarity_components/views/NotFoundView.vue";
 import TermsView from "@/codeclarity_components/views/TermsView.vue";
@@ -193,6 +194,11 @@ const router = createRouter({
       name: "ticket",
       component: TicketView as Component,
       props: true,
+    },
+    {
+      path: "/updates",
+      name: "updates",
+      component: UpdatesView as Component,
     },
     {
       path: "/datasets/:page?",

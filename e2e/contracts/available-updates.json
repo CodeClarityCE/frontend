@@ -1,0 +1,63 @@
+{
+  "endpoint": "GET /org/:org/updates",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": {
+      "rows": [
+        {
+          "key": "package:npm:vitest:same_major:1.6.0",
+          "kind": "package",
+          "target_kind": "same_major",
+          "members": [
+            {
+              "package": "vitest",
+              "ecosystem": "npm",
+              "resolved_versions": ["1.1.0", "1.2.0"],
+              "target_version": "1.6.0",
+              "published_on": "2026-11-21T10:02:22.000Z",
+              "jump": "minor"
+            }
+          ],
+          "eligible_on": "2026-11-23T10:02:22.000Z",
+          "project_count": 1,
+          "projects": [
+            {
+              "project_id": "6ab3cf94-ed4e-4aaa-a6f4-5bdb00688921",
+              "project_name": "example/project",
+              "workspaces": [
+                {
+                  "workspace": ".",
+                  "resolved_version": "1.2.0",
+                  "constraint": "^1.0.0",
+                  "dev": true,
+                  "change": "lockfile",
+                  "command": "pnpm update vitest",
+                  "manifest_edit": null
+                },
+                {
+                  "workspace": "packages/app",
+                  "resolved_version": "1.2.0",
+                  "constraint": "1.2.0",
+                  "dev": false,
+                  "change": "manifest",
+                  "command": "pnpm add vitest@^1.6.0 --filter ./packages/app",
+                  "manifest_edit": null
+                },
+                {
+                  "workspace": "packages/lib",
+                  "resolved_version": "1.1.0",
+                  "constraint": "~1.1.0",
+                  "dev": true,
+                  "change": "manifest",
+                  "command": "pnpm add --save-dev vitest@^1.6.0 --filter ./packages/lib",
+                  "manifest_edit": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

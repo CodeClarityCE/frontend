@@ -14,6 +14,7 @@ export const routeSpecs: Record<string, string> = {
   clickupOAuthCallback: "tickets.spec.mts",
   tickets: "tickets.spec.mts",
   ticket: "tickets.spec.mts",
+  updates: "updates.spec.mts",
   datasets: "datasets.spec.mts",
   "datasets/add": "datasets.spec.mts",
   "datasets/detail": "datasets.spec.mts",

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import analysis from "./contracts/analysis.json" with { type: "json" };
 import authUser from "./contracts/auth-user.json" with { type: "json" };
+import availableUpdates from "./contracts/available-updates.json" with { type: "json" };
 import licensePolicy from "./contracts/license-policy.json" with { type: "json" };
 import licensePolicyList from "./contracts/license-policy-list.json" with { type: "json" };
 import members from "./contracts/members.json" with { type: "json" };
@@ -34,6 +35,7 @@ import {
 } from "./pages/results-status.page.mjs";
 import { ShellPage } from "./pages/shell.page.mjs";
 import { ticket, TicketsPage } from "./pages/tickets.page.mjs";
+import { UpdatesPage } from "./pages/updates.page.mjs";
 import { VulnerabilitiesPage } from "./pages/vulnerabilities.page.mjs";
 
 // Proves the shape check reports drift, on inline values only.
@@ -230,6 +232,19 @@ const contracts = [
       new OrgVulnerabilityPage(page).signIn({ notYetChecked: [notYetChecked] }),
     // Every dev project was analysed after its vulnerabilities were published.
     rules: { nullable: ["$.data.projects"] },
+  },
+  {
+    name: "available updates",
+    capture: availableUpdates,
+    path: "/api/org/org-123/updates?tab=eligible",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+    // Set only when the SBOM names no known package manager, or for pnpm overrides.
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+      ],
+    },
   },
 ];
 

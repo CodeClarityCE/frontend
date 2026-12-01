@@ -91,8 +91,9 @@ test.describe("Update groups section", () => {
       refuseGroup: {
         error_code: "UpdateGroupOverlap",
         error_message:
-          "The package eslint is already in the update group Linting.",
+          "The npm package eslint is already in the update group Linting.",
         package_name: "eslint",
+        ecosystem: "npm",
         group_name: "Linting",
       },
     });
@@ -105,7 +106,7 @@ test.describe("Update groups section", () => {
     await create.getByRole("button", { name: "Save group" }).click();
 
     await expect(create.getByRole("alert")).toHaveText(
-      "The package eslint is already in the update group Linting.",
+      "The npm package eslint is already in the update group Linting.",
     );
     await expect(create).toBeVisible();
   });

@@ -85,7 +85,7 @@ export function groupUpdate(
 ): Record<string, unknown> {
   const kind = overrides.target_kind ?? "same_major";
   return {
-    key: `group:${groupId}:${kind}:${members.map((m) => `npm/${m.package}@${m.target}`).join(",")}`,
+    key: `group:${groupId}:npm:${kind}:${members.map((m) => `npm/${m.package}@${m.target}`).join(",")}`,
     kind: "group",
     update_group_id: groupId,
     update_group_name: name,

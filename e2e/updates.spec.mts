@@ -107,6 +107,41 @@ test.describe("Updates list", () => {
     await expectNoAxeViolations(page);
   });
 
+  test("shows each row's impact level with its reasons, changelog and the vulnerabilities it fixes", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    const express = updates.row("express");
+    await expect(express.getByText("High impact")).toBeVisible();
+    await expect(
+      express.getByRole("list", { name: "Impact reasons" }),
+    ).toHaveText(["Prod major jump", "Licence change"].join(""));
+    await expect(
+      express.getByRole("link", { name: "express changelog" }),
+    ).toHaveAttribute("href", "https://expressjs.com");
+    await expect(express.getByRole("link", { name: /Fixes/ })).toHaveCount(0);
+
+    const monolog = updates.row("monolog/monolog");
+    await expect(monolog.getByText("Review", { exact: true })).toBeVisible();
+    await expect(monolog).toContainText("New dependencies: psr/log");
+
+    const lodash = updates.row("lodash");
+    await expect(lodash.getByText("Low impact")).toBeVisible();
+    await expect(
+      lodash.getByRole("link", { name: "lodash changelog" }),
+    ).toHaveAttribute("href", "https://github.com/lodash/lodash/releases");
+    const fixes = lodash.getByRole("link", { name: "Fixes 2 vulnerabilities" });
+    await expect(fixes).toHaveAttribute(
+      "href",
+      "/org/org-123/vulnerabilities/CVE-2021-23337",
+    );
+
+    await expectNoAxeViolations(page);
+  });
+
   test("says when there is nothing to update", async ({ page }) => {
     const updates = new UpdatesPage(page);
     await updates.signIn({ rows: [] });

@@ -55,6 +55,10 @@
   - paragraph: A project whose current analysis is older than this is flagged on the dashboard, since newer vulnerabilities are not checked in it yet.
   - spinbutton "Stale after (days)": /\d+/
   - button "Save"
+  - text: Minimum release age (days)
+  - paragraph: A newer version waits this long after it is published before Updates offers it. Projects can override it. Fix next never waits.
+  - spinbutton "Minimum release age (days)": /\d+/
+  - button "Save"
   - heading "Leave or delete" [level=2]
   - paragraph: These actions affect your access, and deleting cannot be undone.
   - paragraph: Leave this organisation. You lose access to its projects.

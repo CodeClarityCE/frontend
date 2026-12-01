@@ -356,7 +356,7 @@ test.describe("Updates list signals", () => {
 });
 
 test.describe("Updates list install scripts", () => {
-  test("names new install scripts among a row's impact reasons", async ({
+  test("names new install scripts among a row's impact reasons, with lower ones after", async ({
     page,
   }) => {
     const updates = new UpdatesPage(page);
@@ -370,7 +370,7 @@ test.describe("Updates list install scripts", () => {
               updateWorkspace(".", "lockfile", "npm update esbuild"),
             ]),
           ],
-          { impact: "high", impact_reasons: ["install_scripts"] },
+          { impact: "high", impact_reasons: ["install_scripts", "dev_only"] },
         ),
       ],
     });
@@ -379,8 +379,10 @@ test.describe("Updates list install scripts", () => {
     const esbuild = updates.row("esbuild");
     await expect(esbuild.getByText("High impact")).toBeVisible();
     await expect(
-      esbuild.getByRole("list", { name: "Impact reasons" }),
-    ).toHaveText("New install scripts");
+      esbuild
+        .getByRole("list", { name: "Impact reasons" })
+        .getByRole("listitem"),
+    ).toHaveText(["New install scripts", "Dev only"]);
     await expectNoAxeViolations(page);
   });
 });

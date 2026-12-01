@@ -23,8 +23,8 @@ import { formatShortDate } from "@/utils/dateUtils";
 
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
-import { type AvailableUpdate, UpdatesTab } from "../updates.entity";
-import { UpdatesRepository } from "../updates.repository";
+import { useUpdatesList } from "../composables/useUpdatesList";
+import { UpdatesTab } from "../updates.entity";
 
 import HeldUpdates from "./HeldUpdates.vue";
 
@@ -32,7 +32,6 @@ const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 const auth = useAuthStore();
-const repository = new UpdatesRepository();
 
 // Each list tab with its empty state; the Held tab lists its own rows.
 const TABS = [
@@ -55,11 +54,6 @@ const TABS = [
 ];
 const tab = ref<UpdatesTab>(UpdatesTab.Eligible);
 
-const rows = ref<AvailableUpdate[]>([]);
-const versionsAsOf = ref<string | null>(null);
-const loading = ref(true);
-const error = ref(false);
-
 // The project filter lives in the URL, so a reload or a shared link keeps it.
 const project = ref(
   typeof route.query.project === "string" ? route.query.project : "",
@@ -68,32 +62,14 @@ watch(project, (id) => {
   void router.replace({ query: { ...route.query, project: id || undefined } });
 });
 
-async function fetch(): Promise<void> {
+// A tab switched during a request gets its own response; the Held tab loads its own rows.
+const { rows, versionsAsOf, loading, error, fetch } = useUpdatesList(() => {
   const orgId = userStore.getDefaultOrg?.id;
-  if (!orgId || !auth.getAuthenticated) return;
-  const requested = tab.value;
-  if (requested === UpdatesTab.Held) return;
-  loading.value = true;
-  error.value = false;
-  try {
-    const list = await repository.getUpdates({
-      orgId,
-      tab: requested,
-      // The API rates each row's impact and counts on that project alone.
-      projectId: project.value || undefined,
-      handleBusinessErrors: true,
-    });
-    // A tab switched during the request gets its own response.
-    if (requested === tab.value) {
-      rows.value = list.rows;
-      versionsAsOf.value = list.versions_as_of;
-    }
-  } catch {
-    if (requested === tab.value) error.value = true;
-  } finally {
-    if (requested === tab.value) loading.value = false;
-  }
-}
+  if (!orgId || !auth.getAuthenticated || tab.value === UpdatesTab.Held)
+    return null;
+  // The API rates each row's impact and counts on that project alone.
+  return { orgId, tab: tab.value, projectId: project.value || undefined };
+});
 // A new project changes the URL, which opens the page afresh with it.
 watch([() => userStore.getDefaultOrg?.id, tab], fetch, { immediate: true });
 

@@ -21,6 +21,7 @@ import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
+import { useSubmitErrors } from "../composables/useSubmitErrors";
 import { majorLine } from "../major-line";
 import {
   type AvailableUpdate,
@@ -44,7 +45,7 @@ const bound = ref<HoldBoundKind>(HoldBoundKind.Version);
 const until = ref("");
 const reason = ref("");
 const link = ref("");
-const submitted = ref(false);
+const { submitted, shown } = useSubmitErrors();
 const busy = ref(false);
 
 const label = computed(() => rowLabel(props.row));
@@ -99,9 +100,6 @@ const linkError = computed(() => {
     return "Enter an http or https link";
   }
 });
-
-const shown = (error: string | undefined): string | undefined =>
-  submitted.value ? error : undefined;
 
 async function submit(): Promise<void> {
   submitted.value = true;

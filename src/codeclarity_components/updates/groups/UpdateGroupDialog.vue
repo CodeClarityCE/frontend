@@ -18,6 +18,7 @@ import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
+import { useSubmitErrors } from "../composables/useSubmitErrors";
 import type { UpdateGroup, UpdateGroupBody } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
 
@@ -36,7 +37,7 @@ const id = useId();
 
 const name = ref("");
 const patterns = ref("");
-const submitted = ref(false);
+const { submitted, shown } = useSubmitErrors();
 const busy = ref(false);
 // The API's refusal, such as a package another group already claims.
 const refusal = ref<string>();
@@ -70,8 +71,6 @@ const patternsError = computed(() => {
     ? undefined
     : "Patterns hold package name characters, * and ? only";
 });
-const shown = (error: string | undefined): string | undefined =>
-  submitted.value ? error : undefined;
 
 async function submit(): Promise<void> {
   submitted.value = true;

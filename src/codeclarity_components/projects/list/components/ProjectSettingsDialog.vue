@@ -3,6 +3,10 @@ import { ref, watch } from "vue";
 
 import type { Project } from "@/codeclarity_components/projects/project.entity";
 import { ProjectRepository } from "@/codeclarity_components/projects/project.repository";
+import {
+  parseReleaseAge,
+  releaseAgeSaveError,
+} from "@/codeclarity_components/updates/release-age";
 import { Button } from "@/shadcn/ui/button";
 import {
   Dialog,
@@ -14,8 +18,6 @@ import {
 } from "@/shadcn/ui/dialog";
 import { Input } from "@/shadcn/ui/input";
 import { useAuthStore } from "@/stores/auth";
-import { APIErrors } from "@/utils/api/ApiErrors";
-import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
 // A project's settings: its own minimum release age, or the organization's when empty.
@@ -44,10 +46,8 @@ watch(
 );
 
 async function save(): Promise<void> {
-  const text = String(value.value ?? "").trim();
-  const days = text === "" ? null : Number(text);
-  invalid.value =
-    days !== null && (!Number.isInteger(days) || days < 0 || days > 365);
+  const days = parseReleaseAge(value.value);
+  invalid.value = Number.isNaN(days);
   if (invalid.value || !authStore.getAuthenticated || saving.value) return;
   saving.value = true;
   try {
@@ -65,12 +65,7 @@ async function save(): Promise<void> {
     emit("changed");
     open.value = false;
   } catch (err) {
-    errorToast(
-      err instanceof BusinessLogicError &&
-        err.error_code === APIErrors.NotAuthorized
-        ? "You do not have permission to change this setting"
-        : "The setting could not be saved",
-    );
+    errorToast(releaseAgeSaveError(err));
   } finally {
     saving.value = false;
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { watch } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -10,40 +10,19 @@ import { useUserStore } from "@/stores/user";
 
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
-import { type AvailableUpdate, UpdatesTab } from "../updates.entity";
-import { UpdatesRepository } from "../updates.repository";
+import { useUpdatesList } from "../composables/useUpdatesList";
+import { UpdatesTab } from "../updates.entity";
 
 // One project's eligible updates; the API rates each row on that project alone.
 const props = defineProps<{ projectId: string }>();
 
 const userStore = useUserStore();
 const auth = useAuthStore();
-const repository = new UpdatesRepository();
-
-const rows = ref<AvailableUpdate[]>([]);
-const loading = ref(true);
-const error = ref(false);
-
-async function fetch(): Promise<void> {
+const { rows, loading, error, fetch } = useUpdatesList(() => {
   const orgId = userStore.getDefaultOrg?.id;
-  if (!orgId || !auth.getAuthenticated) return;
-  const requested = props.projectId;
-  loading.value = true;
-  error.value = false;
-  try {
-    const list = await repository.getUpdates({
-      orgId,
-      tab: UpdatesTab.Eligible,
-      projectId: requested,
-      handleBusinessErrors: true,
-    });
-    if (requested === props.projectId) rows.value = list.rows;
-  } catch {
-    if (requested === props.projectId) error.value = true;
-  } finally {
-    if (requested === props.projectId) loading.value = false;
-  }
-}
+  if (!orgId || !auth.getAuthenticated) return null;
+  return { orgId, tab: UpdatesTab.Eligible, projectId: props.projectId };
+});
 watch([() => userStore.getDefaultOrg?.id, () => props.projectId], fetch, {
   immediate: true,
 });

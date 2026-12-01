@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
-
+import { useUpdatesList } from "@/codeclarity_components/updates/composables/useUpdatesList";
 import {
   type AvailableUpdate,
   ImpactLevel,
   ImpactLevelLabels,
   UpdatesTab,
 } from "@/codeclarity_components/updates/updates.entity";
-import { UpdatesRepository } from "@/codeclarity_components/updates/updates.repository";
 import { Badge, type BadgeVariants } from "@/shadcn/ui/badge";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
@@ -20,31 +18,11 @@ const SHOWN = 5;
 // The organization's newest eligible updates, with their impact level.
 const authStore = useAuthStore();
 const userStore = useUserStore();
-const repository = new UpdatesRepository();
-
-const rows = ref<AvailableUpdate[]>([]);
-const loading = ref(true);
-const error = ref(false);
-
-async function fetch(): Promise<void> {
+const { rows, loading, error, fetch } = useUpdatesList(() => {
   const orgId = userStore.getDefaultOrg?.id;
-  if (!orgId || !authStore.getAuthenticated) return;
-  loading.value = true;
-  error.value = false;
-  try {
-    const list = await repository.getUpdates({
-      orgId,
-      tab: UpdatesTab.Eligible,
-      limit: SHOWN,
-      handleBusinessErrors: true,
-    });
-    rows.value = list.rows;
-  } catch {
-    error.value = true;
-  } finally {
-    loading.value = false;
-  }
-}
+  if (!orgId || !authStore.getAuthenticated) return null;
+  return { orgId, tab: UpdatesTab.Eligible, limit: SHOWN };
+});
 void fetch();
 
 const LEVEL_VARIANTS: Record<ImpactLevel, BadgeVariants["variant"]> = {

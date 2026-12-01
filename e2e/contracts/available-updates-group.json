@@ -6,7 +6,7 @@
     "data": {
       "rows": [
         {
-          "key": "group:9ea2745b-5c41-42c4-b2f3-0f7197fb8ee2:latest:npm/@typescript-eslint/parser@7.0.0,npm/eslint@9.0.0",
+          "key": "group:9ea2745b-5c41-42c4-b2f3-0f7197fb8ee2:npm:latest:npm/@typescript-eslint/parser@7.0.0,npm/eslint@9.0.0",
           "kind": "group",
           "update_group_id": "9ea2745b-5c41-42c4-b2f3-0f7197fb8ee2",
           "update_group_name": "Linting",

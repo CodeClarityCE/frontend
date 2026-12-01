@@ -3,7 +3,12 @@ import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./helpers/a11y.mjs";
 import { expectPageSweep } from "./helpers/page-sweep.mjs";
 import { describeOnAPhone } from "./helpers/phone.mjs";
-import { UpdatesPage } from "./pages/updates.page.mjs";
+import {
+  availableUpdate,
+  updateProject,
+  UpdatesPage,
+  updateWorkspace,
+} from "./pages/updates.page.mjs";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1024 });
@@ -153,5 +158,74 @@ describeOnAPhone("On a phone", () => {
       .getByRole("button", { name: "Projects and commands" })
       .click();
     await expectPageSweep(page);
+  });
+});
+
+test.describe("Updates list signals", () => {
+  const rows = [
+    availableUpdate(
+      "lodash",
+      "4.17.21",
+      [
+        updateProject(
+          "proj-1",
+          "api-gateway",
+          [updateWorkspace(".", "lockfile", "npm update lodash")],
+          { stale: true },
+        ),
+        updateProject("proj-2", "web-frontend", [
+          updateWorkspace(".", "lockfile", "npm update lodash"),
+        ]),
+      ],
+      { is_new: true, done_count: 3, total_count: 5 },
+    ),
+    availableUpdate(
+      "express",
+      "4.19.0",
+      [
+        updateProject("proj-2", "web-frontend", [
+          updateWorkspace(".", "lockfile", "npm update express"),
+        ]),
+      ],
+      { eligible_on: "2026-11-20T09:00:00.000Z" },
+    ),
+  ];
+
+  test("shows done counts, the new badge, stale projects and the versions date", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ rows, versionsAsOf: "2026-11-30T06:00:00.000Z" });
+    await updates.goto();
+
+    await expect(page.getByText("Versions as of Nov 30, 2026")).toBeVisible();
+    const lodash = updates.row("lodash");
+    await expect(lodash).toContainText("3 of 5 projects done");
+    await expect(lodash.getByText("New", { exact: true })).toBeVisible();
+    await expect(lodash).toContainText("1 stale project");
+    const express = updates.row("express");
+    await expect(express).toContainText("0 of 1 projects done");
+    await expect(express.getByText("New", { exact: true })).toHaveCount(0);
+    await expect(express.getByText(/stale/i)).toHaveCount(0);
+
+    await lodash.getByRole("button", { name: "Projects and commands" }).click();
+    const gateway = lodash.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: "api-gateway" }),
+    });
+    const web = lodash.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: "web-frontend" }),
+    });
+    await expect(gateway.getByText("Stale", { exact: true })).toBeVisible();
+    await expect(web.getByText("Stale", { exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test("says when the versions were never fetched", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ rows, versionsAsOf: null });
+    await updates.goto();
+
+    await expect(updates.rows()).toHaveCount(2);
+    await expect(page.getByText(/Versions as of/)).toHaveCount(0);
   });
 });

@@ -71,6 +71,8 @@ export interface AvailableUpdateProject {
   project_id: string;
   project_name: string;
   workspaces: AvailableUpdateWorkspace[];
+  /** Its current analysis is older than the organization's freshness threshold */
+  stale: boolean;
 }
 
 /** One update across the organization's projects. */
@@ -82,9 +84,17 @@ export interface AvailableUpdate {
   eligible_on: string;
   project_count: number;
   projects: AvailableUpdateProject[];
+  /** Became eligible in the last 24 hours */
+  is_new: boolean;
+  /** Projects declaring the package that already resolve the target or later */
+  done_count: number;
+  /** Projects declaring the package, done or not */
+  total_count: number;
 }
 
 export interface AvailableUpdatesList {
   /** Newest eligibility date first */
   rows: AvailableUpdate[];
+  /** The oldest registry fetch among the packages read; null when none was fetched */
+  versions_as_of: string | null;
 }

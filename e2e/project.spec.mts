@@ -104,7 +104,7 @@ test.describe("Project page", () => {
     await page.getByRole("button", { name: "Settings" }).click();
 
     await expect(
-      page.getByRole("dialog", { name: "Settings of api-gateway" }),
+      page.getByRole("dialog", { name: "Settings for api-gateway" }),
     ).toBeVisible();
   });
 

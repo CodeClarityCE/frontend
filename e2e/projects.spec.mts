@@ -370,7 +370,7 @@ test.describe("Projects list", () => {
       page.getByRole("button", { name: "2 analyses of example/web-frontend" }),
       page.getByRole("link", { name: "New analysis of example/web-frontend" }),
       page.getByRole("link", { name: "Results of example/web-frontend" }),
-      page.getByRole("button", { name: "Settings of example/web-frontend" }),
+      page.getByRole("button", { name: "Settings for example/web-frontend" }),
       page.getByRole("button", { name: "Delete example/web-frontend" }),
     ]) {
       await page.keyboard.press("Tab");
@@ -1007,10 +1007,10 @@ test.describe("Project settings", () => {
     await projects.gotoList();
 
     await page
-      .getByRole("button", { name: "Settings of example/api-server" })
+      .getByRole("button", { name: "Settings for example/api-server" })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: "Settings of example/api-server",
+      name: "Settings for example/api-server",
     });
     const field = dialog.getByRole("spinbutton", {
       name: "Minimum release age (days)",
@@ -1035,7 +1035,7 @@ test.describe("Project settings", () => {
     await expect(dialog).toBeHidden();
 
     await page
-      .getByRole("button", { name: "Settings of example/api-server" })
+      .getByRole("button", { name: "Settings for example/api-server" })
       .click();
     const cleared = page.waitForRequest((r) => r.method() === "PATCH");
     await dialog
@@ -1046,6 +1046,20 @@ test.describe("Project settings", () => {
       minimum_release_age_days: null,
     });
     await axe(page);
+  });
+
+  test("an admin's row keeps one button named after its analyses", async ({
+    page,
+  }) => {
+    const projects = new ProjectsPage(page);
+    await projects.signIn();
+    await projects.gotoList();
+
+    // The real-stack journeys find the analyses count by this name.
+    const row = projects.rows().filter({ hasText: "example/web-frontend" });
+    await expect(
+      row.getByRole("button", { name: /of example\/web-frontend$/ }),
+    ).toHaveText("2 analyses");
   });
 
   test("a member who is not an admin sees no project settings", async ({
@@ -1060,7 +1074,7 @@ test.describe("Project settings", () => {
     await expect(projects.rows()).toHaveCount(3);
 
     await expect(
-      page.getByRole("button", { name: /^Settings of / }),
+      page.getByRole("button", { name: /^Settings for / }),
     ).toHaveCount(0);
   });
 });

@@ -386,7 +386,7 @@ onUnmounted(() => clearTimeout(pollTimer));
             v-if="canEditSettings"
             variant="ghost"
             size="icon-sm"
-            :aria-label="`Settings of ${row.name}`"
+            :aria-label="`Settings for ${row.name}`"
             @click="settingsOf = row"
           >
             <Settings2 aria-hidden="true" />

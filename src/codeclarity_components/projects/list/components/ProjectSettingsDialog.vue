@@ -81,7 +81,7 @@ async function save(): Promise<void> {
         @submit.prevent="() => void save()"
       >
         <DialogHeader>
-          <DialogTitle>Settings of {{ project.name }}</DialogTitle>
+          <DialogTitle>Settings for {{ project.name }}</DialogTitle>
           <DialogDescription>
             Settings that apply to this project only.
           </DialogDescription>

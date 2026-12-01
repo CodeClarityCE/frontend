@@ -17,7 +17,13 @@ import {
 const props = defineProps<{ row: AvailableUpdate }>();
 
 const userStore = useUserStore();
-const member = computed(() => props.row.members[0]!);
+// A group row links each member's changelog; new dependencies are listed once.
+const changelogs = computed(() =>
+  props.row.members.filter((m) => m.changelog_url),
+);
+const newDependencies = computed(() => [
+  ...new Set(props.row.members.flatMap((m) => m.new_dependencies)),
+]);
 
 const LEVEL_VARIANTS: Record<ImpactLevel, BadgeVariants["variant"]> = {
   [ImpactLevel.High]: "destructive",
@@ -56,20 +62,24 @@ const fixesLabel = computed(() =>
       >{{ fixesLabel }}</RouterLink
     >
     <a
-      v-if="member.changelog_url"
-      :href="member.changelog_url"
+      v-for="member in changelogs"
+      :key="member.package"
+      :href="member.changelog_url!"
       target="_blank"
       rel="noopener noreferrer"
       class="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
     >
-      <span class="sr-only">{{ member.package }}</span> Changelog
+      <span :class="{ 'sr-only': row.members.length === 1 }">{{
+        member.package
+      }}</span>
+      Changelog
       <ExternalLink aria-hidden="true" class="size-3" />
     </a>
   </div>
   <p
-    v-if="member.new_dependencies.length > 0"
+    v-if="newDependencies.length > 0"
     class="text-xs break-all text-muted-foreground"
   >
-    New dependencies: {{ member.new_dependencies.join(", ") }}
+    New dependencies: {{ newDependencies.join(", ") }}
   </p>
 </template>

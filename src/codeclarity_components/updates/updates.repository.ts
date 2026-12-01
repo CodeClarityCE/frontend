@@ -6,8 +6,12 @@ import {
 import type {
   AvailableUpdatesList,
   NewUpdateHold,
+  UpdateGroup,
+  UpdateGroupBody,
   UpdatesTab,
 } from "./updates.entity";
+
+type OrgRequest = AuthRepoMethodGetRequestOptions & { orgId: string };
 
 export interface GetUpdatesOptions extends AuthRepoMethodGetRequestOptions {
   orgId: string;
@@ -63,6 +67,59 @@ export class UpdatesRepository extends BaseRepository {
       data: {},
       url: this.buildUrl(
         `/org/${options.orgId}/updates/holds/${options.holdId}`,
+      ),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+  }
+
+  /** The organization's update groups, oldest first; admins only. */
+  async getGroups(options: OrgRequest): Promise<UpdateGroup[]> {
+    const response = await this.getRequest<{ data: UpdateGroup[] }>({
+      url: this.buildUrl(`/org/${options.orgId}/updates/groups`),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+    return response.data;
+  }
+
+  /** Creates a group; returns its id. */
+  async createGroup(
+    options: OrgRequest & { data: UpdateGroupBody },
+  ): Promise<string> {
+    const response = await this.postRequest<{ id: string }, UpdateGroupBody>({
+      data: options.data,
+      url: this.buildUrl(`/org/${options.orgId}/updates/groups`),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+    return response.id;
+  }
+
+  /** Saves a group's name and patterns. */
+  async updateGroup(
+    options: OrgRequest & { groupId: string; data: UpdateGroupBody },
+  ): Promise<void> {
+    await this.patchRequest<unknown, UpdateGroupBody>({
+      data: options.data,
+      url: this.buildUrl(
+        `/org/${options.orgId}/updates/groups/${options.groupId}`,
+      ),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+  }
+
+  /** Deletes a group and its holds. */
+  async deleteGroup(options: OrgRequest & { groupId: string }): Promise<void> {
+    await this.deleteRequest<unknown, Record<string, never>>({
+      data: {},
+      url: this.buildUrl(
+        `/org/${options.orgId}/updates/groups/${options.groupId}`,
       ),
       handleBusinessErrors: options.handleBusinessErrors,
       handleHTTPErrors: options.handleHTTPErrors,

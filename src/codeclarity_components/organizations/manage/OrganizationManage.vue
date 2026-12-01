@@ -31,6 +31,7 @@ import {
   orgSettingsSubItems,
   orgSettingsSubItemTarget,
 } from "@/codeclarity_components/shell/nav-items";
+import UpdateGroupsSetting from "@/codeclarity_components/updates/groups/UpdateGroupsSetting.vue";
 import router from "@/router";
 import {
   Accordion,
@@ -295,6 +296,19 @@ function afterAction(): void {
             :org-id="orgInfo.id"
             :days="orgInfo.minimum_release_age_days ?? 2"
           />
+        </CardContent>
+      </Card>
+
+      <Card v-if="isAdmin" class="rounded-card shadow-card">
+        <CardHeader>
+          <h2
+            class="text-lg font-semibold leading-none tracking-tight text-foreground-strong"
+          >
+            Update groups
+          </h2>
+        </CardHeader>
+        <CardContent>
+          <UpdateGroupsSetting :org-id="orgInfo.id" />
         </CardContent>
       </Card>
 

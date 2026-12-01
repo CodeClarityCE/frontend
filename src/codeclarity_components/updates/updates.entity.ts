@@ -9,6 +9,8 @@ export enum UpdatesTab {
 /** What a row of the list updates. */
 export enum UpdateRowKind {
   Package = "package",
+  /** The packages of an update group, taken together */
+  Group = "group",
 }
 
 export enum UpdateEcosystem {
@@ -101,6 +103,8 @@ export interface AvailableUpdateMember {
 /** How one workspace of a project takes the update. */
 export interface AvailableUpdateWorkspace {
   workspace: string;
+  /** The package the command updates; a group row has one entry per member */
+  package: string;
   resolved_version: string;
   constraint: string | null;
   dev: boolean;
@@ -134,6 +138,13 @@ export enum HoldBoundKind {
   Date = "date",
 }
 
+/** The target a group hold holds for one member of the group. */
+export interface HeldMemberVersion {
+  package: string;
+  ecosystem: UpdateEcosystem;
+  version: string;
+}
+
 /** An active hold, as the Held tab shows it. */
 export interface UpdateHold {
   id: string;
@@ -143,7 +154,11 @@ export interface UpdateHold {
   package: string | null;
   ecosystem: UpdateEcosystem | null;
   update_group_id: string | null;
-  held_version: string;
+  update_group_name: string | null;
+  /** The held target of a package hold; null for a group hold */
+  held_version: string | null;
+  /** The held target of each member of a group hold; null for a package hold */
+  held_versions: HeldMemberVersion[] | null;
   bound_kind: HoldBoundKind;
   /** Set only for a date bound */
   bound_date: string | null;
@@ -154,24 +169,27 @@ export interface UpdateHold {
   created_on: string;
 }
 
-/** A hold to place on the update of a package. */
-export interface NewUpdateHold {
-  package: string;
-  ecosystem: UpdateEcosystem;
+/** A hold to place on the update of a package, or of a whole update group. */
+export type NewUpdateHold = (
+  | { package: string; ecosystem: UpdateEcosystem; held_version: string }
+  | { update_group_id: string; held_versions: HeldMemberVersion[] }
+) & {
   /** Every project of the organization when absent */
   project_id?: string;
-  held_version: string;
   bound_kind: HoldBoundKind;
   /** ISO date, for a date bound */
   bound_date?: string;
   reason: string;
   external_url?: string;
-}
+};
 
 /** One update across the organization's projects. */
 export interface AvailableUpdate {
   key: string;
   kind: UpdateRowKind;
+  /** The update group of a group row; null for a package row */
+  update_group_id: string | null;
+  update_group_name: string | null;
   target_kind: UpdateTargetKind;
   members: AvailableUpdateMember[];
   eligible_on: string;
@@ -201,4 +219,35 @@ export interface AvailableUpdatesList {
   rows: AvailableUpdate[];
   /** The oldest registry fetch among the packages read; null when none was fetched */
   versions_as_of: string | null;
+}
+
+/** Packages an organization updates together, by package name patterns. */
+export interface UpdateGroup {
+  id: string;
+  name: string;
+  /** Glob-style: "*" matches any run of characters, "?" one */
+  patterns: string[];
+  /** Null once the author's account is deleted */
+  created_by_name: string | null;
+  created_on: string;
+  updated_on: string;
+}
+
+/** What creating or editing a group saves. */
+export interface UpdateGroupBody {
+  name: string;
+  patterns: string[];
+}
+
+/** What a row is named by: its update group, else its package. */
+export function rowName(row: AvailableUpdate): string {
+  return row.update_group_name ?? row.members[0]!.package;
+}
+
+/** A row in a few words: "lodash 4.17.21", or "Linting same major" for an update group. */
+export function rowLabel(row: AvailableUpdate): string {
+  const member = row.members[0]!;
+  return row.update_group_name
+    ? `${row.update_group_name} ${UpdateTargetKindLabels[row.target_kind].toLowerCase()}`
+    : `${member.package} ${member.target_version}`;
 }

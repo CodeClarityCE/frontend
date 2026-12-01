@@ -49,6 +49,72 @@ export function updateProject(
   };
 }
 
+// Names the package on each workspace that does not name one.
+function withPackage(
+  projects: Record<string, unknown>[],
+  pkg: string,
+): Record<string, unknown>[] {
+  return projects.map((project) => ({
+    ...project,
+    workspaces: (project["workspaces"] as Record<string, unknown>[]).map(
+      (ws) => ({ package: pkg, ...ws }),
+    ),
+  }));
+}
+
+/** One member of a group row: a package with its versions. */
+export interface GroupMember {
+  package: string;
+  resolved: string;
+  target: string;
+  jump?: "major" | "minor" | "patch";
+}
+
+/** An update group row of the Updates list: one row for its members' targets of one kind. */
+export function groupUpdate(
+  groupId: string,
+  name: string,
+  members: GroupMember[],
+  projects: Record<string, unknown>[],
+  overrides: {
+    target_kind?: "same_major" | "latest";
+    eligible_on?: string;
+    impact?: "low" | "review" | "high";
+    impact_reasons?: string[];
+  } = {},
+): Record<string, unknown> {
+  const kind = overrides.target_kind ?? "same_major";
+  return {
+    key: `group:${groupId}:${kind}:${members.map((m) => `npm/${m.package}@${m.target}`).join(",")}`,
+    kind: "group",
+    update_group_id: groupId,
+    update_group_name: name,
+    target_kind: kind,
+    members: members.map((m) => ({
+      package: m.package,
+      ecosystem: "npm",
+      resolved_versions: [m.resolved],
+      target_version: m.target,
+      published_on: "2026-11-20T09:00:00.000Z",
+      jump: m.jump ?? "minor",
+      changelog_url: null,
+      new_dependencies: [],
+    })),
+    eligible_on: overrides.eligible_on ?? "2026-11-27T09:00:00.000Z",
+    impact: overrides.impact ?? "low",
+    impact_reasons: overrides.impact_reasons ?? ["dev_only"],
+    resolved_vulnerability_count: 0,
+    resolved_vulnerability_id: null,
+    too_new_note: null,
+    project_count: projects.length,
+    projects,
+    is_new: false,
+    done_count: 0,
+    total_count: projects.length,
+    hold: null,
+  };
+}
+
 /** A package row of the Updates list, with readable defaults. */
 export function availableUpdate(
   pkg: string,
@@ -77,6 +143,8 @@ export function availableUpdate(
   return {
     key: `package:${ecosystem}:${pkg}:${kind}:${target}`,
     kind: "package",
+    update_group_id: null,
+    update_group_name: null,
     target_kind: kind,
     members: [
       {
@@ -97,7 +165,7 @@ export function availableUpdate(
     resolved_vulnerability_id: overrides.resolved_vulnerability_id ?? null,
     too_new_note: overrides.too_new_note ?? null,
     project_count: projects.length,
-    projects,
+    projects: withPackage(projects, pkg),
     is_new: overrides.is_new ?? false,
     done_count: overrides.done_count ?? 0,
     total_count:
@@ -117,7 +185,9 @@ export function updateHold(
     package: "express",
     ecosystem: "npm",
     update_group_id: null,
+    update_group_name: null,
     held_version: "5.1.0",
+    held_versions: null,
     bound_kind: "version",
     bound_date: null,
     reason: "Our middleware breaks on Express 5",
@@ -258,6 +328,57 @@ export const sampleHeld = [
       bound_kind: "date",
       bound_date: "2027-01-15T00:00:00.000Z",
       reason: "Waiting for the proxy fix",
+      external_url: null,
+    }),
+  ),
+];
+
+/** A group row: "Linting" updating eslint and its React plugin in web-frontend. */
+export const sampleGroupUpdates = [
+  groupUpdate(
+    "group-1",
+    "Linting",
+    [
+      { package: "eslint", resolved: "8.50.0", target: "8.57.0" },
+      { package: "eslint-plugin-react", resolved: "7.30.0", target: "7.33.0" },
+    ],
+    [
+      updateProject("proj-2", "web-frontend", [
+        updateWorkspace(".", "lockfile", "npm update eslint", {
+          package: "eslint",
+          resolved_version: "8.50.0",
+          constraint: "^8.50.0",
+          dev: true,
+        }),
+        updateWorkspace(".", "lockfile", "npm update eslint-plugin-react", {
+          package: "eslint-plugin-react",
+          resolved_version: "7.30.0",
+          constraint: "^7.30.0",
+          dev: true,
+        }),
+      ]),
+    ],
+  ),
+];
+
+/** The group row held in every project until a newer version of a member is published. */
+export const sampleGroupHeld = [
+  heldUpdate(
+    sampleGroupUpdates[0]!,
+    updateHold({
+      id: "hold-group",
+      project_id: null,
+      project_name: null,
+      package: null,
+      ecosystem: null,
+      update_group_id: "group-1",
+      update_group_name: "Linting",
+      held_version: null,
+      held_versions: [
+        { package: "eslint", ecosystem: "npm", version: "8.57.0" },
+        { package: "eslint-plugin-react", ecosystem: "npm", version: "7.33.0" },
+      ],
+      reason: "The new rules flag our generated code",
       external_url: null,
     }),
   ),

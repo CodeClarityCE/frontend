@@ -23,6 +23,8 @@ const row = (
 ): AvailableUpdate => ({
   key: `package:npm:${pkg}:same_major:${target}`,
   kind: UpdateRowKind.Package,
+  update_group_id: null,
+  update_group_name: null,
   target_kind: UpdateTargetKind.SameMajor,
   members: [
     {
@@ -52,6 +54,7 @@ const row = (
       workspaces: [
         {
           workspace: ".",
+          package: pkg,
           resolved_version: "4.17.15",
           constraint: "^4.17.0",
           dev: false,

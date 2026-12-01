@@ -234,6 +234,21 @@ const captures: Record<string, [string, string]> = {
   ],
   // Needs an active hold on one of those updates.
   "held-updates": ["GET /org/:org/updates", `/org/${org}/updates?tab=held`],
+  // Needs an update group claiming packages with eligible updates; keep only its row.
+  "available-updates-group": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=eligible`,
+  ],
+  // Needs a hold on that group; keep only its row.
+  "held-group-updates": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=held`,
+  ],
+  // Needs the account to be an admin of the organisation and one update group.
+  "update-groups": [
+    "GET /org/:org/updates/groups",
+    `/org/${org}/updates/groups`,
+  ],
 };
 
 // One project and the organization's project list, for the project page and the Updates filter.

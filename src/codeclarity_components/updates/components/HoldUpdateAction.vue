@@ -4,7 +4,7 @@ import { ref } from "vue";
 
 import { Button } from "@/shadcn/ui/button";
 
-import type { AvailableUpdate } from "../updates.entity";
+import { type AvailableUpdate, rowLabel } from "../updates.entity";
 
 import HoldUpdateDialog from "./HoldUpdateDialog.vue";
 
@@ -19,7 +19,7 @@ const open = ref(false);
   <Button
     variant="outline"
     size="sm"
-    :aria-label="`Hold ${row.members[0]!.package} ${row.members[0]!.target_version}`"
+    :aria-label="`Hold ${rowLabel(row)}`"
     @click="open = true"
   >
     <Pause aria-hidden="true" />

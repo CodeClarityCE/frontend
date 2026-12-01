@@ -10,7 +10,7 @@ import { errorToast, successToast } from "@/utils/toasts";
 
 import HoldDetails from "../components/HoldDetails.vue";
 import UpdateRow from "../components/UpdateRow.vue";
-import { type AvailableUpdate, UpdatesTab } from "../updates.entity";
+import { type AvailableUpdate, rowLabel, UpdatesTab } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
 
 // The Held tab: updates an active hold keeps off the list, each with its hold and a lift action.
@@ -52,7 +52,9 @@ async function lift(row: AvailableUpdate): Promise<void> {
       handleBusinessErrors: true,
       handleHTTPErrors: true,
     });
-    successToast(`The hold on ${hold.package} ${hold.held_version} is lifted`);
+    const held =
+      hold.update_group_name ?? `${hold.package} ${hold.held_version}`;
+    successToast(`The hold on ${held} is lifted`);
     emit("lifted");
     await fetch();
   } catch {
@@ -92,7 +94,7 @@ async function lift(row: AvailableUpdate): Promise<void> {
           variant="outline"
           size="sm"
           :disabled="lifting === row.hold!.id"
-          :aria-label="`Lift hold on ${row.members[0]!.package} ${row.members[0]!.target_version}`"
+          :aria-label="`Lift hold on ${rowLabel(row)}`"
           @click="lift(row)"
         >
           <Play aria-hidden="true" />

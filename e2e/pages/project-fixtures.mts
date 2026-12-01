@@ -1,5 +1,5 @@
 /** A project as GET /org/:org/projects/:project returns it, with readable defaults. */
-export function projectDetail(
+function projectDetail(
   id: string,
   name: string,
   overrides: Record<string, unknown> = {},

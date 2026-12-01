@@ -86,7 +86,7 @@ export const UpdateTargetKindLabels: Record<UpdateTargetKind, string> = {
 };
 
 /** One package a row updates, with its versions across the row's projects. */
-export interface AvailableUpdateMember {
+interface AvailableUpdateMember {
   package: string;
   ecosystem: UpdateEcosystem;
   /** Oldest first */
@@ -114,7 +114,7 @@ export interface AvailableUpdateWorkspace {
   manifest_edit: { file: string; text: string } | null;
 }
 
-export interface AvailableUpdateProject {
+interface AvailableUpdateProject {
   project_id: string;
   project_name: string;
   workspaces: AvailableUpdateWorkspace[];
@@ -123,7 +123,7 @@ export interface AvailableUpdateProject {
 }
 
 /** A newer version that is still younger than the minimum release age. */
-export interface TooNewNote {
+interface TooNewNote {
   version: string;
   eligible_on: string;
 }
@@ -139,7 +139,7 @@ export enum HoldBoundKind {
 }
 
 /** The target a group hold holds for one member of the group. */
-export interface HeldMemberVersion {
+interface HeldMemberVersion {
   package: string;
   ecosystem: UpdateEcosystem;
   version: string;

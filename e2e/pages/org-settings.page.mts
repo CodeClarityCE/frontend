@@ -63,7 +63,7 @@ interface UpdateGroupBody {
 }
 
 /** An update group as the API lists it. */
-export function updateGroup(
+function updateGroup(
   id: string,
   body: UpdateGroupBody,
 ): Record<string, unknown> {
@@ -76,7 +76,7 @@ export function updateGroup(
   };
 }
 
-export const sampleGroups = [
+const sampleGroups = [
   updateGroup("group-1", {
     name: "Linting",
     patterns: ["eslint*", "@typescript-eslint/*"],
@@ -84,7 +84,7 @@ export const sampleGroups = [
 ];
 
 /** An update group suggestion as the API lists it. */
-export function groupSuggestion(
+function groupSuggestion(
   scope: string,
   packages: string[],
 ): Record<string, unknown> {

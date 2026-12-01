@@ -138,6 +138,60 @@ test.describe("Updates list", () => {
   });
 });
 
+test.describe("Too new updates", () => {
+  test("the Too new tab lists updates with the date each becomes eligible", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.rows()).toHaveCount(3);
+
+    await page.getByRole("tab", { name: "Too new" }).click();
+
+    await expect(page.getByRole("tab", { name: "Too new" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const rows = updates.rows(updates.tooNewList);
+    await expect(rows).toHaveCount(1);
+    const typescript = updates.row("typescript", updates.tooNewList);
+    await expect(typescript).toContainText("5.4.0 to 5.4.5");
+    await expect(typescript).toContainText(
+      "Eligible on Dec 2, 2099 in 1 project",
+    );
+    await expect(typescript).toContainText("5.4.6 eligible on Dec 4, 2099");
+    expect(updates.requests).toEqual(["?tab=eligible", "?tab=too_new"]);
+    await expectNoAxeViolations(page);
+
+    await page.getByRole("tab", { name: "Eligible" }).click();
+    await expect(updates.rows()).toHaveCount(3);
+  });
+
+  test("says when nothing is waiting", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ tooNew: [] });
+    await updates.goto();
+
+    await page.getByRole("tab", { name: "Too new" }).click();
+
+    await expect(page.getByText("Nothing waiting")).toBeVisible();
+  });
+
+  test("an eligible row notes a newer version that is still too new", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await expect(updates.row("lodash")).toContainText(
+      "4.17.22 eligible on Dec 3, 2099",
+    );
+    await expect(updates.row("express")).not.toContainText("eligible on");
+  });
+});
+
 describeOnAPhone("On a phone", () => {
   test("the updates list does not scroll sideways, expanded or not", async ({
     page,

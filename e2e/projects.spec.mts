@@ -12,6 +12,7 @@ import {
   ProjectsPage,
   repo,
 } from "./pages/projects.page.mjs";
+import { org as shellOrg } from "./pages/shell.page.mjs";
 
 // Jumps dialog fade-ins to their end so axe sees the final colours;
 // looping spinners are left alone.
@@ -368,6 +369,7 @@ test.describe("Projects list", () => {
       page.getByRole("button", { name: "2 analyses of example/web-frontend" }),
       page.getByRole("link", { name: "New analysis of example/web-frontend" }),
       page.getByRole("link", { name: "Results of example/web-frontend" }),
+      page.getByRole("button", { name: "Settings of example/web-frontend" }),
       page.getByRole("button", { name: "Delete example/web-frontend" }),
     ]) {
       await page.keyboard.press("Tab");
@@ -990,6 +992,77 @@ test.describe("Add a Project", () => {
 function repoWithStars(name: string, stars: number): Record<string, unknown> {
   return repo(name, { stargazers_count: stars, language: "JavaScript" });
 }
+
+test.describe("Project settings", () => {
+  test("an admin sets and clears the project's minimum release age", async ({
+    page,
+  }) => {
+    const projects = new ProjectsPage(page);
+    await projects.signIn({
+      projects: [
+        project("p-2", "example/api-server", { minimum_release_age_days: 7 }),
+      ],
+    });
+    await projects.gotoList();
+
+    await page
+      .getByRole("button", { name: "Settings of example/api-server" })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Settings of example/api-server",
+    });
+    const field = dialog.getByRole("spinbutton", {
+      name: "Minimum release age (days)",
+    });
+    await expect(field).toHaveValue("7");
+
+    await field.fill("-1");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Enter a whole number of days from 0 to 365, or leave it empty.",
+    );
+    expect(projects.writes).toEqual([]);
+
+    const patch = page.waitForRequest((r) => r.method() === "PATCH");
+    await field.fill("0");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const request = await patch;
+    expect(new URL(request.url()).pathname).toBe(
+      "/api/org/org-123/projects/p-2/settings",
+    );
+    expect(request.postDataJSON()).toEqual({ minimum_release_age_days: 0 });
+    await expect(dialog).toBeHidden();
+
+    await page
+      .getByRole("button", { name: "Settings of example/api-server" })
+      .click();
+    const cleared = page.waitForRequest((r) => r.method() === "PATCH");
+    await dialog
+      .getByRole("spinbutton", { name: "Minimum release age (days)" })
+      .fill("");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    expect((await cleared).postDataJSON()).toEqual({
+      minimum_release_age_days: null,
+    });
+    await axe(page);
+  });
+
+  test("a member who is not an admin sees no project settings", async ({
+    page,
+  }) => {
+    const projects = new ProjectsPage(page);
+    await projects.signIn();
+    await page.route("**/api/org/org-123", (route) =>
+      route.fulfill({ json: { data: { ...shellOrg, role: 3 } } }),
+    );
+    await projects.gotoList();
+    await expect(projects.rows()).toHaveCount(3);
+
+    await expect(
+      page.getByRole("button", { name: /^Settings of / }),
+    ).toHaveCount(0);
+  });
+});
 
 describeOnAPhone("On a phone", () => {
   test("the projects list does not scroll sideways", async ({ page }) => {

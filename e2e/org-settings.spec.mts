@@ -425,6 +425,60 @@ test.describe("Organisation overview", () => {
   });
 });
 
+test.describe("Minimum release age setting", () => {
+  test("an admin sets it beside the freshness threshold, 0 included", async ({
+    page,
+  }) => {
+    const orgs = new OrgSettingsPage(page);
+    await orgs.signIn({
+      org: organization(ORG, "Test Organization", {
+        minimum_release_age_days: 2,
+      }),
+    });
+    await orgs.gotoOverview();
+
+    const field = page.getByRole("spinbutton", {
+      name: "Minimum release age (days)",
+    });
+    await expect(field).toHaveValue("2");
+    const form = page.locator("form").filter({ has: field });
+
+    await field.fill("366");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("alert")).toHaveText(
+      "Enter a whole number of days from 0 to 365.",
+    );
+
+    const patch = page.waitForRequest(
+      (r) => r.method() === "PATCH" && r.url().endsWith(`/org/${ORG}/settings`),
+    );
+    await field.fill("0");
+    await form.getByRole("button", { name: "Save" }).click();
+    expect((await patch).postDataJSON()).toEqual({
+      minimum_release_age_days: 0,
+    });
+    await expect(
+      page.getByText("Updates are now offered as soon as they are published"),
+    ).toBeVisible();
+    await expect(form.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a member who is not an admin does not see it", async ({ page }) => {
+    const orgs = new OrgSettingsPage(page);
+    await orgs.signIn({
+      org: organization(ORG, "Test Organization", { role: 3 }),
+    });
+    await orgs.gotoOverview();
+    await expect(
+      page.getByRole("button", { name: "Leave organisation" }),
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole("spinbutton", { name: "Minimum release age (days)" }),
+    ).toHaveCount(0);
+  });
+});
+
 test.describe("Organisation settings in the sidebar", () => {
   test("lists the organisation pages and marks the current one", async ({
     page,

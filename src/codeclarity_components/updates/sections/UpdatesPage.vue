@@ -25,6 +25,27 @@ const userStore = useUserStore();
 const auth = useAuthStore();
 const repository = new UpdatesRepository();
 
+// Each tab with its empty state.
+const TABS = [
+  {
+    value: UpdatesTab.Eligible,
+    label: "Eligible",
+    list: "Available updates",
+    emptyTitle: "No updates to take",
+    emptyDescription:
+      "Every dependency your projects declare is on its newest eligible version.",
+  },
+  {
+    value: UpdatesTab.TooNew,
+    label: "Too new",
+    list: "Updates too new to take",
+    emptyTitle: "Nothing waiting",
+    emptyDescription:
+      "No dependency has newer versions that are all younger than the minimum release age.",
+  },
+];
+const tab = ref<UpdatesTab>(UpdatesTab.Eligible);
+
 const rows = ref<AvailableUpdate[]>([]);
 const loading = ref(true);
 const error = ref(false);
@@ -32,22 +53,24 @@ const error = ref(false);
 async function fetch(): Promise<void> {
   const orgId = userStore.getDefaultOrg?.id;
   if (!orgId || !auth.getAuthenticated) return;
+  const requested = tab.value;
   loading.value = true;
   error.value = false;
   try {
     const list = await repository.getUpdates({
       orgId,
-      tab: UpdatesTab.Eligible,
+      tab: requested,
       handleBusinessErrors: true,
     });
-    rows.value = list.rows;
+    // A tab switched during the request gets its own response.
+    if (requested === tab.value) rows.value = list.rows;
   } catch {
-    error.value = true;
+    if (requested === tab.value) error.value = true;
   } finally {
-    loading.value = false;
+    if (requested === tab.value) loading.value = false;
   }
 }
-watch(() => userStore.getDefaultOrg?.id, fetch, { immediate: true });
+watch([() => userStore.getDefaultOrg?.id, tab], fetch, { immediate: true });
 
 // The project filter lives in the URL, so a reload or a shared link keeps it.
 const project = ref(
@@ -88,10 +111,12 @@ const shown = computed<AvailableUpdate[]>(() => {
       <BrandEmphasis>Updates</BrandEmphasis>
     </PageHeading>
 
-    <Tabs :default-value="UpdatesTab.Eligible" class="flex flex-col gap-4">
+    <Tabs v-model="tab" class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <TabsList aria-label="Update lists">
-          <TabsTrigger :value="UpdatesTab.Eligible">Eligible</TabsTrigger>
+          <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value">{{
+            t.label
+          }}</TabsTrigger>
         </TabsList>
         <NativeSelect
           v-model="project"
@@ -105,7 +130,7 @@ const shown = computed<AvailableUpdate[]>(() => {
         </NativeSelect>
       </div>
 
-      <TabsContent :value="UpdatesTab.Eligible">
+      <TabsContent v-for="t in TABS" :key="t.value" :value="t.value">
         <Alert v-if="error" variant="destructive" class="flex flex-col gap-3">
           <AlertDescription
             >The available updates could not be loaded.</AlertDescription
@@ -124,12 +149,12 @@ const shown = computed<AvailableUpdate[]>(() => {
         </div>
         <OwlEmptyState
           v-else-if="shown.length === 0"
-          title="No updates to take"
-          description="Every dependency your projects declare is on its newest eligible version."
+          :title="t.emptyTitle"
+          :description="t.emptyDescription"
         />
         <ul
           v-else
-          aria-label="Available updates"
+          :aria-label="t.list"
           class="flex flex-col divide-y rounded-card border bg-card px-4"
         >
           <UpdateRow v-for="row in shown" :key="row.key" :row="row" />

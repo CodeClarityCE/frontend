@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import analysis from "./contracts/analysis.json" with { type: "json" };
 import authUser from "./contracts/auth-user.json" with { type: "json" };
 import availableUpdates from "./contracts/available-updates.json" with { type: "json" };
+import availableUpdatesTooNew from "./contracts/available-updates-too-new.json" with { type: "json" };
 import licensePolicy from "./contracts/license-policy.json" with { type: "json" };
 import licensePolicyList from "./contracts/license-policy-list.json" with { type: "json" };
 import members from "./contracts/members.json" with { type: "json" };
@@ -243,6 +244,21 @@ const contracts = [
       nullable: [
         "$.data.rows[].projects[].workspaces[].command",
         "$.data.rows[].projects[].workspaces[].manifest_edit",
+        // Set only when a newer version above the target is still too new.
+        "$.data.rows[].too_new_note",
+      ],
+    },
+  },
+  {
+    name: "too-new updates",
+    capture: availableUpdatesTooNew,
+    path: "/api/org/org-123/updates?tab=too_new",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].too_new_note",
       ],
     },
   },

@@ -29,6 +29,9 @@
       - listitem:
         - link "Tickets":
           - /url: /tickets
+      - listitem:
+        - link "Updates":
+          - /url: /updates
   - list:
     - listitem:
       - link "Organisation settings":

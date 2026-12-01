@@ -170,6 +170,22 @@ describe("toTypedSchema", () => {
     });
   });
 
+  it("ignores prototype keys in the values it casts", () => {
+    const values = JSON.parse(
+      '{"name":"Bob","__proto__":{"injected":true},"address":{"constructor":{"prototype":{"injected":true}}}}',
+    ) as Record<string, unknown>;
+
+    const cast = toTypedSchema(schema).cast?.(values) as Record<
+      string,
+      unknown
+    >;
+
+    expect(Object.getPrototypeOf(cast)).toBe(Object.prototype);
+    expect(cast).not.toHaveProperty("injected");
+    expect(cast.address).toEqual({ city: undefined });
+    expect({}).not.toHaveProperty("injected");
+  });
+
   it("describes and casts a schema with an async refinement without throwing", () => {
     const typed = toTypedSchema(
       z.object({ name: z.string().refine(async () => Promise.resolve(true)) }),

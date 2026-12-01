@@ -14,6 +14,7 @@ import { Skeleton } from "@/shadcn/ui/skeleton";
 
 import FixNext from "./charts/FixNext.vue";
 import MyWork from "./charts/MyWork.vue";
+import UpdateNext from "./charts/UpdateNext.vue";
 import { useDashboardData } from "./composables/useDashboardData";
 import DashboardEmptyState from "./layout/DashboardEmptyState.vue";
 import DashboardCharts from "./sections/DashboardCharts.vue";
@@ -99,6 +100,18 @@ const {
           </CardHeader>
           <CardContent>
             <FixNext />
+          </CardContent>
+        </Card>
+        <Card class="rounded-card shadow-card">
+          <CardHeader>
+            <CardTitle class="text-base leading-normal">Update next</CardTitle>
+            <CardDescription>
+              The newest eligible updates of the dependencies your projects
+              declare, with how closely to look before taking them
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <UpdateNext />
           </CardContent>
         </Card>
         <Card class="rounded-card shadow-card">

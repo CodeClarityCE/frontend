@@ -25,6 +25,7 @@ test.describe("App shell", () => {
       "Projects",
       "Results",
       "Tickets",
+      "Updates",
       "Organisation settings",
     ]);
     await expect(
@@ -32,7 +33,7 @@ test.describe("App shell", () => {
     ).toHaveText(["Datasets Preview", "Experiments Preview"]);
     await expect(
       shell.nav.getByRole("group", { name: "Projects" }).getByRole("listitem"),
-    ).toHaveText(["Projects", "Results", "Tickets"]);
+    ).toHaveText(["Projects", "Results", "Tickets", "Updates"]);
   });
 
   test("the sidebar marks the current page and navigates", async ({ page }) => {
@@ -91,6 +92,7 @@ test.describe("App shell", () => {
       shell.link("Experiments"),
       shell.link("Projects"),
       shell.link("Tickets"),
+      shell.link("Updates"),
       shell.link("Organisation settings"),
       page.getByRole("button", { name: /account menu/ }),
     ];

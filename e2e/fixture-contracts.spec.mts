@@ -2,6 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 
 import analysis from "./contracts/analysis.json" with { type: "json" };
 import authUser from "./contracts/auth-user.json" with { type: "json" };
+import availableUpdates from "./contracts/available-updates.json" with { type: "json" };
+import availableUpdatesGroup from "./contracts/available-updates-group.json" with { type: "json" };
+import availableUpdatesTooNew from "./contracts/available-updates-too-new.json" with { type: "json" };
+import heldGroupUpdates from "./contracts/held-group-updates.json" with { type: "json" };
+import heldUpdates from "./contracts/held-updates.json" with { type: "json" };
 import licensePolicy from "./contracts/license-policy.json" with { type: "json" };
 import licensePolicyList from "./contracts/license-policy-list.json" with { type: "json" };
 import members from "./contracts/members.json" with { type: "json" };
@@ -10,13 +15,20 @@ import orgVulnerabilityFreshness from "./contracts/org-vulnerability-freshness.j
 import organizationList from "./contracts/organization-list.json" with { type: "json" };
 import organizationTokenCreated from "./contracts/organization-token-created.json" with { type: "json" };
 import organizationTokenList from "./contracts/organization-token-list.json" with { type: "json" };
+import project from "./contracts/project.json" with { type: "json" };
+import projectList from "./contracts/project-list.json" with { type: "json" };
 import projectTickets from "./contracts/project-tickets.json" with { type: "json" };
 import ticketDetail from "./contracts/ticket-detail.json" with { type: "json" };
+import updateGroupSuggestions from "./contracts/update-group-suggestions.json" with { type: "json" };
+import updateGroups from "./contracts/update-groups.json" with { type: "json" };
 import { shapeDiff } from "./helpers/shape.mjs";
 import { AnalysesPage } from "./pages/analyses.page.mjs";
 import { OrgMembersPage } from "./pages/org-members.page.mjs";
 import { OrgPoliciesPage } from "./pages/org-policies.page.mjs";
-import { OrgSettingsPage } from "./pages/org-settings.page.mjs";
+import {
+  OrgSettingsPage,
+  sampleSuggestions,
+} from "./pages/org-settings.page.mjs";
 import {
   createdToken,
   tokenList,
@@ -34,6 +46,11 @@ import {
 } from "./pages/results-status.page.mjs";
 import { ShellPage } from "./pages/shell.page.mjs";
 import { ticket, TicketsPage } from "./pages/tickets.page.mjs";
+import {
+  sampleGroupHeld,
+  sampleGroupUpdates,
+  UpdatesPage,
+} from "./pages/updates.page.mjs";
 import { VulnerabilitiesPage } from "./pages/vulnerabilities.page.mjs";
 
 // Proves the shape check reports drift, on inline values only.
@@ -230,6 +247,125 @@ const contracts = [
       new OrgVulnerabilityPage(page).signIn({ notYetChecked: [notYetChecked] }),
     // Every dev project was analysed after its vulnerabilities were published.
     rules: { nullable: ["$.data.projects"] },
+  },
+  {
+    name: "project",
+    capture: project,
+    path: "/api/org/org-123/projects/proj-1",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+  },
+  {
+    name: "project list for the Updates filter",
+    capture: projectList,
+    path: "/api/org/org-123/projects?page=0&entries_per_page=100",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+  },
+  {
+    name: "available updates",
+    capture: availableUpdates,
+    path: "/api/org/org-123/updates?tab=eligible",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+    // Set only when the SBOM names no known package manager, or for pnpm overrides.
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        // Null without a known forge or homepage, or when no vulnerability is resolved.
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
+        // Set only when a newer version above the target is still too new.
+        "$.data.rows[].too_new_note",
+      ],
+    },
+  },
+  {
+    name: "too-new updates",
+    capture: availableUpdatesTooNew,
+    path: "/api/org/org-123/updates?tab=too_new",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
+        "$.data.rows[].too_new_note",
+      ],
+    },
+  },
+  {
+    name: "held updates",
+    capture: heldUpdates,
+    path: "/api/org/org-123/updates?tab=held",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+    // A hold on every project has no project, and only date holds have a date.
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].members[].new_dependencies",
+        "$.data.rows[].resolved_vulnerability_id",
+        "$.data.rows[].too_new_note",
+        "$.data.rows[].hold.project_id",
+        "$.data.rows[].hold.project_name",
+        "$.data.rows[].hold.bound_date",
+        "$.data.rows[].hold.external_url",
+        "$.data.rows[].hold.created_by_name",
+      ],
+    },
+  },
+  {
+    name: "update group row",
+    capture: availableUpdatesGroup,
+    path: "/api/org/org-123/updates?tab=eligible",
+    signIn: (page: Page) =>
+      new UpdatesPage(page).signIn({ rows: sampleGroupUpdates }),
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
+        "$.data.rows[].too_new_note",
+      ],
+    },
+  },
+  {
+    name: "held update group row",
+    capture: heldGroupUpdates,
+    path: "/api/org/org-123/updates?tab=held",
+    signIn: (page: Page) =>
+      new UpdatesPage(page).signIn({ held: sampleGroupHeld }),
+    // A group hold names no package and has a held version per member.
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
+        "$.data.rows[].too_new_note",
+        "$.data.rows[].hold.project_id",
+        "$.data.rows[].hold.project_name",
+        "$.data.rows[].hold.bound_date",
+        "$.data.rows[].hold.external_url",
+        "$.data.rows[].hold.created_by_name",
+      ],
+    },
+  },
+  {
+    name: "update groups",
+    capture: updateGroups,
+    path: "/api/org/org-123/updates/groups",
+    signIn: (page: Page) => new OrgSettingsPage(page).signIn(),
+    rules: { nullable: ["$.data[].created_by_name"] },
+  },
+  {
+    name: "update group suggestions",
+    capture: updateGroupSuggestions,
+    path: "/api/org/org-123/updates/groups/suggestions",
+    signIn: (page: Page) =>
+      new OrgSettingsPage(page).signIn({ suggestions: sampleSuggestions }),
   },
 ];
 

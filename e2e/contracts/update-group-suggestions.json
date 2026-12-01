@@ -1,0 +1,23 @@
+{
+  "endpoint": "GET /org/:org/updates/groups/suggestions",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": [
+      {
+        "key": "scope:@babel",
+        "source": "scope",
+        "name": "@babel",
+        "patterns": ["@babel/*"],
+        "packages": ["@babel/core", "@babel/preset-env"]
+      },
+      {
+        "key": "scope:@nestjs",
+        "source": "scope",
+        "name": "@nestjs",
+        "patterns": ["@nestjs/*"],
+        "packages": ["@nestjs/common", "@nestjs/core"]
+      }
+    ]
+  }
+}

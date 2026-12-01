@@ -59,6 +59,9 @@
     - heading "Fix next" [level=3]
     - paragraph: Remediations ranked by the worst severity they resolve, then known exploited or high EPSS, then prod over dev only, then how many instances they resolve
     - paragraph: "Nothing to fix: no remediation resolves a vulnerability in your projects."
+    - heading "Update next" [level=3]
+    - paragraph: The newest eligible updates of the dependencies your projects declare, with how closely to look before taking them
+    - paragraph: "Nothing to update: every declared dependency is on its newest eligible version."
     - heading "My work" [level=3]
     - paragraph: "Open tickets assigned to you: overdue first, then due soon, then by Fix next rank"
     - paragraph: "Nothing is assigned to you: tickets assigned to you show up here."

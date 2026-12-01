@@ -1,0 +1,74 @@
+{
+  "endpoint": "GET /org/:org/updates",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": {
+      "rows": [
+        {
+          "key": "package:npm:vitest:same_major:1.6.0",
+          "kind": "package",
+          "update_group_id": null,
+          "update_group_name": null,
+          "target_kind": "same_major",
+          "members": [
+            {
+              "package": "vitest",
+              "ecosystem": "npm",
+              "resolved_versions": ["1.2.0"],
+              "target_version": "1.6.0",
+              "published_on": "2026-11-21T10:02:22.000Z",
+              "jump": "minor",
+              "changelog_url": "https://github.com/lodash/lodash/releases",
+              "new_dependencies": ["tiny-dep"]
+            }
+          ],
+          "eligible_on": "2026-11-23T10:02:22.000Z",
+          "impact": "review",
+          "impact_reasons": ["new_dependencies"],
+          "resolved_vulnerability_count": 1,
+          "resolved_vulnerability_id": "CVE-2099-0002",
+          "too_new_note": {
+            "version": "1.6.1",
+            "eligible_on": "2026-12-02T10:02:22.000Z"
+          },
+          "project_count": 1,
+          "projects": [
+            {
+              "project_id": "30456a50-dee7-4ea7-9808-fa5f7fa90b96",
+              "project_name": "example/project",
+              "workspaces": [
+                {
+                  "workspace": ".",
+                  "package": "vitest",
+                  "resolved_version": "1.2.0",
+                  "constraint": "^1.0.0",
+                  "dev": true,
+                  "change": "lockfile",
+                  "command": "pnpm update vitest",
+                  "manifest_edit": null
+                },
+                {
+                  "workspace": "packages/app",
+                  "package": "vitest",
+                  "resolved_version": "1.2.0",
+                  "constraint": "1.2.0",
+                  "dev": false,
+                  "change": "manifest",
+                  "command": "pnpm add vitest@^1.6.0 --filter ./packages/app",
+                  "manifest_edit": null
+                }
+              ],
+              "stale": false
+            }
+          ],
+          "is_new": false,
+          "done_count": 0,
+          "total_count": 1,
+          "hold": null
+        }
+      ],
+      "versions_as_of": "2026-12-01T09:21:07.650Z"
+    }
+  }
+}

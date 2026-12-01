@@ -1,0 +1,61 @@
+{
+  "endpoint": "GET /org/:org/updates",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": {
+      "rows": [
+        {
+          "key": "package:npm:typescript:same_major:5.4.5",
+          "kind": "package",
+          "update_group_id": null,
+          "update_group_name": null,
+          "target_kind": "same_major",
+          "members": [
+            {
+              "package": "typescript",
+              "ecosystem": "npm",
+              "resolved_versions": ["5.4.0"],
+              "target_version": "5.4.5",
+              "published_on": "2026-11-30T22:21:07.000Z",
+              "jump": "patch",
+              "changelog_url": "https://github.com/microsoft/TypeScript/releases",
+              "new_dependencies": []
+            }
+          ],
+          "eligible_on": "2026-12-02T22:21:07.000Z",
+          "impact": "low",
+          "impact_reasons": ["patch_jump"],
+          "resolved_vulnerability_count": 0,
+          "resolved_vulnerability_id": null,
+          "too_new_note": null,
+          "project_count": 1,
+          "projects": [
+            {
+              "project_id": "30456a50-dee7-4ea7-9808-fa5f7fa90b96",
+              "project_name": "example/project",
+              "workspaces": [
+                {
+                  "workspace": ".",
+                  "package": "typescript",
+                  "resolved_version": "5.4.0",
+                  "constraint": "~5.4.0",
+                  "dev": true,
+                  "change": "lockfile",
+                  "command": "pnpm update typescript",
+                  "manifest_edit": null
+                }
+              ],
+              "stale": false
+            }
+          ],
+          "hold": null,
+          "is_new": false,
+          "done_count": 0,
+          "total_count": 1
+        }
+      ],
+      "versions_as_of": "2026-12-01T09:21:07.650Z"
+    }
+  }
+}

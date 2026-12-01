@@ -1,0 +1,17 @@
+{
+  "endpoint": "GET /org/:org/updates/groups",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": [
+      {
+        "id": "9ea2745b-5c41-42c4-b2f3-0f7197fb8ee2",
+        "name": "Linting",
+        "patterns": ["eslint*", "@typescript-eslint/*"],
+        "created_by_name": "Example User",
+        "created_on": "2026-12-01T10:56:11.946Z",
+        "updated_on": "2026-12-01T10:56:11.946Z"
+      }
+    ]
+  }
+}

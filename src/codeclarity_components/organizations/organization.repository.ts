@@ -84,6 +84,7 @@ export interface GetOrgMetaDataRequestOptions
 interface OrganizationSettingsUpdate {
   auto_resolve_tickets?: boolean;
   freshness_threshold_days?: number;
+  minimum_release_age_days?: number;
   service_level_targets_enabled?: boolean;
   service_level_targets?: Partial<ServiceLevelTargetDays>;
 }

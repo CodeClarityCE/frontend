@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Plus, Trash2 } from "@lucide/vue";
+import { Plus, Settings2, Trash2 } from "@lucide/vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 
@@ -13,6 +13,7 @@ import {
 } from "@/base_components/page";
 import type { Analysis } from "@/codeclarity_components/analyses/analysis.entity";
 import AnalysisFailureReason from "@/codeclarity_components/analyses/AnalysisFailureReason.vue";
+import { isOrgAdmin } from "@/codeclarity_components/organizations/organization.entity";
 import ProjectLanguageDetection from "@/codeclarity_components/projects/components/ProjectLanguageDetection.vue";
 import ProjectSource from "@/codeclarity_components/projects/components/ProjectSource.vue";
 import { sourceLabel } from "@/codeclarity_components/projects/components/source-label";
@@ -49,6 +50,7 @@ import {
   isScheduled,
 } from "./analysis-status";
 import ProjectAnalysesDialog from "./components/ProjectAnalysesDialog.vue";
+import ProjectSettingsDialog from "./components/ProjectSettingsDialog.vue";
 
 /** How often the list refreshes while an analysis is still running */
 const POLL_INTERVAL_MS = 5000;
@@ -64,6 +66,11 @@ const loaded = ref(false);
 const hasError = ref(false);
 const analysesOf = ref<Project | null>(null);
 const toDelete = ref<Project | null>(null);
+const settingsOf = ref<Project | null>(null);
+// Project settings are for organization admins.
+const canEditSettings = computed(() =>
+  isOrgAdmin(userStore.getDefaultOrg?.role),
+);
 const deleting = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -296,7 +303,11 @@ onUnmounted(() => clearTimeout(pollTimer));
       row-testid="project-row"
     >
       <template #cell-name="{ row }">
-        <span class="font-semibold text-foreground-strong">{{ row.name }}</span>
+        <RouterLink
+          :to="{ name: 'project', params: { projectId: row.id } }"
+          class="font-semibold text-foreground-strong hover:underline"
+          >{{ row.name }}</RouterLink
+        >
       </template>
       <template #cell-source="{ row }">
         <ProjectSource :type="row.type" />
@@ -372,6 +383,15 @@ onUnmounted(() => clearTimeout(pollTimer));
             Results
           </Button>
           <Button
+            v-if="canEditSettings"
+            variant="ghost"
+            size="icon-sm"
+            :aria-label="`Settings for ${row.name}`"
+            @click="settingsOf = row"
+          >
+            <Settings2 aria-hidden="true" />
+          </Button>
+          <Button
             variant="ghost"
             size="icon-sm"
             :aria-label="`Delete ${row.name}`"
@@ -389,6 +409,16 @@ onUnmounted(() => clearTimeout(pollTimer));
     :project="analysesOf"
     :open="analysesOf !== null"
     @update:open="(value: boolean) => !value && (analysesOf = null)"
+    @changed="load"
+  />
+
+  <ProjectSettingsDialog
+    v-if="settingsOf && orgId"
+    :project="settingsOf"
+    :org-id="orgId"
+    :org-days="userStore.getDefaultOrg?.minimum_release_age_days"
+    :open="settingsOf !== null"
+    @update:open="(value: boolean) => !value && (settingsOf = null)"
     @changed="load"
   />
 

@@ -51,6 +51,11 @@ export class Organization {
   @IsNumber()
   freshness_threshold_days?: number;
 
+  /** Days a version must have been published before an update to it is eligible */
+  @IsOptional()
+  @IsNumber()
+  minimum_release_age_days?: number;
+
   @IsOptional()
   @IsBoolean()
   service_level_targets_enabled?: boolean;

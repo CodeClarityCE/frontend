@@ -2,11 +2,13 @@
 import { ref, watch } from "vue";
 
 import { OrgRepository } from "@/codeclarity_components/organizations/organization.repository";
+import {
+  parseReleaseAge,
+  releaseAgeSaveError,
+} from "@/codeclarity_components/updates/release-age";
 import { Button } from "@/shadcn/ui/button";
 import { Input } from "@/shadcn/ui/input";
 import { useAuthStore } from "@/stores/auth";
-import { APIErrors } from "@/utils/api/ApiErrors";
-import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
 // The days a version must have been published before the Updates list offers it.
@@ -27,10 +29,11 @@ watch(
 );
 
 async function save(): Promise<void> {
-  const days = Number(value.value);
-  invalid.value =
-    value.value === "" || !Number.isInteger(days) || days < 0 || days > 365;
-  if (invalid.value || !authStore.getAuthenticated || saving.value) return;
+  const days = parseReleaseAge(value.value);
+  // The organization always has an age; only a project may fall back.
+  invalid.value = days === null || Number.isNaN(days);
+  if (days === null || invalid.value || !authStore.getAuthenticated) return;
+  if (saving.value) return;
   saving.value = true;
   try {
     await orgRepo.updateSettings({
@@ -44,12 +47,7 @@ async function save(): Promise<void> {
         : `Updates are now offered ${days} days after they are published`,
     );
   } catch (err) {
-    errorToast(
-      err instanceof BusinessLogicError &&
-        err.error_code === APIErrors.NotAuthorized
-        ? "You do not have permission to change this setting"
-        : "The setting could not be saved",
-    );
+    errorToast(releaseAgeSaveError(err));
   } finally {
     saving.value = false;
   }

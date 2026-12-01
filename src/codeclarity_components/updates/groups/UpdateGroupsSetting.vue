@@ -21,6 +21,7 @@ import type { UpdateGroup } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
 
 import UpdateGroupDialog from "./UpdateGroupDialog.vue";
+import UpdateGroupSuggestions from "./UpdateGroupSuggestions.vue";
 
 // The organization's update groups, for admins to create, edit and delete.
 const props = defineProps<{ orgId: string }>();
@@ -34,6 +35,8 @@ const editorOpen = ref(false);
 const deleting = ref<UpdateGroup | null>(null);
 const deleteOpen = ref(false);
 const busy = ref(false);
+// Bumped when groups change, so suggestions are read again.
+const revision = ref(0);
 
 async function fetch(): Promise<void> {
   failed.value = false;
@@ -50,6 +53,11 @@ async function fetch(): Promise<void> {
   }
 }
 onMounted(fetch);
+
+async function changed(): Promise<void> {
+  revision.value += 1;
+  await fetch();
+}
 
 function edit(group: UpdateGroup | null): void {
   editing.value = group;
@@ -74,7 +82,7 @@ async function remove(): Promise<void> {
     });
     successToast(`Update group ${group.name} deleted`);
     deleteOpen.value = false;
-    await fetch();
+    await changed();
   } catch {
     errorToast("The update group could not be deleted");
   } finally {
@@ -149,7 +157,12 @@ async function remove(): Promise<void> {
       v-model:open="editorOpen"
       :org-id="orgId"
       :group="editing"
-      @saved="fetch"
+      @saved="changed"
+    />
+    <UpdateGroupSuggestions
+      :org-id="orgId"
+      :revision="revision"
+      @changed="fetch"
     />
     <AlertDialog v-model:open="deleteOpen">
       <AlertDialogContent>

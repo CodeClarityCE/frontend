@@ -83,6 +83,37 @@ export const sampleGroups = [
   }),
 ];
 
+/** An update group suggestion as the API lists it. */
+export function groupSuggestion(
+  scope: string,
+  packages: string[],
+): Record<string, unknown> {
+  return {
+    key: `scope:${scope}`,
+    source: "scope",
+    name: scope,
+    patterns: [`${scope}/*`],
+    packages,
+  };
+}
+
+export const sampleSuggestions = [
+  groupSuggestion("@babel", ["@babel/cli", "@babel/core", "@babel/preset-env"]),
+  groupSuggestion("@nestjs", ["@nestjs/common", "@nestjs/core"]),
+];
+
+// True when a glob-style group pattern matches the package name.
+function matches(pattern: string, name: string): boolean {
+  const source = [...pattern]
+    .map((c) => {
+      if (c === "*") return ".*";
+      if (c === "?") return ".";
+      return c.replace(/[.+^$|\\/()[\]{}-]/g, "\\$&");
+    })
+    .join("");
+  return new RegExp(`^${source}$`, "i").test(name);
+}
+
 function paginated(data: unknown[]): Record<string, unknown> {
   return {
     data,
@@ -135,6 +166,8 @@ export class OrgSettingsPage {
       groups?: Record<string, unknown>[];
       /** The refusal a group save gets, such as an overlap */
       refuseGroup?: Record<string, unknown>;
+      /** The update group suggestions; those whose packages a group claims are left out */
+      suggestions?: Record<string, unknown>[];
     } = {},
   ): Promise<void> {
     await this.shell.signIn();
@@ -175,6 +208,34 @@ export class OrgSettingsPage {
           return route.fulfill({ status: 201, json: { id: "group-new" } });
         }
         return route.fulfill({ json: {} });
+      },
+    );
+
+    // Registered after the groups route, so it answers the suggestions paths first.
+    const suggestions = [...(options.suggestions ?? [])];
+    await this.page.route(
+      (url) =>
+        url.pathname.startsWith(`/api/org/${ORG}/updates/groups/suggestions`),
+      (route: Route) => {
+        const request = route.request();
+        if (request.method() === "GET") {
+          const claimed = (name: string): boolean =>
+            groups.some((g) =>
+              (g["patterns"] as string[]).some((p) => matches(p, name)),
+            );
+          const data = suggestions.filter(
+            (s) => !(s["packages"] as string[]).some(claimed),
+          );
+          return route.fulfill({
+            json: { status_code: 200, status: "success", data },
+          });
+        }
+        const path = new URL(request.url()).pathname.replace(/^\/api/, "");
+        const body = request.postDataJSON() as { key: string };
+        this.groupWrites.push({ request: `POST ${path}`, body });
+        const at = suggestions.findIndex((s) => s["key"] === body.key);
+        if (at >= 0) suggestions.splice(at, 1);
+        return route.fulfill({ status: 201, json: {} });
       },
     );
 

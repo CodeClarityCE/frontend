@@ -53,11 +53,16 @@
                   "command": "pnpm add --save-dev vitest@^1.6.0 --filter ./packages/lib",
                   "manifest_edit": null
                 }
-              ]
+              ],
+              "stale": false
             }
-          ]
+          ],
+          "is_new": false,
+          "done_count": 0,
+          "total_count": 1
         }
-      ]
+      ],
+      "versions_as_of": "2026-12-01T09:11:58.160Z"
     }
   }
 }

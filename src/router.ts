@@ -23,12 +23,14 @@ import ExperimentsView from "@/codeclarity_components/experiments/ExperimentsVie
 import type { Organization } from "@/codeclarity_components/organizations/organization.entity";
 import { OrgRepository } from "@/codeclarity_components/organizations/organization.repository";
 import OrganizationView from "@/codeclarity_components/organizations/OrganizationView.vue";
+import ProjectView from "@/codeclarity_components/projects/project/ProjectView.vue";
 import ProjectsView from "@/codeclarity_components/projects/ProjectsView.vue";
 import ResultsView from "@/codeclarity_components/results/ResultsView.vue";
 import SettingsView from "@/codeclarity_components/settings/SettingsView.vue";
 import ClickUpOAuthCallback from "@/codeclarity_components/tickets/integrations/ClickUpOAuthCallback.vue";
 import TicketsView from "@/codeclarity_components/tickets/TicketsView.vue";
 import TicketView from "@/codeclarity_components/tickets/TicketView.vue";
+import UpdatesView from "@/codeclarity_components/updates/UpdatesView.vue";
 import HelpView from "@/codeclarity_components/views/HelpView.vue";
 import NotFoundView from "@/codeclarity_components/views/NotFoundView.vue";
 import TermsView from "@/codeclarity_components/views/TermsView.vue";
@@ -169,6 +171,12 @@ const router = createRouter({
       props: true,
     },
     {
+      path: "/project/:projectId",
+      name: "project",
+      component: ProjectView as Component,
+      props: true,
+    },
+    {
       path: "/tickets/integrations/clickup/callback",
       name: "clickupOAuthCallback",
       meta: { public: true },
@@ -193,6 +201,11 @@ const router = createRouter({
       name: "ticket",
       component: TicketView as Component,
       props: true,
+    },
+    {
+      path: "/updates",
+      name: "updates",
+      component: UpdatesView as Component,
     },
     {
       path: "/datasets/:page?",

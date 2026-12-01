@@ -26,24 +26,29 @@
           - button "Added"
         - columnheader "Actions"
     - rowgroup:
-      - row /example\/web-frontend GitHub JavaScript Completed Nov 2, \d+, 9:\d+ AM 2 analyses of example\/web-frontend Oct 3, \d+ New analysis of example\/web-frontend Results of example\/web-frontend Delete example\/web-frontend/:
-        - cell "example/web-frontend"
+      - row /example\/web-frontend GitHub JavaScript Completed Nov 2, \d+, 9:\d+ AM 2 analyses of example\/web-frontend Oct 3, \d+ New analysis of example\/web-frontend Results of example\/web-frontend Settings for example\/web-frontend Delete example\/web-frontend/:
+        - cell "example/web-frontend":
+          - link "example/web-frontend":
+            - /url: /project/p-1
         - cell "GitHub"
         - cell "JavaScript"
         - cell /Completed Nov 2, \d+, 9:\d+ AM/
         - cell "2 analyses of example/web-frontend":
           - button "2 analyses of example/web-frontend"
         - cell /Oct 3, \d+/
-        - cell "New analysis of example/web-frontend Results of example/web-frontend Delete example/web-frontend":
+        - cell "New analysis of example/web-frontend Results of example/web-frontend Settings for example/web-frontend Delete example/web-frontend":
           - link "New analysis of example/web-frontend":
             - /url: /analyses/add?id=p-1
             - text: ""
           - link "Results of example/web-frontend":
             - /url: /results?analysis_id=a-1&project_id=p-1
             - text: ""
+          - button "Settings for example/web-frontend"
           - button "Delete example/web-frontend"
-      - 'row /example\/api-server GitLab Analysis failed Failed Nov 1, \d+, 9:\d+ AM Clone failed: not found 1 analysis of example\/api-server Oct 2, \d+ New analysis of example\/api-server Delete example\/api-server/':
-        - cell "example/api-server"
+      - 'row /example\/api-server GitLab Analysis failed Failed Nov 1, \d+, 9:\d+ AM Clone failed: not found 1 analysis of example\/api-server Oct 2, \d+ New analysis of example\/api-server Settings for example\/api-server Delete example\/api-server/':
+        - cell "example/api-server":
+          - link "example/api-server":
+            - /url: /project/p-2
         - cell "GitLab"
         - cell "Analysis failed"
         - 'cell /Failed Nov 1, \d+, 9:\d+ AM Clone failed: not found/':
@@ -52,20 +57,24 @@
         - cell "1 analysis of example/api-server":
           - button "1 analysis of example/api-server"
         - cell /Oct 2, \d+/
-        - cell "New analysis of example/api-server Delete example/api-server":
+        - cell "New analysis of example/api-server Settings for example/api-server Delete example/api-server":
           - link "New analysis of example/api-server":
             - /url: /analyses/add?id=p-2
             - text: ""
+          - button "Settings for example/api-server"
           - button "Delete example/api-server"
-      - row /Local archive Upload Not analysed Not analysed None Oct 1, \d+ New analysis of Local archive Delete Local archive/:
-        - cell "Local archive"
+      - row /Local archive Upload Not analysed Not analysed None Oct 1, \d+ New analysis of Local archive Settings for Local archive Delete Local archive/:
+        - cell "Local archive":
+          - link "Local archive":
+            - /url: /project/p-3
         - cell "Upload"
         - cell "Not analysed"
         - cell "Not analysed"
         - cell "None"
         - cell /Oct 1, \d+/
-        - cell "New analysis of Local archive Delete Local archive":
+        - cell "New analysis of Local archive Settings for Local archive Delete Local archive":
           - link "New analysis of Local archive":
             - /url: /analyses/add?id=p-3
             - text: ""
+          - button "Settings for Local archive"
           - button "Delete Local archive"

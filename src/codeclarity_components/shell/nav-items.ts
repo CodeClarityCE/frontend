@@ -1,5 +1,6 @@
 import {
   Building2,
+  CircleArrowUp,
   Database,
   FlaskConical,
   FolderGit2,
@@ -66,7 +67,7 @@ export const navGroups: NavGroup[] = [
       {
         label: "Projects",
         icon: FolderGit2,
-        routes: ["projects", "analyses"],
+        routes: ["projects", "project", "analyses"],
         to: () => ({ name: "projects" }),
       },
       {
@@ -81,6 +82,12 @@ export const navGroups: NavGroup[] = [
         icon: Ticket,
         routes: ["tickets", "clickupOAuthCallback"],
         to: () => ({ name: "tickets" }),
+      },
+      {
+        label: "Updates",
+        icon: CircleArrowUp,
+        routes: ["updates"],
+        to: () => ({ name: "updates" }),
       },
     ],
   },

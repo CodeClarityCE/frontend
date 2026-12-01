@@ -5,6 +5,7 @@ import { Entity } from "../../utils/api/BaseEntity";
 import {
   type AuthRepoMethodEmptyDeleteRequestOptions,
   type AuthRepoMethodGetRequestOptions,
+  type AuthRepoMethodPatchRequestOptions,
   type AuthRepoMethodPostRequestOptions,
   BaseRepository,
   type EmptyPostData,
@@ -53,6 +54,16 @@ export interface DeleteProjectOptions extends AuthRepoMethodEmptyDeleteRequestOp
 
 export interface CreateProjectOptions extends AuthRepoMethodPostRequestOptions<CreateProject> {
   orgId: string;
+}
+
+/** Project settings to change; null clears an override. */
+interface ProjectSettingsUpdate {
+  minimum_release_age_days?: number | null;
+}
+
+export interface UpdateProjectSettingsOptions extends AuthRepoMethodPatchRequestOptions<ProjectSettingsUpdate> {
+  orgId: string;
+  projectId: string;
 }
 
 export enum ProjectsSortInterface {
@@ -150,6 +161,25 @@ export class ProjectRepository extends BaseRepository {
   //         httpError: options.httpError
   //     });
   // }
+
+  /** Changes a project's settings; admins only. */
+  async updateSettings(
+    options: UpdateProjectSettingsOptions,
+  ): Promise<NoDataResponse> {
+    const response = await this.patchRequest<
+      NoDataResponse,
+      ProjectSettingsUpdate
+    >({
+      data: options.data,
+      url: this.buildUrl(
+        `/org/${options.orgId}/projects/${options.projectId}/settings`,
+      ),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+    return Entity.unMarshal<NoDataResponse>(response, NoDataResponse);
+  }
 
   async deleteProject(options: DeleteProjectOptions): Promise<NoDataResponse> {
     const RELATIVE_URL = `/org/${options.orgId}/projects/${options.projectId}`;

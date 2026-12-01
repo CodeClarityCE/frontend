@@ -1,0 +1,81 @@
+{
+  "endpoint": "GET /org/:org/updates",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": {
+      "rows": [
+        {
+          "key": "group:9ea2745b-5c41-42c4-b2f3-0f7197fb8ee2:npm:latest:npm/@typescript-eslint/parser@7.0.0,npm/eslint@9.0.0",
+          "kind": "group",
+          "update_group_id": "9ea2745b-5c41-42c4-b2f3-0f7197fb8ee2",
+          "update_group_name": "Linting",
+          "target_kind": "latest",
+          "members": [
+            {
+              "package": "@typescript-eslint/parser",
+              "ecosystem": "npm",
+              "resolved_versions": ["6.0.0"],
+              "target_version": "7.0.0",
+              "published_on": "2026-11-28T10:56:11.000Z",
+              "jump": "major",
+              "changelog_url": null,
+              "new_dependencies": []
+            },
+            {
+              "package": "eslint",
+              "ecosystem": "npm",
+              "resolved_versions": ["8.50.0"],
+              "target_version": "9.0.0",
+              "published_on": "2026-11-26T10:56:11.000Z",
+              "jump": "major",
+              "changelog_url": null,
+              "new_dependencies": []
+            }
+          ],
+          "eligible_on": "2026-11-30T10:56:11.000Z",
+          "impact": "high",
+          "impact_reasons": ["major_jump"],
+          "resolved_vulnerability_count": 0,
+          "resolved_vulnerability_id": null,
+          "too_new_note": null,
+          "project_count": 1,
+          "projects": [
+            {
+              "project_id": "5ed54e6a-0327-46fc-ab83-d8b521e508b8",
+              "project_name": "example/project",
+              "workspaces": [
+                {
+                  "workspace": ".",
+                  "package": "@typescript-eslint/parser",
+                  "resolved_version": "6.0.0",
+                  "constraint": "6.0.0",
+                  "dev": false,
+                  "change": "manifest",
+                  "command": "npm install @typescript-eslint/parser@^7.0.0",
+                  "manifest_edit": null
+                },
+                {
+                  "workspace": ".",
+                  "package": "eslint",
+                  "resolved_version": "8.50.0",
+                  "constraint": "8.50.0",
+                  "dev": false,
+                  "change": "manifest",
+                  "command": "npm install eslint@^9.0.0",
+                  "manifest_edit": null
+                }
+              ],
+              "stale": false
+            }
+          ],
+          "hold": null,
+          "is_new": false,
+          "done_count": 0,
+          "total_count": 1
+        }
+      ],
+      "versions_as_of": "2026-12-01T09:56:11.932Z"
+    }
+  }
+}

@@ -49,6 +49,10 @@ export class Project {
 
   @IsNotEmpty()
   organization_id!: string;
+
+  /** Days a version must have been published before an update is eligible; null uses the organization's */
+  @IsOptional()
+  minimum_release_age_days?: number | null;
 }
 
 export class Repository {

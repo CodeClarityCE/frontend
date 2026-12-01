@@ -7,6 +7,7 @@ import { describeOnAPhone } from "./helpers/phone.mjs";
 import { expectScreenshots } from "./helpers/screenshots.mjs";
 import { expectTheme } from "./helpers/theme.mjs";
 import { DashboardPage, week } from "./pages/dashboard.page.mjs";
+import { sampleUpdates } from "./pages/updates.page.mjs";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1024 });
@@ -513,6 +514,55 @@ test.describe("Project overview", () => {
     ).toBeVisible();
     await expect(
       dashboard.projects.getByRole("link", { name: "Connect a VCS" }),
+    ).toBeVisible();
+  });
+});
+
+test.describe("Update next", () => {
+  test("lists the top eligible updates with their impact and links to the Updates page", async ({
+    page,
+  }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.signIn({ updates: sampleUpdates });
+    await dashboard.goto();
+
+    const card = dashboard.projects.getByRole("list", {
+      name: "Updates to take next",
+    });
+    const entries = card.getByRole("listitem");
+    await expect(entries.getByRole("heading", { level: 3 })).toHaveText([
+      "lodash",
+      "express",
+      "monolog/monolog",
+    ]);
+    await expect(entries.nth(0)).toContainText("4.17.15, 4.17.19 to 4.17.21");
+    await expect(entries.nth(0)).toContainText("Low impact");
+    await expect(entries.nth(1)).toContainText("High impact");
+    await expect(entries.nth(2)).toContainText("Review");
+    expect(dashboard.updatesQueries).toEqual(["?tab=eligible&limit=5"]);
+    await expectNoAxeViolations(page);
+
+    await dashboard.projects.getByRole("link", { name: "All updates" }).click();
+    await expect(page).toHaveURL(/\/updates$/);
+  });
+
+  test("says when there is nothing to update", async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.signIn({ updates: [] });
+    await dashboard.goto();
+
+    await expect(dashboard.projects).toContainText("Nothing to update");
+  });
+
+  test("a failed list shows an error on its card", async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.signIn({ fail: ["/updates"] });
+    await dashboard.goto();
+
+    await expect(
+      dashboard.projects
+        .getByRole("alert")
+        .filter({ hasText: "The Update next list could not be loaded." }),
     ).toBeVisible();
   });
 });

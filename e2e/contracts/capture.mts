@@ -104,12 +104,16 @@ if (Object.keys(ticketPaths).length === 0) {
 // Picks an analysis to read back, preferring a failed one.
 let failedPath: string | undefined;
 let anyPath: string | undefined;
+let projectPath: string | undefined;
+let projectListPath: string | undefined;
 for (const id of orgIds) {
   const projects = (await call(
     `/org/${id}/projects?page=0&entries_per_page=50`,
     cookie,
   )) as List;
   for (const project of projects.data) {
+    projectPath ??= `/org/${id}/projects/${project.id}`;
+    projectListPath ??= `/org/${id}/projects?page=0&entries_per_page=100&search_key=&sort_key=name&sort_direction=ASC`;
     for (const analysis of project.analyses ?? []) {
       const path = `/org/${id}/projects/${project.id}/analyses/${analysis.id}`;
       anyPath ??= path;
@@ -176,6 +180,19 @@ function redactProjectNames(value: unknown): unknown {
   return value;
 }
 
+// Replaces a project's own names and links, which can name private repositories.
+function redactProject(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactProject);
+  if (!value || typeof value !== "object") return value;
+  const project = value as Record<string, unknown>;
+  return {
+    ...project,
+    name: "example/project",
+    description: "example/project",
+    url: "",
+  };
+}
+
 const captures: Record<string, [string, string]> = {
   ...ticketPaths,
   "org-vulnerability": [
@@ -206,7 +223,54 @@ const captures: Record<string, [string, string]> = {
     "GET /org/:org/projects/:project/analyses/:analysis",
     analysisPath,
   ],
+  // Needs a current analysis declaring a dependency with a newer eligible version.
+  "available-updates": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=eligible`,
+  ],
+  "available-updates-too-new": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=too_new`,
+  ],
+  // Needs an active hold on one of those updates.
+  "held-updates": ["GET /org/:org/updates", `/org/${org}/updates?tab=held`],
+  // Needs an update group claiming packages with eligible updates; keep only its row.
+  "available-updates-group": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=eligible`,
+  ],
+  // Needs a hold on that group; keep only its row.
+  "held-group-updates": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=held`,
+  ],
+  // Needs the account to be an admin of the organisation and one update group.
+  "update-groups": [
+    "GET /org/:org/updates/groups",
+    `/org/${org}/updates/groups`,
+  ],
+  // Needs projects declaring two or more packages of one npm scope that no group claims.
+  "update-group-suggestions": [
+    "GET /org/:org/updates/groups/suggestions",
+    `/org/${org}/updates/groups/suggestions`,
+  ],
 };
+
+// One project and the organization's project list, for the project page and the Updates filter.
+const projectCaptures: Record<string, [string, string]> = {
+  project: ["GET /org/:org/projects/:project", projectPath!],
+  "project-list": ["GET /org/:org/projects", projectListPath!],
+};
+for (const [name, [endpoint, path]] of Object.entries(projectCaptures)) {
+  const response = (await call(path, cookie)) as { data: unknown };
+  const file = join(dir, `${name}.json`);
+  const redacted = { ...response, data: redactProject(response.data) };
+  writeFileSync(
+    file,
+    `${JSON.stringify({ endpoint, response: redacted }, null, 2)}\n`,
+  );
+  process.stdout.write(`wrote ${file}\n`);
+}
 
 for (const [name, [endpoint, path]] of Object.entries(captures)) {
   const response = redactProjectNames(await call(path, cookie));

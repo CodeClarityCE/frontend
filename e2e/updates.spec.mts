@@ -318,3 +318,33 @@ test.describe("Updates list signals", () => {
     await expect(page.getByText(/Versions as of/)).toHaveCount(0);
   });
 });
+
+test.describe("Updates list install scripts", () => {
+  test("names new install scripts among a row's impact reasons", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({
+      rows: [
+        availableUpdate(
+          "esbuild",
+          "0.25.0",
+          [
+            updateProject("proj-1", "api-gateway", [
+              updateWorkspace(".", "lockfile", "npm update esbuild"),
+            ]),
+          ],
+          { impact: "high", impact_reasons: ["install_scripts"] },
+        ),
+      ],
+    });
+    await updates.goto();
+
+    const esbuild = updates.row("esbuild");
+    await expect(esbuild.getByText("High impact")).toBeVisible();
+    await expect(
+      esbuild.getByRole("list", { name: "Impact reasons" }),
+    ).toHaveText("New install scripts");
+    await expectNoAxeViolations(page);
+  });
+});

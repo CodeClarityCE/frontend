@@ -48,6 +48,7 @@ export enum ImpactLevel {
 export enum ImpactReason {
   MajorJump = "major_jump",
   LicenseChange = "license_change",
+  InstallScripts = "install_scripts",
   VulnerableTarget = "vulnerable_target",
   MinorJump = "minor_jump",
   NewDependencies = "new_dependencies",
@@ -64,6 +65,7 @@ export const ImpactLevelLabels: Record<ImpactLevel, string> = {
 export const ImpactReasonLabels: Record<ImpactReason, string> = {
   [ImpactReason.MajorJump]: "Prod major jump",
   [ImpactReason.LicenseChange]: "Licence change",
+  [ImpactReason.InstallScripts]: "New install scripts",
   [ImpactReason.VulnerableTarget]: "Target is vulnerable",
   [ImpactReason.MinorJump]: "Prod minor jump",
   [ImpactReason.NewDependencies]: "New dependencies",

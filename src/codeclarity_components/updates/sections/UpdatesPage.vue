@@ -14,6 +14,7 @@ import { Skeleton } from "@/shadcn/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shadcn/ui/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
+import { formatShortDate } from "@/utils/dateUtils";
 
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
@@ -29,6 +30,7 @@ const auth = useAuthStore();
 const repository = new UpdatesRepository();
 
 const rows = ref<AvailableUpdate[]>([]);
+const versionsAsOf = ref<string | null>(null);
 const loading = ref(true);
 const error = ref(false);
 
@@ -44,6 +46,7 @@ async function fetch(): Promise<void> {
       handleBusinessErrors: true,
     });
     rows.value = list.rows;
+    versionsAsOf.value = list.versions_as_of;
   } catch {
     error.value = true;
   } finally {
@@ -90,6 +93,12 @@ const shown = computed<AvailableUpdate[]>(() => {
     >
       <BrandEmphasis>Updates</BrandEmphasis>
     </PageHeading>
+    <p
+      v-if="versionsAsOf && !loading && !error"
+      class="-mt-4 text-sm text-muted-foreground"
+    >
+      Versions as of {{ formatShortDate(versionsAsOf) }}
+    </p>
 
     <Tabs :default-value="UpdatesTab.Eligible" class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center justify-between gap-3">

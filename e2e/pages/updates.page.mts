@@ -28,8 +28,14 @@ export function updateProject(
   id: string,
   name: string,
   workspaces: Record<string, unknown>[],
+  overrides: { stale?: boolean } = {},
 ): Record<string, unknown> {
-  return { project_id: id, project_name: name, workspaces };
+  return {
+    project_id: id,
+    project_name: name,
+    workspaces,
+    stale: overrides.stale ?? false,
+  };
 }
 
 /** A package row of the Updates list, with readable defaults. */
@@ -43,6 +49,15 @@ export function availableUpdate(
     ecosystem?: "npm" | "packagist";
     jump?: "major" | "minor" | "patch";
     eligible_on?: string;
+    impact?: "low" | "review" | "high";
+    impact_reasons?: string[];
+    new_dependencies?: string[];
+    changelog_url?: string | null;
+    resolved_vulnerability_count?: number;
+    resolved_vulnerability_id?: string | null;
+    is_new?: boolean;
+    done_count?: number;
+    total_count?: number;
   } = {},
 ): Record<string, unknown> {
   const kind = overrides.target_kind ?? "same_major";
@@ -59,11 +74,21 @@ export function availableUpdate(
         target_version: target,
         published_on: "2026-11-20T09:00:00.000Z",
         jump: overrides.jump ?? "patch",
+        changelog_url: overrides.changelog_url ?? null,
+        new_dependencies: overrides.new_dependencies ?? [],
       },
     ],
     eligible_on: overrides.eligible_on ?? "2026-11-22T09:00:00.000Z",
+    impact: overrides.impact ?? "low",
+    impact_reasons: overrides.impact_reasons ?? ["patch_jump"],
+    resolved_vulnerability_count: overrides.resolved_vulnerability_count ?? 0,
+    resolved_vulnerability_id: overrides.resolved_vulnerability_id ?? null,
     project_count: projects.length,
     projects,
+    is_new: overrides.is_new ?? false,
+    done_count: overrides.done_count ?? 0,
+    total_count:
+      overrides.total_count ?? projects.length + (overrides.done_count ?? 0),
     hold: null,
   };
 }
@@ -125,6 +150,9 @@ export const sampleUpdates = [
     {
       resolved_versions: ["4.17.15", "4.17.19"],
       eligible_on: "2026-11-28T09:00:00.000Z",
+      changelog_url: "https://github.com/lodash/lodash/releases",
+      resolved_vulnerability_count: 2,
+      resolved_vulnerability_id: "CVE-2021-23337",
     },
   ),
   availableUpdate(
@@ -143,6 +171,9 @@ export const sampleUpdates = [
       resolved_versions: ["4.18.0"],
       jump: "major",
       eligible_on: "2026-11-25T09:00:00.000Z",
+      impact: "high",
+      impact_reasons: ["major_jump", "license_change"],
+      changelog_url: "https://expressjs.com",
     },
   ),
   availableUpdate(
@@ -161,6 +192,9 @@ export const sampleUpdates = [
       resolved_versions: ["2.9.1"],
       jump: "minor",
       eligible_on: "2026-11-20T09:00:00.000Z",
+      impact: "review",
+      impact_reasons: ["minor_jump", "new_dependencies"],
+      new_dependencies: ["psr/log"],
     },
   ),
 ];
@@ -210,7 +244,12 @@ export class UpdatesPage {
   }
 
   async signIn(
-    options: { rows?: unknown[]; held?: unknown[]; fail?: boolean } = {},
+    options: {
+      rows?: unknown[];
+      held?: unknown[];
+      fail?: boolean;
+      versionsAsOf?: string | null;
+    } = {},
   ): Promise<void> {
     await this.shell.signIn();
     const held = [...(options.held ?? sampleHeld)] as Record<string, unknown>[];
@@ -243,7 +282,17 @@ export class UpdatesPage {
           ? held
           : (options.rows ?? sampleUpdates);
         return route.fulfill({
-          json: { status_code: 200, status: "success", data: { rows } },
+          json: {
+            status_code: 200,
+            status: "success",
+            data: {
+              rows,
+              versions_as_of:
+                options.versionsAsOf === undefined
+                  ? "2026-11-30T06:00:00.000Z"
+                  : options.versionsAsOf,
+            },
+          },
         });
       },
     );

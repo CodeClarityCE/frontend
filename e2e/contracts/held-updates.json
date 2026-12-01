@@ -6,7 +6,7 @@
     "data": {
       "rows": [
         {
-          "key": "package:npm:lodash:latest:5.0.0:hold:5d76b1b7-d40f-44ea-a253-ce0d71ceb538",
+          "key": "package:npm:lodash:latest:5.0.0:hold:8e73d929-d5b9-484a-9de9-b360e4531c4a",
           "kind": "package",
           "target_kind": "latest",
           "members": [
@@ -15,15 +15,21 @@
               "ecosystem": "npm",
               "resolved_versions": ["4.17.15"],
               "target_version": "5.0.0",
-              "published_on": "2026-11-21T10:19:25.000Z",
-              "jump": "major"
+              "published_on": "2026-11-21T10:23:40.000Z",
+              "jump": "major",
+              "changelog_url": null,
+              "new_dependencies": []
             }
           ],
-          "eligible_on": "2026-11-23T10:19:25.000Z",
+          "eligible_on": "2026-11-23T10:23:40.000Z",
+          "impact": "high",
+          "impact_reasons": ["major_jump"],
+          "resolved_vulnerability_count": 0,
+          "resolved_vulnerability_id": null,
           "project_count": 1,
           "projects": [
             {
-              "project_id": "560a497d-3473-4eeb-bd2f-a350d91e8233",
+              "project_id": "d9b2fb92-5016-4cc4-a6d0-512b6fcbea5a",
               "project_name": "example/project",
               "workspaces": [
                 {
@@ -35,26 +41,31 @@
                   "command": "npm install lodash@^5.0.0",
                   "manifest_edit": null
                 }
-              ]
+              ],
+              "stale": false
             }
           ],
           "hold": {
-            "id": "5d76b1b7-d40f-44ea-a253-ce0d71ceb538",
-            "project_id": "560a497d-3473-4eeb-bd2f-a350d91e8233",
+            "id": "8e73d929-d5b9-484a-9de9-b360e4531c4a",
+            "project_id": "d9b2fb92-5016-4cc4-a6d0-512b6fcbea5a",
             "project_name": "example/project",
             "package": "lodash",
             "ecosystem": "npm",
             "update_group_id": null,
             "held_version": "5.0.0",
             "bound_kind": "date",
-            "bound_date": "2026-12-10T10:19:25.517Z",
+            "bound_date": "2026-12-10T10:23:40.751Z",
             "reason": "Breaks our build",
             "external_url": "https://github.com/acme/api/issues/12",
             "created_by_name": "Example User",
-            "created_on": "2026-12-01T10:19:25.523Z"
-          }
+            "created_on": "2026-12-01T10:23:40.756Z"
+          },
+          "is_new": false,
+          "done_count": 0,
+          "total_count": 2
         }
-      ]
+      ],
+      "versions_as_of": "2026-12-01T09:23:40.747Z"
     }
   }
 }

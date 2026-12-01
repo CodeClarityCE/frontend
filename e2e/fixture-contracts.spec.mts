@@ -244,6 +244,9 @@ const contracts = [
       nullable: [
         "$.data.rows[].projects[].workspaces[].command",
         "$.data.rows[].projects[].workspaces[].manifest_edit",
+        // Null without a known forge or homepage, or when no vulnerability is resolved.
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
       ],
     },
   },
@@ -257,6 +260,9 @@ const contracts = [
       nullable: [
         "$.data.rows[].projects[].workspaces[].command",
         "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].members[].new_dependencies",
+        "$.data.rows[].resolved_vulnerability_id",
         "$.data.rows[].hold.project_id",
         "$.data.rows[].hold.project_name",
         "$.data.rows[].hold.bound_date",

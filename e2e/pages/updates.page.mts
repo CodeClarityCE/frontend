@@ -63,7 +63,7 @@ function withPackage(
 }
 
 /** One member of a group row: a package with its versions. */
-export interface GroupMember {
+interface GroupMember {
   package: string;
   resolved: string;
   target: string;
@@ -71,7 +71,7 @@ export interface GroupMember {
 }
 
 /** An update group row of the Updates list: one row for its members' targets of one kind. */
-export function groupUpdate(
+function groupUpdate(
   groupId: string,
   name: string,
   members: GroupMember[],
@@ -175,7 +175,7 @@ export function availableUpdate(
 }
 
 /** A hold as a Held tab row names it, with readable defaults. */
-export function updateHold(
+function updateHold(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
@@ -199,7 +199,7 @@ export function updateHold(
 }
 
 /** A row of the Held tab: an update with the hold that keeps it there. */
-export function heldUpdate(
+function heldUpdate(
   row: Record<string, unknown>,
   hold: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -287,7 +287,7 @@ export const sampleUpdates = [
 ];
 
 /** Rows of the Too new tab: every newer version is still younger than the minimum release age. */
-export const sampleTooNewUpdates = [
+const sampleTooNewUpdates = [
   availableUpdate(
     "typescript",
     "5.4.5",
@@ -311,7 +311,7 @@ export const sampleTooNewUpdates = [
   ),
 ];
 
-export const sampleHeld = [
+const sampleHeld = [
   heldUpdate(sampleUpdates[1]!, updateHold()),
   heldUpdate(
     availableUpdate("axios", "1.7.0", [

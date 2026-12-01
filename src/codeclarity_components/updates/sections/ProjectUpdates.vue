@@ -8,6 +8,7 @@ import { Skeleton } from "@/shadcn/ui/skeleton";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
 
+import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
 import { type AvailableUpdate, UpdatesTab } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
@@ -73,6 +74,14 @@ watch([() => userStore.getDefaultOrg?.id, () => props.projectId], fetch, {
     aria-label="Available updates"
     class="flex flex-col divide-y rounded-card border bg-card px-4"
   >
-    <UpdateRow v-for="row in rows" :key="row.key" :row="row" />
+    <UpdateRow v-for="row in rows" :key="row.key" :row="row">
+      <template v-if="userStore.getDefaultOrg" #actions>
+        <HoldUpdateAction
+          :org-id="userStore.getDefaultOrg.id"
+          :row="row"
+          @placed="fetch"
+        />
+      </template>
+    </UpdateRow>
   </ul>
 </template>

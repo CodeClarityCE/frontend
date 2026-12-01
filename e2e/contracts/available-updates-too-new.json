@@ -46,6 +46,7 @@
               "stale": false
             }
           ],
+          "hold": null,
           "is_new": false,
           "done_count": 0,
           "total_count": 1

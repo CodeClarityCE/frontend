@@ -38,6 +38,7 @@ const row = (
   ],
   eligible_on: "2026-11-22T09:00:00.000Z",
   too_new_note: null,
+  hold: null,
   impact: ImpactLevel.Low,
   impact_reasons: [ImpactReason.PatchJump],
   resolved_vulnerability_count: 0,

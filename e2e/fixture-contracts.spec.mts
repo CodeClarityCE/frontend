@@ -4,6 +4,7 @@ import analysis from "./contracts/analysis.json" with { type: "json" };
 import authUser from "./contracts/auth-user.json" with { type: "json" };
 import availableUpdates from "./contracts/available-updates.json" with { type: "json" };
 import availableUpdatesTooNew from "./contracts/available-updates-too-new.json" with { type: "json" };
+import heldUpdates from "./contracts/held-updates.json" with { type: "json" };
 import licensePolicy from "./contracts/license-policy.json" with { type: "json" };
 import licensePolicyList from "./contracts/license-policy-list.json" with { type: "json" };
 import members from "./contracts/members.json" with { type: "json" };
@@ -278,6 +279,28 @@ const contracts = [
         "$.data.rows[].members[].changelog_url",
         "$.data.rows[].resolved_vulnerability_id",
         "$.data.rows[].too_new_note",
+      ],
+    },
+  },
+  {
+    name: "held updates",
+    capture: heldUpdates,
+    path: "/api/org/org-123/updates?tab=held",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+    // A hold on every project has no project, and only date holds have a date.
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].members[].new_dependencies",
+        "$.data.rows[].resolved_vulnerability_id",
+        "$.data.rows[].too_new_note",
+        "$.data.rows[].hold.project_id",
+        "$.data.rows[].hold.project_name",
+        "$.data.rows[].hold.bound_date",
+        "$.data.rows[].hold.external_url",
+        "$.data.rows[].hold.created_by_name",
       ],
     },
   },

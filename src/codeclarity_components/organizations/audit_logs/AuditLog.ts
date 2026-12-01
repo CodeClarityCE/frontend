@@ -52,6 +52,8 @@ export enum ActionType {
   OrganizationTokenRevoked = "OrganizationTokenRevoked",
   OrganizationMinimumReleaseAgeChanged = "OrganizationMinimumReleaseAgeChanged",
   ProjectMinimumReleaseAgeChanged = "ProjectMinimumReleaseAgeChanged",
+  UpdateHoldPlaced = "UpdateHoldPlaced",
+  UpdateHoldLifted = "UpdateHoldLifted",
 }
 
 export class AuditLog {

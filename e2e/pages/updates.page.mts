@@ -102,6 +102,41 @@ export function availableUpdate(
     done_count: overrides.done_count ?? 0,
     total_count:
       overrides.total_count ?? projects.length + (overrides.done_count ?? 0),
+    hold: null,
+  };
+}
+
+/** A hold as a Held tab row names it, with readable defaults. */
+export function updateHold(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: "hold-1",
+    project_id: "proj-1",
+    project_name: "api-gateway",
+    package: "express",
+    ecosystem: "npm",
+    update_group_id: null,
+    held_version: "5.1.0",
+    bound_kind: "version",
+    bound_date: null,
+    reason: "Our middleware breaks on Express 5",
+    external_url: "https://github.com/acme/api/issues/12",
+    created_by_name: "Jane Doe",
+    created_on: "2026-11-29T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** A row of the Held tab: an update with the hold that keeps it there. */
+export function heldUpdate(
+  row: Record<string, unknown>,
+  hold: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    ...row,
+    key: `${String(row["key"])}:hold:${String(hold["id"])}`,
+    hold,
   };
 }
 
@@ -206,6 +241,28 @@ export const sampleTooNewUpdates = [
   ),
 ];
 
+export const sampleHeld = [
+  heldUpdate(sampleUpdates[1]!, updateHold()),
+  heldUpdate(
+    availableUpdate("axios", "1.7.0", [
+      updateProject("proj-2", "web-frontend", [
+        updateWorkspace(".", "lockfile", "npm update axios"),
+      ]),
+    ]),
+    updateHold({
+      id: "hold-2",
+      project_id: null,
+      project_name: null,
+      package: "axios",
+      held_version: "1.7.0",
+      bound_kind: "date",
+      bound_date: "2027-01-15T00:00:00.000Z",
+      reason: "Waiting for the proxy fix",
+      external_url: null,
+    }),
+  ),
+];
+
 /** The Updates page with the list endpoint answered from fixtures. */
 export class UpdatesPage {
   readonly page: Page;
@@ -216,6 +273,10 @@ export class UpdatesPage {
   readonly projectFilter: Locator;
   /** Query strings of the list requests the page sent */
   readonly requests: string[] = [];
+  /** Bodies of the holds the page placed */
+  readonly placed: Record<string, unknown>[] = [];
+  /** Ids of the holds the page lifted */
+  readonly lifted: string[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -232,6 +293,7 @@ export class UpdatesPage {
     options: {
       rows?: unknown[];
       tooNew?: unknown[];
+      held?: unknown[];
       fail?: boolean;
       versionsAsOf?: string | null;
       /** Eligible rows by project id, as the API rates them for that project alone */
@@ -253,35 +315,61 @@ export class UpdatesPage {
           })
         : route.fulfill({ status: 404, json: { status: "failure" } });
     });
-    await this.page.route(`**/api/org/${ORG}/updates**`, (route) => {
-      this.requests.push(new URL(route.request().url()).search);
-      if (options.fail) {
-        return route.fulfill({ status: 500, json: { status: "failure" } });
-      }
-      const query = new URL(route.request().url()).searchParams;
-      const tab = query.get("tab");
-      const projectId = query.get("project_id");
-      const all =
-        tab === "too_new"
-          ? (options.tooNew ?? sampleTooNewUpdates)
-          : (options.rows ?? sampleUpdates);
-      const rows = projectId
-        ? (options.projectRows?.[projectId] ?? rowsOfProject(all, projectId))
-        : all;
-      return route.fulfill({
-        json: {
-          status_code: 200,
-          status: "success",
-          data: {
-            rows,
-            versions_as_of:
-              options.versionsAsOf === undefined
-                ? "2026-11-30T06:00:00.000Z"
-                : options.versionsAsOf,
+    const held = [...(options.held ?? sampleHeld)] as Record<string, unknown>[];
+    await this.page.route(
+      (url) => url.pathname.startsWith(`/api/org/${ORG}/updates/holds`),
+      (route) => {
+        const request = route.request();
+        if (request.method() === "POST") {
+          this.placed.push(request.postDataJSON() as Record<string, unknown>);
+          return route.fulfill({ status: 201, json: { id: "hold-new" } });
+        }
+        const id = new URL(request.url()).pathname.split("/").pop()!;
+        this.lifted.push(id);
+        held.splice(
+          held.findIndex((row) => (row["hold"] as { id: string }).id === id),
+          1,
+        );
+        return route.fulfill({ json: {} });
+      },
+    );
+    await this.page.route(
+      (url) => url.pathname === `/api/org/${ORG}/updates`,
+      (route) => {
+        const url = new URL(route.request().url());
+        this.requests.push(url.search);
+        if (options.fail) {
+          return route.fulfill({ status: 500, json: { status: "failure" } });
+        }
+        const byTab: Record<string, unknown[]> = {
+          held,
+          too_new: options.tooNew ?? sampleTooNewUpdates,
+        };
+        const tab = url.searchParams.get("tab") ?? "";
+        const all = byTab[tab] ?? options.rows ?? sampleUpdates;
+        const projectId = url.searchParams.get("project_id");
+        const projectRows =
+          tab === "eligible" && projectId
+            ? options.projectRows?.[projectId]
+            : undefined;
+        const rows = projectId
+          ? (projectRows ?? rowsOfProject(all, projectId))
+          : all;
+        return route.fulfill({
+          json: {
+            status_code: 200,
+            status: "success",
+            data: {
+              rows,
+              versions_as_of:
+                options.versionsAsOf === undefined
+                  ? "2026-11-30T06:00:00.000Z"
+                  : options.versionsAsOf,
+            },
           },
-        },
-      });
-    });
+        });
+      },
+    );
   }
 
   async goto(path = "/updates"): Promise<void> {
@@ -292,6 +380,13 @@ export class UpdatesPage {
     return list.getByRole("listitem").filter({
       has: this.page.getByRole("heading", { level: 3 }),
     });
+  }
+
+  heldRows(): Locator {
+    return this.page
+      .getByRole("list", { name: "Held updates" })
+      .getByRole("listitem")
+      .filter({ has: this.page.getByRole("heading", { level: 3 }) });
   }
 
   row(pkg: string, list: Locator = this.list): Locator {

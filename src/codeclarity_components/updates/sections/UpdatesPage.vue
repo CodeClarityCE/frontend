@@ -21,9 +21,12 @@ import { useUserStore } from "@/stores/user";
 import { SortDirection } from "@/utils/api/PaginatedRequestOptions";
 import { formatShortDate } from "@/utils/dateUtils";
 
+import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
 import { type AvailableUpdate, UpdatesTab } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
+
+import HeldUpdates from "./HeldUpdates.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -31,7 +34,7 @@ const userStore = useUserStore();
 const auth = useAuthStore();
 const repository = new UpdatesRepository();
 
-// Each tab with its empty state.
+// Each list tab with its empty state; the Held tab lists its own rows.
 const TABS = [
   {
     value: UpdatesTab.Eligible,
@@ -69,6 +72,7 @@ async function fetch(): Promise<void> {
   const orgId = userStore.getDefaultOrg?.id;
   if (!orgId || !auth.getAuthenticated) return;
   const requested = tab.value;
+  if (requested === UpdatesTab.Held) return;
   loading.value = true;
   error.value = false;
   try {
@@ -137,6 +141,7 @@ watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
           <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value">{{
             t.label
           }}</TabsTrigger>
+          <TabsTrigger :value="UpdatesTab.Held">Held</TabsTrigger>
         </TabsList>
         <NativeSelect
           v-model="project"
@@ -177,8 +182,24 @@ watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
           :aria-label="t.list"
           class="flex flex-col divide-y rounded-card border bg-card px-4"
         >
-          <UpdateRow v-for="row in rows" :key="row.key" :row="row" />
+          <UpdateRow v-for="row in rows" :key="row.key" :row="row">
+            <template v-if="userStore.getDefaultOrg" #actions>
+              <HoldUpdateAction
+                :org-id="userStore.getDefaultOrg.id"
+                :row="row"
+                @placed="fetch"
+              />
+            </template>
+          </UpdateRow>
         </ul>
+      </TabsContent>
+
+      <TabsContent v-if="userStore.getDefaultOrg" :value="UpdatesTab.Held">
+        <HeldUpdates
+          :org-id="userStore.getDefaultOrg.id"
+          :project-id="project"
+          @lifted="fetch"
+        />
       </TabsContent>
     </Tabs>
   </div>

@@ -60,7 +60,8 @@
           ],
           "is_new": false,
           "done_count": 0,
-          "total_count": 1
+          "total_count": 1,
+          "hold": null
         }
       ],
       "versions_as_of": "2026-12-01T09:21:07.650Z"

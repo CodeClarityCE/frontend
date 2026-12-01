@@ -10,6 +10,7 @@ import { errorToast, successToast } from "@/utils/toasts";
 
 import HoldDetails from "../components/HoldDetails.vue";
 import UpdateRow from "../components/UpdateRow.vue";
+import { useUpdatesList } from "../composables/useUpdatesList";
 import { type AvailableUpdate, rowLabel, UpdatesTab } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
 
@@ -18,28 +19,12 @@ const props = defineProps<{ orgId: string; projectId: string }>();
 const emit = defineEmits<{ lifted: [] }>();
 
 const repository = new UpdatesRepository();
-const rows = ref<AvailableUpdate[]>([]);
-const loading = ref(true);
-const error = ref(false);
+const { rows, loading, error, fetch } = useUpdatesList(() => ({
+  orgId: props.orgId,
+  tab: UpdatesTab.Held,
+  projectId: props.projectId || undefined,
+}));
 const lifting = ref<string>();
-
-async function fetch(): Promise<void> {
-  loading.value = true;
-  error.value = false;
-  try {
-    const list = await repository.getUpdates({
-      orgId: props.orgId,
-      tab: UpdatesTab.Held,
-      projectId: props.projectId || undefined,
-      handleBusinessErrors: true,
-    });
-    rows.value = list.rows;
-  } catch {
-    error.value = true;
-  } finally {
-    loading.value = false;
-  }
-}
 onMounted(fetch);
 
 async function lift(row: AvailableUpdate): Promise<void> {

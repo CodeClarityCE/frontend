@@ -211,6 +211,10 @@ const captures: Record<string, [string, string]> = {
     "GET /org/:org/updates",
     `/org/${org}/updates?tab=eligible`,
   ],
+  "available-updates-too-new": [
+    "GET /org/:org/updates",
+    `/org/${org}/updates?tab=too_new`,
+  ],
 };
 
 for (const [name, [endpoint, path]] of Object.entries(captures)) {

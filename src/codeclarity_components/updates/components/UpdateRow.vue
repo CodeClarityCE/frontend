@@ -46,6 +46,8 @@ const isRoot = (ws: AvailableUpdateWorkspace): boolean =>
 const copyLabel = (project: string, ws: AvailableUpdateWorkspace): string =>
   `${member.value.package} in ${project}${isRoot(ws) ? "" : ` ${ws.workspace}`}`;
 
+// In the Too new tab the eligibility date is still ahead.
+const waiting = computed(() => Date.parse(props.row.eligible_on) > Date.now());
 const doneCount = computed(
   () => `${props.row.done_count} of ${props.row.total_count} projects done`,
 );
@@ -84,10 +86,14 @@ const projectCount = computed(() =>
               ECOSYSTEM_LABELS[member.ecosystem]
             }}</Badge>
             <span class="text-xs text-muted-foreground">
-              Eligible since {{ formatShortDate(row.eligible_on) }} in
-              {{ projectCount }}
+              {{ waiting ? "Eligible on" : "Eligible since" }}
+              {{ formatShortDate(row.eligible_on) }} in {{ projectCount }}
             </span>
           </div>
+          <p v-if="row.too_new_note" class="text-xs text-muted-foreground">
+            {{ row.too_new_note.version }} eligible on
+            {{ formatShortDate(row.too_new_note.eligible_on) }}
+          </p>
           <p class="text-xs text-muted-foreground">
             {{ doneCount }}<span v-if="staleCount">, {{ staleCount }}</span>
           </p>

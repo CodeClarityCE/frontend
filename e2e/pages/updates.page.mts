@@ -55,6 +55,7 @@ export function availableUpdate(
     changelog_url?: string | null;
     resolved_vulnerability_count?: number;
     resolved_vulnerability_id?: string | null;
+    too_new_note?: { version: string; eligible_on: string } | null;
     is_new?: boolean;
     done_count?: number;
     total_count?: number;
@@ -83,6 +84,7 @@ export function availableUpdate(
     impact_reasons: overrides.impact_reasons ?? ["patch_jump"],
     resolved_vulnerability_count: overrides.resolved_vulnerability_count ?? 0,
     resolved_vulnerability_id: overrides.resolved_vulnerability_id ?? null,
+    too_new_note: overrides.too_new_note ?? null,
     project_count: projects.length,
     projects,
     is_new: overrides.is_new ?? false,
@@ -118,6 +120,10 @@ export const sampleUpdates = [
       changelog_url: "https://github.com/lodash/lodash/releases",
       resolved_vulnerability_count: 2,
       resolved_vulnerability_id: "CVE-2021-23337",
+      too_new_note: {
+        version: "4.17.22",
+        eligible_on: "2099-12-03T09:00:00.000Z",
+      },
     },
   ),
   availableUpdate(
@@ -164,12 +170,38 @@ export const sampleUpdates = [
   ),
 ];
 
+/** Rows of the Too new tab: every newer version is still younger than the minimum release age. */
+export const sampleTooNewUpdates = [
+  availableUpdate(
+    "typescript",
+    "5.4.5",
+    [
+      updateProject("proj-1", "api-gateway", [
+        updateWorkspace(".", "lockfile", "npm update typescript", {
+          resolved_version: "5.4.0",
+          constraint: "~5.4.0",
+          dev: true,
+        }),
+      ]),
+    ],
+    {
+      resolved_versions: ["5.4.0"],
+      eligible_on: "2099-12-02T09:00:00.000Z",
+      too_new_note: {
+        version: "5.4.6",
+        eligible_on: "2099-12-04T09:00:00.000Z",
+      },
+    },
+  ),
+];
+
 /** The Updates page with the list endpoint answered from fixtures. */
 export class UpdatesPage {
   readonly page: Page;
   readonly shell: ShellPage;
   readonly heading: Locator;
   readonly list: Locator;
+  readonly tooNewList: Locator;
   readonly projectFilter: Locator;
   /** Query strings of the list requests the page sent */
   readonly requests: string[] = [];
@@ -179,12 +211,16 @@ export class UpdatesPage {
     this.shell = new ShellPage(page);
     this.heading = page.getByRole("heading", { level: 1 });
     this.list = page.getByRole("list", { name: "Available updates" });
+    this.tooNewList = page.getByRole("list", {
+      name: "Updates too new to take",
+    });
     this.projectFilter = page.getByRole("combobox", { name: "Project" });
   }
 
   async signIn(
     options: {
       rows?: unknown[];
+      tooNew?: unknown[];
       fail?: boolean;
       versionsAsOf?: string | null;
     } = {},
@@ -195,12 +231,17 @@ export class UpdatesPage {
       if (options.fail) {
         return route.fulfill({ status: 500, json: { status: "failure" } });
       }
+      const tab = new URL(route.request().url()).searchParams.get("tab");
+      const rows =
+        tab === "too_new"
+          ? (options.tooNew ?? sampleTooNewUpdates)
+          : (options.rows ?? sampleUpdates);
       return route.fulfill({
         json: {
           status_code: 200,
           status: "success",
           data: {
-            rows: options.rows ?? sampleUpdates,
+            rows,
             versions_as_of:
               options.versionsAsOf === undefined
                 ? "2026-11-30T06:00:00.000Z"
@@ -215,14 +256,14 @@ export class UpdatesPage {
     await this.shell.goto(path);
   }
 
-  rows(): Locator {
-    return this.list.getByRole("listitem").filter({
+  rows(list: Locator = this.list): Locator {
+    return list.getByRole("listitem").filter({
       has: this.page.getByRole("heading", { level: 3 }),
     });
   }
 
-  row(pkg: string): Locator {
-    return this.rows().filter({
+  row(pkg: string, list: Locator = this.list): Locator {
+    return this.rows(list).filter({
       has: this.page.getByRole("heading", { level: 3, name: pkg, exact: true }),
     });
   }

@@ -1,6 +1,8 @@
 /** Which list of available updates to read. */
 export enum UpdatesTab {
   Eligible = "eligible",
+  /** Updates whose newer versions are all younger than the minimum release age */
+  TooNew = "too_new",
 }
 
 /** What a row of the list updates. */
@@ -113,6 +115,12 @@ export interface AvailableUpdateProject {
   stale: boolean;
 }
 
+/** A newer version that is still younger than the minimum release age. */
+export interface TooNewNote {
+  version: string;
+  eligible_on: string;
+}
+
 /** One update across the organization's projects. */
 export interface AvailableUpdate {
   key: string;
@@ -127,6 +135,8 @@ export interface AvailableUpdate {
   resolved_vulnerability_count: number;
   /** The worst resolved vulnerability, as Fix next links it; null when none */
   resolved_vulnerability_id: string | null;
+  /** The newest version above the target that is still too new */
+  too_new_note: TooNewNote | null;
   project_count: number;
   projects: AvailableUpdateProject[];
   /** Became eligible in the last 24 hours */

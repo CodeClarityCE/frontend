@@ -99,17 +99,21 @@ const projectCount = computed(() =>
           </p>
           <UpdateImpact :row="row" />
         </div>
-        <CollapsibleTrigger as-child>
-          <Button variant="outline" size="sm" class="shrink-0">
-            Projects and commands
-            <ChevronDown
-              aria-hidden="true"
-              class="transition-transform motion-reduce:transition-none"
-              :class="{ 'rotate-180': open }"
-            />
-          </Button>
-        </CollapsibleTrigger>
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <slot name="actions" />
+          <CollapsibleTrigger as-child>
+            <Button variant="outline" size="sm" class="shrink-0">
+              Projects and commands
+              <ChevronDown
+                aria-hidden="true"
+                class="transition-transform motion-reduce:transition-none"
+                :class="{ 'rotate-180': open }"
+              />
+            </Button>
+          </CollapsibleTrigger>
+        </div>
       </div>
+      <slot />
       <CollapsibleContent>
         <ul aria-label="Projects" class="flex flex-col gap-4">
           <li

@@ -46,6 +46,15 @@ const isRoot = (ws: AvailableUpdateWorkspace): boolean =>
 const copyLabel = (project: string, ws: AvailableUpdateWorkspace): string =>
   `${member.value.package} in ${project}${isRoot(ws) ? "" : ` ${ws.workspace}`}`;
 
+const doneCount = computed(
+  () => `${props.row.done_count} of ${props.row.total_count} projects done`,
+);
+const staleCount = computed(() => {
+  const count = props.row.projects.filter((p) => p.stale).length;
+  if (count === 0) return null;
+  return count === 1 ? "1 stale project" : `${count} stale projects`;
+});
+
 const projectCount = computed(() =>
   props.row.project_count === 1
     ? "1 project"
@@ -66,6 +75,7 @@ const projectCount = computed(() =>
             }}</span>
           </p>
           <div class="flex flex-wrap items-center gap-1.5">
+            <Badge v-if="row.is_new">New</Badge>
             <Badge variant="secondary">{{
               UpdateTargetKindLabels[row.target_kind]
             }}</Badge>
@@ -78,6 +88,9 @@ const projectCount = computed(() =>
               {{ projectCount }}
             </span>
           </div>
+          <p class="text-xs text-muted-foreground">
+            {{ doneCount }}<span v-if="staleCount">, {{ staleCount }}</span>
+          </p>
           <UpdateImpact :row="row" />
         </div>
         <CollapsibleTrigger as-child>
@@ -98,9 +111,17 @@ const projectCount = computed(() =>
             :key="project.project_id"
             class="flex flex-col gap-2 rounded-card border p-3"
           >
-            <h4 class="text-sm font-medium break-all">
-              {{ project.project_name }}
-            </h4>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h4 class="text-sm font-medium break-all">
+                {{ project.project_name }}
+              </h4>
+              <Badge
+                v-if="project.stale"
+                variant="outline"
+                title="Its current analysis is older than the freshness threshold, so its versions may be out of date"
+                >Stale</Badge
+              >
+            </div>
             <ul aria-label="Workspaces" class="flex flex-col gap-3">
               <li
                 v-for="ws in project.workspaces"

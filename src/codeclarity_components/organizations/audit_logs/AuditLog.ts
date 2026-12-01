@@ -50,6 +50,8 @@ export enum ActionType {
   OrganizationTokenCreated = "OrganizationTokenCreated",
   OrganizationTokenUsed = "OrganizationTokenUsed",
   OrganizationTokenRevoked = "OrganizationTokenRevoked",
+  UpdateHoldPlaced = "UpdateHoldPlaced",
+  UpdateHoldLifted = "UpdateHoldLifted",
 }
 
 export class AuditLog {

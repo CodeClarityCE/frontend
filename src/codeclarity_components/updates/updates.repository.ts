@@ -3,7 +3,11 @@ import {
   BaseRepository,
 } from "@/utils/api/BaseRepository";
 
-import type { AvailableUpdatesList, UpdatesTab } from "./updates.entity";
+import type {
+  AvailableUpdatesList,
+  NewUpdateHold,
+  UpdatesTab,
+} from "./updates.entity";
 
 export interface GetUpdatesOptions extends AuthRepoMethodGetRequestOptions {
   orgId: string;
@@ -29,5 +33,40 @@ export class UpdatesRepository extends BaseRepository {
       handleOtherErrors: options.handleOtherErrors,
     });
     return response.data;
+  }
+
+  /** Places a hold; returns its id. */
+  async placeHold(
+    options: AuthRepoMethodGetRequestOptions & {
+      orgId: string;
+      data: NewUpdateHold;
+    },
+  ): Promise<string> {
+    const response = await this.postRequest<{ id: string }, NewUpdateHold>({
+      data: options.data,
+      url: this.buildUrl(`/org/${options.orgId}/updates/holds`),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+    return response.id;
+  }
+
+  /** Lifts a hold, which deletes it. */
+  async liftHold(
+    options: AuthRepoMethodGetRequestOptions & {
+      orgId: string;
+      holdId: string;
+    },
+  ): Promise<void> {
+    await this.deleteRequest<unknown, Record<string, never>>({
+      data: {},
+      url: this.buildUrl(
+        `/org/${options.orgId}/updates/holds/${options.holdId}`,
+      ),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
   }
 }

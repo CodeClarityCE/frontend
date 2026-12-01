@@ -15,9 +15,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shadcn/ui/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
 
+import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
 import { type AvailableUpdate, UpdatesTab } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
+
+import HeldUpdates from "./HeldUpdates.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -92,6 +95,7 @@ const shown = computed<AvailableUpdate[]>(() => {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <TabsList aria-label="Update lists">
           <TabsTrigger :value="UpdatesTab.Eligible">Eligible</TabsTrigger>
+          <TabsTrigger :value="UpdatesTab.Held">Held</TabsTrigger>
         </TabsList>
         <NativeSelect
           v-model="project"
@@ -132,8 +136,24 @@ const shown = computed<AvailableUpdate[]>(() => {
           aria-label="Available updates"
           class="flex flex-col divide-y rounded-card border bg-card px-4"
         >
-          <UpdateRow v-for="row in shown" :key="row.key" :row="row" />
+          <UpdateRow v-for="row in shown" :key="row.key" :row="row">
+            <template v-if="userStore.getDefaultOrg" #actions>
+              <HoldUpdateAction
+                :org-id="userStore.getDefaultOrg.id"
+                :row="row"
+                @placed="fetch"
+              />
+            </template>
+          </UpdateRow>
         </ul>
+      </TabsContent>
+
+      <TabsContent v-if="userStore.getDefaultOrg" :value="UpdatesTab.Held">
+        <HeldUpdates
+          :org-id="userStore.getDefaultOrg.id"
+          :project-id="project"
+          @lifted="fetch"
+        />
       </TabsContent>
     </Tabs>
   </div>

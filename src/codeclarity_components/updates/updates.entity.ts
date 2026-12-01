@@ -1,6 +1,7 @@
 /** Which list of available updates to read. */
 export enum UpdatesTab {
   Eligible = "eligible",
+  Held = "held",
 }
 
 /** What a row of the list updates. */
@@ -73,6 +74,50 @@ export interface AvailableUpdateProject {
   workspaces: AvailableUpdateWorkspace[];
 }
 
+/** What a hold's bound is: after it, the held update comes back. */
+export enum HoldBoundKind {
+  /** The held version only */
+  Version = "version",
+  /** The held version's major line */
+  Major = "major",
+  /** Until a date */
+  Date = "date",
+}
+
+/** An active hold, as the Held tab shows it. */
+export interface UpdateHold {
+  id: string;
+  /** Null when the hold applies to every project */
+  project_id: string | null;
+  project_name: string | null;
+  package: string | null;
+  ecosystem: UpdateEcosystem | null;
+  update_group_id: string | null;
+  held_version: string;
+  bound_kind: HoldBoundKind;
+  /** Set only for a date bound */
+  bound_date: string | null;
+  reason: string;
+  external_url: string | null;
+  /** Null once the author's account is deleted */
+  created_by_name: string | null;
+  created_on: string;
+}
+
+/** A hold to place on the update of a package. */
+export interface NewUpdateHold {
+  package: string;
+  ecosystem: UpdateEcosystem;
+  /** Every project of the organization when absent */
+  project_id?: string;
+  held_version: string;
+  bound_kind: HoldBoundKind;
+  /** ISO date, for a date bound */
+  bound_date?: string;
+  reason: string;
+  external_url?: string;
+}
+
 /** One update across the organization's projects. */
 export interface AvailableUpdate {
   key: string;
@@ -82,6 +127,8 @@ export interface AvailableUpdate {
   eligible_on: string;
   project_count: number;
   projects: AvailableUpdateProject[];
+  /** The hold keeping the row in the Held tab; null in the other tabs */
+  hold: UpdateHold | null;
 }
 
 export interface AvailableUpdatesList {

@@ -64,6 +64,41 @@ export function availableUpdate(
     eligible_on: overrides.eligible_on ?? "2026-11-22T09:00:00.000Z",
     project_count: projects.length,
     projects,
+    hold: null,
+  };
+}
+
+/** A hold as a Held tab row names it, with readable defaults. */
+export function updateHold(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: "hold-1",
+    project_id: "proj-1",
+    project_name: "api-gateway",
+    package: "express",
+    ecosystem: "npm",
+    update_group_id: null,
+    held_version: "5.1.0",
+    bound_kind: "version",
+    bound_date: null,
+    reason: "Our middleware breaks on Express 5",
+    external_url: "https://github.com/acme/api/issues/12",
+    created_by_name: "Jane Doe",
+    created_on: "2026-11-29T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** A row of the Held tab: an update with the hold that keeps it there. */
+export function heldUpdate(
+  row: Record<string, unknown>,
+  hold: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    ...row,
+    key: `${String(row["key"])}:hold:${String(hold["id"])}`,
+    hold,
   };
 }
 
@@ -130,6 +165,28 @@ export const sampleUpdates = [
   ),
 ];
 
+export const sampleHeld = [
+  heldUpdate(sampleUpdates[1]!, updateHold()),
+  heldUpdate(
+    availableUpdate("axios", "1.7.0", [
+      updateProject("proj-2", "web-frontend", [
+        updateWorkspace(".", "lockfile", "npm update axios"),
+      ]),
+    ]),
+    updateHold({
+      id: "hold-2",
+      project_id: null,
+      project_name: null,
+      package: "axios",
+      held_version: "1.7.0",
+      bound_kind: "date",
+      bound_date: "2027-01-15T00:00:00.000Z",
+      reason: "Waiting for the proxy fix",
+      external_url: null,
+    }),
+  ),
+];
+
 /** The Updates page with the list endpoint answered from fixtures. */
 export class UpdatesPage {
   readonly page: Page;
@@ -139,6 +196,10 @@ export class UpdatesPage {
   readonly projectFilter: Locator;
   /** Query strings of the list requests the page sent */
   readonly requests: string[] = [];
+  /** Bodies of the holds the page placed */
+  readonly placed: Record<string, unknown>[] = [];
+  /** Ids of the holds the page lifted */
+  readonly lifted: string[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -149,22 +210,43 @@ export class UpdatesPage {
   }
 
   async signIn(
-    options: { rows?: unknown[]; fail?: boolean } = {},
+    options: { rows?: unknown[]; held?: unknown[]; fail?: boolean } = {},
   ): Promise<void> {
     await this.shell.signIn();
-    await this.page.route(`**/api/org/${ORG}/updates**`, (route) => {
-      this.requests.push(new URL(route.request().url()).search);
-      if (options.fail) {
-        return route.fulfill({ status: 500, json: { status: "failure" } });
-      }
-      return route.fulfill({
-        json: {
-          status_code: 200,
-          status: "success",
-          data: { rows: options.rows ?? sampleUpdates },
-        },
-      });
-    });
+    const held = [...(options.held ?? sampleHeld)] as Record<string, unknown>[];
+    await this.page.route(
+      (url) => url.pathname.startsWith(`/api/org/${ORG}/updates/holds`),
+      (route) => {
+        const request = route.request();
+        if (request.method() === "POST") {
+          this.placed.push(request.postDataJSON() as Record<string, unknown>);
+          return route.fulfill({ status: 201, json: { id: "hold-new" } });
+        }
+        const id = new URL(request.url()).pathname.split("/").pop()!;
+        this.lifted.push(id);
+        held.splice(
+          held.findIndex((row) => (row["hold"] as { id: string }).id === id),
+          1,
+        );
+        return route.fulfill({ json: {} });
+      },
+    );
+    await this.page.route(
+      (url) => url.pathname === `/api/org/${ORG}/updates`,
+      (route) => {
+        const search = new URL(route.request().url()).search;
+        this.requests.push(search);
+        if (options.fail) {
+          return route.fulfill({ status: 500, json: { status: "failure" } });
+        }
+        const rows = search.includes("tab=held")
+          ? held
+          : (options.rows ?? sampleUpdates);
+        return route.fulfill({
+          json: { status_code: 200, status: "success", data: { rows } },
+        });
+      },
+    );
   }
 
   async goto(path = "/updates"): Promise<void> {
@@ -175,6 +257,13 @@ export class UpdatesPage {
     return this.list.getByRole("listitem").filter({
       has: this.page.getByRole("heading", { level: 3 }),
     });
+  }
+
+  heldRows(): Locator {
+    return this.page
+      .getByRole("list", { name: "Held updates" })
+      .getByRole("listitem")
+      .filter({ has: this.page.getByRole("heading", { level: 3 }) });
   }
 
   row(pkg: string): Locator {

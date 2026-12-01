@@ -211,6 +211,8 @@ const captures: Record<string, [string, string]> = {
     "GET /org/:org/updates",
     `/org/${org}/updates?tab=eligible`,
   ],
+  // Needs an active hold on one of those updates.
+  "held-updates": ["GET /org/:org/updates", `/org/${org}/updates?tab=held`],
 };
 
 for (const [name, [endpoint, path]] of Object.entries(captures)) {

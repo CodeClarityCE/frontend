@@ -1,0 +1,60 @@
+{
+  "endpoint": "GET /org/:org/updates",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": {
+      "rows": [
+        {
+          "key": "package:npm:lodash:latest:5.0.0:hold:5d76b1b7-d40f-44ea-a253-ce0d71ceb538",
+          "kind": "package",
+          "target_kind": "latest",
+          "members": [
+            {
+              "package": "lodash",
+              "ecosystem": "npm",
+              "resolved_versions": ["4.17.15"],
+              "target_version": "5.0.0",
+              "published_on": "2026-11-21T10:19:25.000Z",
+              "jump": "major"
+            }
+          ],
+          "eligible_on": "2026-11-23T10:19:25.000Z",
+          "project_count": 1,
+          "projects": [
+            {
+              "project_id": "560a497d-3473-4eeb-bd2f-a350d91e8233",
+              "project_name": "example/project",
+              "workspaces": [
+                {
+                  "workspace": ".",
+                  "resolved_version": "4.17.15",
+                  "constraint": "4.17.15",
+                  "dev": false,
+                  "change": "manifest",
+                  "command": "npm install lodash@^5.0.0",
+                  "manifest_edit": null
+                }
+              ]
+            }
+          ],
+          "hold": {
+            "id": "5d76b1b7-d40f-44ea-a253-ce0d71ceb538",
+            "project_id": "560a497d-3473-4eeb-bd2f-a350d91e8233",
+            "project_name": "example/project",
+            "package": "lodash",
+            "ecosystem": "npm",
+            "update_group_id": null,
+            "held_version": "5.0.0",
+            "bound_kind": "date",
+            "bound_date": "2026-12-10T10:19:25.517Z",
+            "reason": "Breaks our build",
+            "external_url": "https://github.com/acme/api/issues/12",
+            "created_by_name": "Example User",
+            "created_on": "2026-12-01T10:19:25.523Z"
+          }
+        }
+      ]
+    }
+  }
+}

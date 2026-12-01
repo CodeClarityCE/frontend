@@ -17,6 +17,8 @@ import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/shadcn/ui/radio-group";
 import { Spinner } from "@/shadcn/ui/spinner";
 import { Textarea } from "@/shadcn/ui/textarea";
+import { APIErrors } from "@/utils/api/ApiErrors";
+import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
 import { majorLine } from "../major-line";
@@ -24,10 +26,11 @@ import {
   type AvailableUpdate,
   HoldBoundKind,
   type NewUpdateHold,
+  rowLabel,
 } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
 
-// Places a hold on a row's update, in one of its projects or in every project.
+// Places a hold on a row's update of a package or whole update group, in one of its projects or in every project.
 const props = defineProps<{ orgId: string; row: AvailableUpdate }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ placed: [] }>();
@@ -44,8 +47,17 @@ const link = ref("");
 const submitted = ref(false);
 const busy = ref(false);
 
-const member = computed(() => props.row.members[0]!);
-const major = computed(() => majorLine(member.value.target_version));
+const label = computed(() => rowLabel(props.row));
+const group = computed(() => props.row.update_group_id);
+// Each member's target, named by package in a group row.
+const targets = (text: (version: string) => string): string =>
+  props.row.members
+    .map(
+      (m) => `${group.value ? `${m.package} ` : ""}${text(m.target_version)}`,
+    )
+    .join(" or ");
+const versionBound = computed(() => targets((v) => v));
+const majorBound = computed(() => targets(majorLine));
 
 watch(
   open,
@@ -96,10 +108,23 @@ async function submit(): Promise<void> {
   if (reasonError.value || untilError.value || linkError.value || busy.value)
     return;
   busy.value = true;
+  const member = props.row.members[0]!;
+  const target = group.value
+    ? {
+        update_group_id: group.value,
+        held_versions: props.row.members.map((m) => ({
+          package: m.package,
+          ecosystem: m.ecosystem,
+          version: m.target_version,
+        })),
+      }
+    : {
+        package: member.package,
+        ecosystem: member.ecosystem,
+        held_version: member.target_version,
+      };
   const data: NewUpdateHold = {
-    package: member.value.package,
-    ecosystem: member.value.ecosystem,
-    held_version: member.value.target_version,
+    ...target,
     bound_kind: bound.value,
     reason: reason.value.trim(),
     ...(scope.value === EVERY_PROJECT ? {} : { project_id: scope.value }),
@@ -115,13 +140,16 @@ async function submit(): Promise<void> {
       handleBusinessErrors: true,
       handleHTTPErrors: true,
     });
-    successToast(
-      `${member.value.package} ${member.value.target_version} is on hold`,
-    );
+    successToast(`${label.value} is on hold`);
     open.value = false;
     emit("placed");
-  } catch {
-    errorToast("The hold could not be placed");
+  } catch (err) {
+    errorToast(
+      err instanceof BusinessLogicError &&
+        err.error_code === APIErrors.UpdateGroupMemberHold
+        ? err.error_message
+        : "The hold could not be placed",
+    );
   } finally {
     busy.value = false;
   }
@@ -136,9 +164,7 @@ const optionClass = "flex cursor-pointer items-start gap-3 text-sm";
   <Dialog v-model:open="open">
     <DialogContent>
       <DialogHeader>
-        <DialogTitle
-          >Hold {{ member.package }} {{ member.target_version }}</DialogTitle
-        >
+        <DialogTitle>Hold {{ label }}</DialogTitle>
         <DialogDescription>
           The update moves to the Held tab until a version beyond the bound is
           published, the date passes, or someone lifts the hold.
@@ -176,11 +202,11 @@ const optionClass = "flex cursor-pointer items-start gap-3 text-sm";
                 :value="HoldBoundKind.Version"
                 :class="itemClass"
               />
-              A version after {{ member.target_version }} is published
+              A version after {{ versionBound }} is published
             </label>
             <label :class="optionClass">
               <RadioGroupItem :value="HoldBoundKind.Major" :class="itemClass" />
-              A version after the {{ major }} line is published
+              A version after the {{ majorBound }} line is published
             </label>
             <label :class="optionClass">
               <RadioGroupItem :value="HoldBoundKind.Date" :class="itemClass" />

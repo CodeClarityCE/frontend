@@ -3,7 +3,9 @@ import { expect, type Page, test } from "@playwright/test";
 import analysis from "./contracts/analysis.json" with { type: "json" };
 import authUser from "./contracts/auth-user.json" with { type: "json" };
 import availableUpdates from "./contracts/available-updates.json" with { type: "json" };
+import availableUpdatesGroup from "./contracts/available-updates-group.json" with { type: "json" };
 import availableUpdatesTooNew from "./contracts/available-updates-too-new.json" with { type: "json" };
+import heldGroupUpdates from "./contracts/held-group-updates.json" with { type: "json" };
 import heldUpdates from "./contracts/held-updates.json" with { type: "json" };
 import licensePolicy from "./contracts/license-policy.json" with { type: "json" };
 import licensePolicyList from "./contracts/license-policy-list.json" with { type: "json" };
@@ -17,6 +19,7 @@ import project from "./contracts/project.json" with { type: "json" };
 import projectList from "./contracts/project-list.json" with { type: "json" };
 import projectTickets from "./contracts/project-tickets.json" with { type: "json" };
 import ticketDetail from "./contracts/ticket-detail.json" with { type: "json" };
+import updateGroups from "./contracts/update-groups.json" with { type: "json" };
 import { shapeDiff } from "./helpers/shape.mjs";
 import { AnalysesPage } from "./pages/analyses.page.mjs";
 import { OrgMembersPage } from "./pages/org-members.page.mjs";
@@ -39,7 +42,11 @@ import {
 } from "./pages/results-status.page.mjs";
 import { ShellPage } from "./pages/shell.page.mjs";
 import { ticket, TicketsPage } from "./pages/tickets.page.mjs";
-import { UpdatesPage } from "./pages/updates.page.mjs";
+import {
+  sampleGroupHeld,
+  sampleGroupUpdates,
+  UpdatesPage,
+} from "./pages/updates.page.mjs";
 import { VulnerabilitiesPage } from "./pages/vulnerabilities.page.mjs";
 
 // Proves the shape check reports drift, on inline values only.
@@ -303,6 +310,51 @@ const contracts = [
         "$.data.rows[].hold.created_by_name",
       ],
     },
+  },
+  {
+    name: "update group row",
+    capture: availableUpdatesGroup,
+    path: "/api/org/org-123/updates?tab=eligible",
+    signIn: (page: Page) =>
+      new UpdatesPage(page).signIn({ rows: sampleGroupUpdates }),
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
+        "$.data.rows[].too_new_note",
+      ],
+    },
+  },
+  {
+    name: "held update group row",
+    capture: heldGroupUpdates,
+    path: "/api/org/org-123/updates?tab=held",
+    signIn: (page: Page) =>
+      new UpdatesPage(page).signIn({ held: sampleGroupHeld }),
+    // A group hold names no package and has a held version per member.
+    rules: {
+      nullable: [
+        "$.data.rows[].projects[].workspaces[].command",
+        "$.data.rows[].projects[].workspaces[].manifest_edit",
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
+        "$.data.rows[].too_new_note",
+        "$.data.rows[].hold.project_id",
+        "$.data.rows[].hold.project_name",
+        "$.data.rows[].hold.bound_date",
+        "$.data.rows[].hold.external_url",
+        "$.data.rows[].hold.created_by_name",
+      ],
+    },
+  },
+  {
+    name: "update groups",
+    capture: updateGroups,
+    path: "/api/org/org-123/updates/groups",
+    signIn: (page: Page) => new OrgSettingsPage(page).signIn(),
+    rules: { nullable: ["$.data[].created_by_name"] },
   },
 ];
 

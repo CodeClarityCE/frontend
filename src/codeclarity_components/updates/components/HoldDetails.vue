@@ -16,14 +16,25 @@ const scope = computed(() =>
     : "In every project",
 );
 
+// The held versions: one for a package, one per member for a group.
+const held = computed(
+  () =>
+    props.hold.held_versions?.map((m) => ({
+      prefix: `${m.package} `,
+      version: m.version,
+    })) ?? [{ prefix: "", version: props.hold.held_version ?? "" }],
+);
+
 const bound = computed(() => {
+  const each = (text: (version: string) => string): string =>
+    held.value.map((m) => `${m.prefix}${text(m.version)}`).join(" or ");
   switch (props.hold.bound_kind) {
     case HoldBoundKind.Major:
-      return `Until a version after the ${majorLine(props.hold.held_version)} line is published`;
+      return `Until a version after the ${each(majorLine)} line is published`;
     case HoldBoundKind.Date:
       return `Until ${formatShortDate(props.hold.bound_date)}`;
     default:
-      return `Until a version after ${props.hold.held_version} is published`;
+      return `Until a version after ${each((v) => v)} is published`;
   }
 });
 </script>

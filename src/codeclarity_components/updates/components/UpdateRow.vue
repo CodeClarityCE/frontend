@@ -15,19 +15,30 @@ import { formatShortDate } from "@/utils/dateUtils";
 import {
   type AvailableUpdate,
   type AvailableUpdateWorkspace,
+  rowName,
   UpdateChangeLabels,
   UpdateEcosystem,
+  UpdateRowKind,
   UpdateTargetKindLabels,
   VersionJump,
 } from "../updates.entity";
 
 import UpdateImpact from "./UpdateImpact.vue";
 
-// One available update: its package and target, and per project the command each workspace runs.
+// One available update: its package or update group and target, and per project the command each workspace runs.
 const props = defineProps<{ row: AvailableUpdate }>();
 
 const open = ref(false);
 const member = computed(() => props.row.members[0]!);
+const isGroup = computed(() => props.row.kind === UpdateRowKind.Group);
+const JUMP_ORDER = [VersionJump.Patch, VersionJump.Minor, VersionJump.Major];
+// The largest jump across the row's members.
+const jump = computed(
+  () =>
+    JUMP_ORDER[
+      Math.max(...props.row.members.map((m) => JUMP_ORDER.indexOf(m.jump)))
+    ]!,
+);
 
 const JUMP_LABELS: Record<VersionJump, string> = {
   [VersionJump.Major]: "Major",
@@ -44,7 +55,7 @@ const isRoot = (ws: AvailableUpdateWorkspace): boolean =>
 
 // Names the copy button: "Copy lodash in web packages/ui command".
 const copyLabel = (project: string, ws: AvailableUpdateWorkspace): string =>
-  `${member.value.package} in ${project}${isRoot(ws) ? "" : ` ${ws.workspace}`}`;
+  `${ws.package} in ${project}${isRoot(ws) ? "" : ` ${ws.workspace}`}`;
 
 // In the Too new tab the eligibility date is still ahead.
 const waiting = computed(() => Date.parse(props.row.eligible_on) > Date.now());
@@ -69,8 +80,23 @@ const projectCount = computed(() =>
     <Collapsible v-model:open="open" class="flex flex-col gap-3">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex min-w-0 flex-col gap-1.5">
-          <h3 class="font-medium break-all">{{ member.package }}</h3>
-          <p class="text-sm break-all text-muted-foreground">
+          <h3 class="font-medium break-all">{{ rowName(row) }}</h3>
+          <ul
+            v-if="isGroup"
+            aria-label="Members"
+            class="flex flex-col gap-0.5 text-sm break-all text-muted-foreground"
+          >
+            <li
+              v-for="m in row.members"
+              :key="`${m.package}@${m.target_version}`"
+            >
+              {{ m.package }} {{ m.resolved_versions.join(", ") }} to
+              <span class="font-medium text-foreground">{{
+                m.target_version
+              }}</span>
+            </li>
+          </ul>
+          <p v-else class="text-sm break-all text-muted-foreground">
             {{ member.resolved_versions.join(", ") }} to
             <span class="font-medium text-foreground">{{
               member.target_version
@@ -78,10 +104,11 @@ const projectCount = computed(() =>
           </p>
           <div class="flex flex-wrap items-center gap-1.5">
             <Badge v-if="row.is_new">New</Badge>
+            <Badge v-if="isGroup" variant="secondary">Update group</Badge>
             <Badge variant="secondary">{{
               UpdateTargetKindLabels[row.target_kind]
             }}</Badge>
-            <Badge variant="outline">{{ JUMP_LABELS[member.jump] }}</Badge>
+            <Badge variant="outline">{{ JUMP_LABELS[jump] }}</Badge>
             <Badge variant="outline">{{
               ECOSYSTEM_LABELS[member.ecosystem]
             }}</Badge>
@@ -135,13 +162,14 @@ const projectCount = computed(() =>
             <ul aria-label="Workspaces" class="flex flex-col gap-3">
               <li
                 v-for="ws in project.workspaces"
-                :key="ws.workspace"
+                :key="`${ws.workspace}:${ws.package}`"
                 class="flex flex-col gap-1.5"
               >
                 <div class="flex flex-wrap items-center gap-1.5 text-sm">
-                  <span class="break-all">{{
-                    isRoot(ws) ? "Root workspace" : ws.workspace
-                  }}</span>
+                  <span class="break-all"
+                    >{{ isGroup ? `${ws.package} in ` : ""
+                    }}{{ isRoot(ws) ? "Root workspace" : ws.workspace }}</span
+                  >
                   <span class="text-xs text-muted-foreground">
                     {{ ws.resolved_version
                     }}{{ ws.constraint ? `, declared ${ws.constraint}` : "" }}

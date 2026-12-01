@@ -8,6 +8,8 @@
         {
           "key": "package:npm:lodash:latest:5.0.0:hold:8e73d929-d5b9-484a-9de9-b360e4531c4a",
           "kind": "package",
+          "update_group_id": null,
+          "update_group_name": null,
           "target_kind": "latest",
           "members": [
             {
@@ -35,6 +37,7 @@
               "workspaces": [
                 {
                   "workspace": ".",
+                  "package": "lodash",
                   "resolved_version": "4.17.15",
                   "constraint": "4.17.15",
                   "dev": false,
@@ -53,7 +56,9 @@
             "package": "lodash",
             "ecosystem": "npm",
             "update_group_id": null,
+            "update_group_name": null,
             "held_version": "5.0.0",
+            "held_versions": null,
             "bound_kind": "date",
             "bound_date": "2026-12-10T10:23:40.751Z",
             "reason": "Breaks our build",

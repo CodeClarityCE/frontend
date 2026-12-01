@@ -54,6 +54,9 @@ export enum ActionType {
   ProjectMinimumReleaseAgeChanged = "ProjectMinimumReleaseAgeChanged",
   UpdateHoldPlaced = "UpdateHoldPlaced",
   UpdateHoldLifted = "UpdateHoldLifted",
+  UpdateGroupCreated = "UpdateGroupCreated",
+  UpdateGroupEdited = "UpdateGroupEdited",
+  UpdateGroupDeleted = "UpdateGroupDeleted",
 }
 
 export class AuditLog {

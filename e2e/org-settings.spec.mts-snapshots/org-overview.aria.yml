@@ -59,6 +59,17 @@
   - paragraph: A newer version waits this long after it is published before Updates offers it. Projects can override it. Fix next never waits.
   - spinbutton "Minimum release age (days)": /\d+/
   - button "Save"
+  - heading "Update groups" [level=2]
+  - paragraph: Packages updated together, such as eslint and its plugins, appear as one row on the Updates page and become eligible only once every member is.
+  - button "New group"
+  - list "Update groups":
+    - listitem:
+      - heading "Linting" [level=3]
+      - list "Patterns":
+        - listitem: eslint*
+        - listitem: "@typescript-eslint/*"
+      - button "Edit Linting"
+      - button "Delete Linting"
   - heading "Leave or delete" [level=2]
   - paragraph: These actions affect your access, and deleting cannot be undone.
   - paragraph: Leave this organisation. You lose access to its projects.

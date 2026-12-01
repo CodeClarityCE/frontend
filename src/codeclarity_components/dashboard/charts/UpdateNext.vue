@@ -76,14 +76,18 @@ const projectCount = (row: AvailableUpdate): string =>
         >
           <div class="flex min-w-0 flex-col gap-1.5">
             <h3 class="font-medium break-all">
-              {{ row.members.map((m) => m.package).join(", ") }}
+              {{
+                row.update_group_name ??
+                row.members.map((m) => m.package).join(", ")
+              }}
             </h3>
             <p
               v-for="member in row.members"
-              :key="member.package"
+              :key="`${member.package}@${member.target_version}`"
               class="text-sm break-all text-muted-foreground"
             >
-              {{ member.resolved_versions.join(", ") }} to
+              {{ row.update_group_name ? `${member.package} ` : ""
+              }}{{ member.resolved_versions.join(", ") }} to
               <span class="font-medium text-foreground">{{
                 member.target_version
               }}</span>

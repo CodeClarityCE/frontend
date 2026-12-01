@@ -8,6 +8,8 @@
         {
           "key": "package:npm:typescript:same_major:5.4.5",
           "kind": "package",
+          "update_group_id": null,
+          "update_group_name": null,
           "target_kind": "same_major",
           "members": [
             {
@@ -35,6 +37,7 @@
               "workspaces": [
                 {
                   "workspace": ".",
+                  "package": "typescript",
                   "resolved_version": "5.4.0",
                   "constraint": "~5.4.0",
                   "dev": true,

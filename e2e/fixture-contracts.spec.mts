@@ -243,6 +243,9 @@ const contracts = [
       nullable: [
         "$.data.rows[].projects[].workspaces[].command",
         "$.data.rows[].projects[].workspaces[].manifest_edit",
+        // Null without a known forge or homepage, or when no vulnerability is resolved.
+        "$.data.rows[].members[].changelog_url",
+        "$.data.rows[].resolved_vulnerability_id",
       ],
     },
   },

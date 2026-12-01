@@ -34,6 +34,40 @@ export enum UpdateChange {
   Manifest = "manifest",
 }
 
+/** How closely to look at an update before taking it. */
+export enum ImpactLevel {
+  Low = "low",
+  Review = "review",
+  High = "high",
+}
+
+/** Why an update has its impact level. */
+export enum ImpactReason {
+  MajorJump = "major_jump",
+  LicenseChange = "license_change",
+  VulnerableTarget = "vulnerable_target",
+  MinorJump = "minor_jump",
+  NewDependencies = "new_dependencies",
+  PatchJump = "patch_jump",
+  DevOnly = "dev_only",
+}
+
+export const ImpactLevelLabels: Record<ImpactLevel, string> = {
+  [ImpactLevel.Low]: "Low impact",
+  [ImpactLevel.Review]: "Review",
+  [ImpactLevel.High]: "High impact",
+};
+
+export const ImpactReasonLabels: Record<ImpactReason, string> = {
+  [ImpactReason.MajorJump]: "Prod major jump",
+  [ImpactReason.LicenseChange]: "Licence change",
+  [ImpactReason.VulnerableTarget]: "Target is vulnerable",
+  [ImpactReason.MinorJump]: "Prod minor jump",
+  [ImpactReason.NewDependencies]: "New dependencies",
+  [ImpactReason.PatchJump]: "Prod patch jump",
+  [ImpactReason.DevOnly]: "Dev only",
+};
+
 export const UpdateChangeLabels: Record<UpdateChange, string> = {
   [UpdateChange.Lockfile]: "Lockfile only",
   [UpdateChange.Manifest]: "Manifest change",
@@ -53,6 +87,10 @@ export interface AvailableUpdateMember {
   target_version: string;
   published_on: string;
   jump: VersionJump;
+  /** The releases page on GitHub or GitLab, else the homepage */
+  changelog_url: string | null;
+  /** Direct dependencies the target adds, by name */
+  new_dependencies: string[];
 }
 
 /** How one workspace of a project takes the update. */
@@ -82,6 +120,13 @@ export interface AvailableUpdate {
   target_kind: UpdateTargetKind;
   members: AvailableUpdateMember[];
   eligible_on: string;
+  /** The highest across the row's projects */
+  impact: ImpactLevel;
+  /** The reasons that set the level */
+  impact_reasons: ImpactReason[];
+  resolved_vulnerability_count: number;
+  /** The worst resolved vulnerability, as Fix next links it; null when none */
+  resolved_vulnerability_id: string | null;
   project_count: number;
   projects: AvailableUpdateProject[];
   /** Became eligible in the last 24 hours */

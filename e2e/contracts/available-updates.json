@@ -16,10 +16,16 @@
               "resolved_versions": ["1.1.0", "1.2.0"],
               "target_version": "1.6.0",
               "published_on": "2026-11-21T10:02:22.000Z",
-              "jump": "minor"
+              "jump": "minor",
+              "changelog_url": "https://github.com/lodash/lodash/releases",
+              "new_dependencies": ["tiny-dep"]
             }
           ],
           "eligible_on": "2026-11-23T10:02:22.000Z",
+          "impact": "review",
+          "impact_reasons": ["new_dependencies"],
+          "resolved_vulnerability_count": 1,
+          "resolved_vulnerability_id": "CVE-2099-0002",
           "project_count": 1,
           "projects": [
             {

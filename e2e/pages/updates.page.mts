@@ -49,6 +49,12 @@ export function availableUpdate(
     ecosystem?: "npm" | "packagist";
     jump?: "major" | "minor" | "patch";
     eligible_on?: string;
+    impact?: "low" | "review" | "high";
+    impact_reasons?: string[];
+    new_dependencies?: string[];
+    changelog_url?: string | null;
+    resolved_vulnerability_count?: number;
+    resolved_vulnerability_id?: string | null;
     is_new?: boolean;
     done_count?: number;
     total_count?: number;
@@ -68,9 +74,15 @@ export function availableUpdate(
         target_version: target,
         published_on: "2026-11-20T09:00:00.000Z",
         jump: overrides.jump ?? "patch",
+        changelog_url: overrides.changelog_url ?? null,
+        new_dependencies: overrides.new_dependencies ?? [],
       },
     ],
     eligible_on: overrides.eligible_on ?? "2026-11-22T09:00:00.000Z",
+    impact: overrides.impact ?? "low",
+    impact_reasons: overrides.impact_reasons ?? ["patch_jump"],
+    resolved_vulnerability_count: overrides.resolved_vulnerability_count ?? 0,
+    resolved_vulnerability_id: overrides.resolved_vulnerability_id ?? null,
     project_count: projects.length,
     projects,
     is_new: overrides.is_new ?? false,
@@ -103,6 +115,9 @@ export const sampleUpdates = [
     {
       resolved_versions: ["4.17.15", "4.17.19"],
       eligible_on: "2026-11-28T09:00:00.000Z",
+      changelog_url: "https://github.com/lodash/lodash/releases",
+      resolved_vulnerability_count: 2,
+      resolved_vulnerability_id: "CVE-2021-23337",
     },
   ),
   availableUpdate(
@@ -121,6 +136,9 @@ export const sampleUpdates = [
       resolved_versions: ["4.18.0"],
       jump: "major",
       eligible_on: "2026-11-25T09:00:00.000Z",
+      impact: "high",
+      impact_reasons: ["major_jump", "license_change"],
+      changelog_url: "https://expressjs.com",
     },
   ),
   availableUpdate(
@@ -139,6 +157,9 @@ export const sampleUpdates = [
       resolved_versions: ["2.9.1"],
       jump: "minor",
       eligible_on: "2026-11-20T09:00:00.000Z",
+      impact: "review",
+      impact_reasons: ["minor_jump", "new_dependencies"],
+      new_dependencies: ["psr/log"],
     },
   ),
 ];

@@ -21,6 +21,8 @@ import {
   VersionJump,
 } from "../updates.entity";
 
+import UpdateImpact from "./UpdateImpact.vue";
+
 // One available update: its package and target, and per project the command each workspace runs.
 const props = defineProps<{ row: AvailableUpdate }>();
 
@@ -89,6 +91,7 @@ const projectCount = computed(() =>
           <p class="text-xs text-muted-foreground">
             {{ doneCount }}<span v-if="staleCount">, {{ staleCount }}</span>
           </p>
+          <UpdateImpact :row="row" />
         </div>
         <CollapsibleTrigger as-child>
           <Button variant="outline" size="sm" class="shrink-0">

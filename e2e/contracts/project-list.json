@@ -1,0 +1,75 @@
+{
+  "endpoint": "GET /org/:org/projects",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": [
+      {
+        "id": "edb4c9e5-928a-4838-ac2c-cc6abafb2e7b",
+        "added_on": "2026-12-01T10:30:21.208Z",
+        "default_branch": "main",
+        "url": "",
+        "name": "example/project",
+        "description": "example/project",
+        "type": "FILE",
+        "minimum_release_age_days": null,
+        "analyses": [
+          {
+            "id": "0959def3-2e87-4891-9cdc-7d081466b0cc",
+            "created_on": "2026-12-01T10:30:21.228Z",
+            "status": "completed",
+            "steps": [],
+            "branch": "main",
+            "tag": null,
+            "failure_reason": null,
+            "analyzer": {
+              "id": "e038646c-d982-4954-bcb0-6cd8c80f6d8b",
+              "name": "Instance analyzer",
+              "description": "Runs js-sbom and vuln-finder",
+              "created_on": "2026-12-01T10:30:21.224Z",
+              "steps": [
+                [
+                  {
+                    "name": "js-sbom",
+                    "config": {},
+                    "version": "1.0.0"
+                  }
+                ]
+              ],
+              "supported_languages": ["javascript"],
+              "language_config": null,
+              "logo": "js"
+            },
+            "schedule_type": "once",
+            "next_scheduled_run": null,
+            "is_active": true,
+            "last_scheduled_run": null
+          }
+        ],
+        "files": [],
+        "added_by": {
+          "id": "3cd60fd5-ff6f-487f-8ca0-6e3ac0f50c0a",
+          "first_name": "Test",
+          "last_name": "User",
+          "handle": "c",
+          "email": "c@c.com",
+          "social": false,
+          "social_register_type": null,
+          "setup_done": true,
+          "activated": true,
+          "avatar_url": null,
+          "created_on": "2026-12-01T10:30:21.107Z",
+          "registration_verified": true,
+          "setup_temporary_conf": null
+        }
+      }
+    ],
+    "page": 0,
+    "entry_count": 1,
+    "entries_per_page": 100,
+    "total_entries": 1,
+    "total_pages": 1,
+    "matching_count": 1,
+    "filter_count": {}
+  }
+}

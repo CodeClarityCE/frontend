@@ -366,6 +366,7 @@ test.describe("Projects list", () => {
       projects.sortButton("Latest analysis"),
       projects.sortButton("Analyses"),
       projects.sortButton("Added"),
+      page.getByRole("link", { name: "example/web-frontend", exact: true }),
       page.getByRole("button", { name: "2 analyses of example/web-frontend" }),
       page.getByRole("link", { name: "New analysis of example/web-frontend" }),
       page.getByRole("link", { name: "Results of example/web-frontend" }),

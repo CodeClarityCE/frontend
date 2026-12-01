@@ -12,6 +12,8 @@ import orgVulnerabilityFreshness from "./contracts/org-vulnerability-freshness.j
 import organizationList from "./contracts/organization-list.json" with { type: "json" };
 import organizationTokenCreated from "./contracts/organization-token-created.json" with { type: "json" };
 import organizationTokenList from "./contracts/organization-token-list.json" with { type: "json" };
+import project from "./contracts/project.json" with { type: "json" };
+import projectList from "./contracts/project-list.json" with { type: "json" };
 import projectTickets from "./contracts/project-tickets.json" with { type: "json" };
 import ticketDetail from "./contracts/ticket-detail.json" with { type: "json" };
 import { shapeDiff } from "./helpers/shape.mjs";
@@ -233,6 +235,18 @@ const contracts = [
       new OrgVulnerabilityPage(page).signIn({ notYetChecked: [notYetChecked] }),
     // Every dev project was analysed after its vulnerabilities were published.
     rules: { nullable: ["$.data.projects"] },
+  },
+  {
+    name: "project",
+    capture: project,
+    path: "/api/org/org-123/projects/proj-1",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
+  },
+  {
+    name: "project list for the Updates filter",
+    capture: projectList,
+    path: "/api/org/org-123/projects?page=0&entries_per_page=100",
+    signIn: (page: Page) => new UpdatesPage(page).signIn(),
   },
   {
     name: "available updates",

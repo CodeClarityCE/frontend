@@ -11,6 +11,7 @@ export const routeSpecs: Record<string, string> = {
   "results?tab=codeql": "result-tabs.spec.mts",
   projects: "projects.spec.mts",
   "projects/add": "projects.spec.mts",
+  project: "project.spec.mts",
   clickupOAuthCallback: "tickets.spec.mts",
   tickets: "tickets.spec.mts",
   ticket: "tickets.spec.mts",

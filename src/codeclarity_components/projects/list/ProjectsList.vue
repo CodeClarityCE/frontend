@@ -303,7 +303,11 @@ onUnmounted(() => clearTimeout(pollTimer));
       row-testid="project-row"
     >
       <template #cell-name="{ row }">
-        <span class="font-semibold text-foreground-strong">{{ row.name }}</span>
+        <RouterLink
+          :to="{ name: 'project', params: { projectId: row.id } }"
+          class="font-semibold text-foreground-strong hover:underline"
+          >{{ row.name }}</RouterLink
+        >
       </template>
       <template #cell-source="{ row }">
         <ProjectSource :type="row.type" />

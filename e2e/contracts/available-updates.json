@@ -15,19 +15,19 @@
               "ecosystem": "npm",
               "resolved_versions": ["1.2.0"],
               "target_version": "1.6.0",
-              "published_on": "2026-11-21T10:16:26.000Z",
+              "published_on": "2026-11-21T10:21:07.000Z",
               "jump": "minor"
             }
           ],
-          "eligible_on": "2026-11-23T10:16:26.000Z",
+          "eligible_on": "2026-11-23T10:21:07.000Z",
           "too_new_note": {
             "version": "1.6.1",
-            "eligible_on": "2026-12-02T10:16:26.000Z"
+            "eligible_on": "2026-12-02T10:21:07.000Z"
           },
           "project_count": 1,
           "projects": [
             {
-              "project_id": "27895f8d-a50c-48b2-8c6e-409bae6b4eef",
+              "project_id": "30456a50-dee7-4ea7-9808-fa5f7fa90b96",
               "project_name": "example/project",
               "workspaces": [
                 {
@@ -48,11 +48,16 @@
                   "command": "pnpm add vitest@^1.6.0 --filter ./packages/app",
                   "manifest_edit": null
                 }
-              ]
+              ],
+              "stale": false
             }
-          ]
+          ],
+          "is_new": false,
+          "done_count": 0,
+          "total_count": 1
         }
-      ]
+      ],
+      "versions_as_of": "2026-12-01T09:21:07.650Z"
     }
   }
 }

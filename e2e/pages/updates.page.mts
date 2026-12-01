@@ -28,8 +28,14 @@ export function updateProject(
   id: string,
   name: string,
   workspaces: Record<string, unknown>[],
+  overrides: { stale?: boolean } = {},
 ): Record<string, unknown> {
-  return { project_id: id, project_name: name, workspaces };
+  return {
+    project_id: id,
+    project_name: name,
+    workspaces,
+    stale: overrides.stale ?? false,
+  };
 }
 
 /** A package row of the Updates list, with readable defaults. */
@@ -44,6 +50,9 @@ export function availableUpdate(
     jump?: "major" | "minor" | "patch";
     eligible_on?: string;
     too_new_note?: { version: string; eligible_on: string } | null;
+    is_new?: boolean;
+    done_count?: number;
+    total_count?: number;
   } = {},
 ): Record<string, unknown> {
   const kind = overrides.target_kind ?? "same_major";
@@ -66,6 +75,10 @@ export function availableUpdate(
     too_new_note: overrides.too_new_note ?? null,
     project_count: projects.length,
     projects,
+    is_new: overrides.is_new ?? false,
+    done_count: overrides.done_count ?? 0,
+    total_count:
+      overrides.total_count ?? projects.length + (overrides.done_count ?? 0),
   };
 }
 
@@ -184,7 +197,12 @@ export class UpdatesPage {
   }
 
   async signIn(
-    options: { rows?: unknown[]; tooNew?: unknown[]; fail?: boolean } = {},
+    options: {
+      rows?: unknown[];
+      tooNew?: unknown[];
+      fail?: boolean;
+      versionsAsOf?: string | null;
+    } = {},
   ): Promise<void> {
     await this.shell.signIn();
     await this.page.route(`**/api/org/${ORG}/updates**`, (route) => {
@@ -198,7 +216,17 @@ export class UpdatesPage {
           ? (options.tooNew ?? sampleTooNewUpdates)
           : (options.rows ?? sampleUpdates);
       return route.fulfill({
-        json: { status_code: 200, status: "success", data: { rows } },
+        json: {
+          status_code: 200,
+          status: "success",
+          data: {
+            rows,
+            versions_as_of:
+              options.versionsAsOf === undefined
+                ? "2026-11-30T06:00:00.000Z"
+                : options.versionsAsOf,
+          },
+        },
       });
     });
   }

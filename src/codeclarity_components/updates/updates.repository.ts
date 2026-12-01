@@ -8,6 +8,7 @@ import type {
   NewUpdateHold,
   UpdateGroup,
   UpdateGroupBody,
+  UpdateGroupSuggestion,
   UpdatesTab,
 } from "./updates.entity";
 
@@ -120,6 +121,34 @@ export class UpdatesRepository extends BaseRepository {
       data: {},
       url: this.buildUrl(
         `/org/${options.orgId}/updates/groups/${options.groupId}`,
+      ),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+  }
+
+  /** Suggested groups from shared npm scopes and source repositories; admins only. */
+  async getGroupSuggestions(
+    options: OrgRequest,
+  ): Promise<UpdateGroupSuggestion[]> {
+    const response = await this.getRequest<{ data: UpdateGroupSuggestion[] }>({
+      url: this.buildUrl(`/org/${options.orgId}/updates/groups/suggestions`),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+    return response.data;
+  }
+
+  /** Stops suggesting a group to the organization. */
+  async dismissGroupSuggestion(
+    options: OrgRequest & { key: string },
+  ): Promise<void> {
+    await this.postRequest<unknown, { key: string }>({
+      data: { key: options.key },
+      url: this.buildUrl(
+        `/org/${options.orgId}/updates/groups/suggestions/dismissals`,
       ),
       handleBusinessErrors: options.handleBusinessErrors,
       handleHTTPErrors: options.handleHTTPErrors,

@@ -239,6 +239,31 @@ export interface UpdateGroupBody {
   patterns: string[];
 }
 
+/** What the packages of a suggested update group share. */
+export enum UpdateGroupSuggestionSource {
+  Scope = "scope",
+  Repository = "repository",
+}
+
+export const UpdateGroupSuggestionSourceLabels: Record<
+  UpdateGroupSuggestionSource,
+  string
+> = {
+  [UpdateGroupSuggestionSource.Scope]: "Shared npm scope",
+  [UpdateGroupSuggestionSource.Repository]: "Shared source repository",
+};
+
+/** A candidate update group an admin may accept, edit or dismiss. */
+export interface UpdateGroupSuggestion {
+  /** "scope:<scope>" or "repository:<url>" */
+  key: string;
+  source: UpdateGroupSuggestionSource;
+  name: string;
+  patterns: string[];
+  /** The declared packages it groups, by name */
+  packages: string[];
+}
+
 /** What a row is named by: its update group, else its package. */
 export function rowName(row: AvailableUpdate): string {
   return row.update_group_name ?? row.members[0]!.package;

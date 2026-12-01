@@ -19,12 +19,16 @@ import project from "./contracts/project.json" with { type: "json" };
 import projectList from "./contracts/project-list.json" with { type: "json" };
 import projectTickets from "./contracts/project-tickets.json" with { type: "json" };
 import ticketDetail from "./contracts/ticket-detail.json" with { type: "json" };
+import updateGroupSuggestions from "./contracts/update-group-suggestions.json" with { type: "json" };
 import updateGroups from "./contracts/update-groups.json" with { type: "json" };
 import { shapeDiff } from "./helpers/shape.mjs";
 import { AnalysesPage } from "./pages/analyses.page.mjs";
 import { OrgMembersPage } from "./pages/org-members.page.mjs";
 import { OrgPoliciesPage } from "./pages/org-policies.page.mjs";
-import { OrgSettingsPage } from "./pages/org-settings.page.mjs";
+import {
+  OrgSettingsPage,
+  sampleSuggestions,
+} from "./pages/org-settings.page.mjs";
 import {
   createdToken,
   tokenList,
@@ -355,6 +359,13 @@ const contracts = [
     path: "/api/org/org-123/updates/groups",
     signIn: (page: Page) => new OrgSettingsPage(page).signIn(),
     rules: { nullable: ["$.data[].created_by_name"] },
+  },
+  {
+    name: "update group suggestions",
+    capture: updateGroupSuggestions,
+    path: "/api/org/org-123/updates/groups/suggestions",
+    signIn: (page: Page) =>
+      new OrgSettingsPage(page).signIn({ suggestions: sampleSuggestions }),
   },
 ];
 

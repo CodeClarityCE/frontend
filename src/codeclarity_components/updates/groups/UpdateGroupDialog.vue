@@ -22,7 +22,12 @@ import type { UpdateGroup, UpdateGroupBody } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
 
 // Creates an update group, or edits the one given, from a name and package name patterns.
-const props = defineProps<{ orgId: string; group?: UpdateGroup | null }>();
+// A new group starts from the draft when given, such as a suggestion.
+const props = defineProps<{
+  orgId: string;
+  group?: UpdateGroup | null;
+  draft?: UpdateGroupBody | null;
+}>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ saved: [] }>();
 
@@ -40,8 +45,9 @@ watch(
   open,
   (isOpen) => {
     if (!isOpen) return;
-    name.value = props.group?.name ?? "";
-    patterns.value = props.group?.patterns.join("\n") ?? "";
+    const start = props.group ?? props.draft;
+    name.value = start?.name ?? "";
+    patterns.value = start?.patterns.join("\n") ?? "";
     submitted.value = false;
     refusal.value = undefined;
   },

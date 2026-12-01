@@ -249,6 +249,11 @@ const captures: Record<string, [string, string]> = {
     "GET /org/:org/updates/groups",
     `/org/${org}/updates/groups`,
   ],
+  // Needs projects declaring two or more packages of one npm scope that no group claims.
+  "update-group-suggestions": [
+    "GET /org/:org/updates/groups/suggestions",
+    `/org/${org}/updates/groups/suggestions`,
+  ],
 };
 
 // One project and the organization's project list, for the project page and the Updates filter.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -10,6 +10,8 @@ import { useUserStore } from "@/stores/user";
 
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
+import UpdateSheet from "../components/UpdateSheet.vue";
+import { useUpdateSelection } from "../composables/useUpdateSelection";
 import { useUpdatesList } from "../composables/useUpdatesList";
 import { UpdatesTab } from "../updates.entity";
 
@@ -33,6 +35,8 @@ const { rows, loading, error, fetch, ...list } = useUpdatesList(() => {
   if (!orgId || !auth.getAuthenticated) return null;
   return { orgId, tab: props.tab, projectId: props.projectId };
 });
+const selection = useUpdateSelection(rows, useTemplateRef("list"));
+const { inline, selectedKey } = selection;
 watch(
   [() => userStore.getDefaultOrg?.id, () => props.projectId, () => props.tab],
   fetch,
@@ -84,10 +88,18 @@ const copy = computed(() =>
   />
   <ul
     v-else
+    ref="list"
     :aria-label="copy.list"
     class="flex flex-col divide-y rounded-card border bg-card px-4"
   >
-    <UpdateRow v-for="row in rows" :key="row.key" :row="row">
+    <UpdateRow
+      v-for="row in rows"
+      :key="row.key"
+      :row="row"
+      :inline="inline"
+      :expanded="selectedKey === row.key"
+      @select="selection.toggle(row)"
+    >
       <template v-if="userStore.getDefaultOrg" #actions>
         <HoldUpdateAction
           :org-id="userStore.getDefaultOrg.id"
@@ -97,4 +109,9 @@ const copy = computed(() =>
       </template>
     </UpdateRow>
   </ul>
+  <UpdateSheet
+    :row="selection.sheetRow.value"
+    @close="selection.close"
+    @close-auto-focus="selection.restoreFocus"
+  />
 </template>

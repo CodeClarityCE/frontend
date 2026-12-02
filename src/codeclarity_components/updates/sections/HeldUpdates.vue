@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Play } from "@lucide/vue";
-import { onMounted, ref } from "vue";
+import { onMounted, ref, useTemplateRef } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -10,6 +10,8 @@ import { errorToast, successToast } from "@/utils/toasts";
 
 import HoldDetails from "../components/HoldDetails.vue";
 import UpdateRow from "../components/UpdateRow.vue";
+import UpdateSheet from "../components/UpdateSheet.vue";
+import { useUpdateSelection } from "../composables/useUpdateSelection";
 import { useUpdatesList } from "../composables/useUpdatesList";
 import { type AvailableUpdate, rowLabel, UpdatesTab } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
@@ -25,6 +27,8 @@ const { rows, loading, error, fetch } = useUpdatesList(() => ({
   projectId: props.projectId || undefined,
 }));
 const lifting = ref<string>();
+const selection = useUpdateSelection(rows, useTemplateRef("list"));
+const { inline, selectedKey } = selection;
 onMounted(fetch);
 
 async function lift(row: AvailableUpdate): Promise<void> {
@@ -70,10 +74,18 @@ async function lift(row: AvailableUpdate): Promise<void> {
   />
   <ul
     v-else
+    ref="list"
     aria-label="Held updates"
     class="flex flex-col divide-y rounded-card border bg-card px-4"
   >
-    <UpdateRow v-for="row in rows" :key="row.key" :row="row">
+    <UpdateRow
+      v-for="row in rows"
+      :key="row.key"
+      :row="row"
+      :inline="inline"
+      :expanded="selectedKey === row.key"
+      @select="selection.toggle(row)"
+    >
       <template #actions>
         <Button
           variant="outline"
@@ -89,4 +101,9 @@ async function lift(row: AvailableUpdate): Promise<void> {
       <HoldDetails :hold="row.hold!" />
     </UpdateRow>
   </ul>
+  <UpdateSheet
+    :row="selection.sheetRow.value"
+    @close="selection.close"
+    @close-auto-focus="selection.restoreFocus"
+  />
 </template>

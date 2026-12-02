@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from "vue";
+import { computed, watch } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -13,19 +13,53 @@ import UpdateRow from "../components/UpdateRow.vue";
 import { useUpdatesList } from "../composables/useUpdatesList";
 import { UpdatesTab } from "../updates.entity";
 
-// One project's eligible updates; the API rates each row on that project alone.
-const props = defineProps<{ projectId: string }>();
+// The updates list both the Updates page and the project page show.
+// With a project, the API lists and rates each row on that project alone.
+const props = withDefaults(
+  defineProps<{
+    projectId?: string;
+    tab?: UpdatesTab.Eligible | UpdatesTab.TooNew;
+  }>(),
+  { projectId: undefined, tab: UpdatesTab.Eligible },
+);
+// The date the versions were fetched, null while loading or after an error.
+const versionsAsOf = defineModel<string | null>("versionsAsOf");
 
 const userStore = useUserStore();
 const auth = useAuthStore();
-const { rows, loading, error, fetch } = useUpdatesList(() => {
+
+const { rows, loading, error, fetch, ...list } = useUpdatesList(() => {
   const orgId = userStore.getDefaultOrg?.id;
   if (!orgId || !auth.getAuthenticated) return null;
-  return { orgId, tab: UpdatesTab.Eligible, projectId: props.projectId };
+  return { orgId, tab: props.tab, projectId: props.projectId };
 });
-watch([() => userStore.getDefaultOrg?.id, () => props.projectId], fetch, {
-  immediate: true,
-});
+watch(
+  [() => userStore.getDefaultOrg?.id, () => props.projectId, () => props.tab],
+  fetch,
+  { immediate: true },
+);
+watch(
+  () => (loading.value || error.value ? null : list.versionsAsOf.value),
+  (value) => (versionsAsOf.value = value),
+  { immediate: true },
+);
+
+const copy = computed(() =>
+  props.tab === UpdatesTab.TooNew
+    ? {
+        list: "Updates too new to take",
+        emptyTitle: "Nothing waiting",
+        emptyDescription:
+          "No dependency has newer versions that are all younger than the minimum release age.",
+      }
+    : {
+        list: "Available updates",
+        emptyTitle: "No updates to take",
+        emptyDescription: props.projectId
+          ? "Every dependency this project declares is on its newest eligible version."
+          : "Every dependency your projects declare is on its newest eligible version.",
+      },
+);
 </script>
 
 <template>
@@ -45,12 +79,12 @@ watch([() => userStore.getDefaultOrg?.id, () => props.projectId], fetch, {
   </div>
   <OwlEmptyState
     v-else-if="rows.length === 0"
-    title="No updates to take"
-    description="Every dependency this project declares is on its newest eligible version."
+    :title="copy.emptyTitle"
+    :description="copy.emptyDescription"
   />
   <ul
     v-else
-    aria-label="Available updates"
+    :aria-label="copy.list"
     class="flex flex-col divide-y rounded-card border bg-card px-4"
   >
     <UpdateRow v-for="row in rows" :key="row.key" :row="row">

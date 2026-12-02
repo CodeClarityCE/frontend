@@ -2,56 +2,33 @@
 import { ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import {
-  BrandEmphasis,
-  OwlEmptyState,
-  PageHeading,
-} from "@/base_components/page";
+import { BrandEmphasis, PageHeading } from "@/base_components/page";
 import {
   ProjectRepository,
   ProjectsSortInterface,
 } from "@/codeclarity_components/projects/project.repository";
-import { Alert, AlertDescription } from "@/shadcn/ui/alert";
-import { Button } from "@/shadcn/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
-import { Skeleton } from "@/shadcn/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shadcn/ui/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
 import { SortDirection } from "@/utils/api/PaginatedRequestOptions";
 import { formatShortDate } from "@/utils/dateUtils";
 
-import HoldUpdateAction from "../components/HoldUpdateAction.vue";
-import UpdateRow from "../components/UpdateRow.vue";
-import { useUpdatesList } from "../composables/useUpdatesList";
 import { UpdatesTab } from "../updates.entity";
 
 import HeldUpdates from "./HeldUpdates.vue";
+import UpdatesList from "./UpdatesList.vue";
 
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 const auth = useAuthStore();
 
-// Each list tab with its empty state; the Held tab lists its own rows.
+// The list tabs; the Held tab lists its own rows.
 const TABS = [
-  {
-    value: UpdatesTab.Eligible,
-    label: "Eligible",
-    list: "Available updates",
-    emptyTitle: "No updates to take",
-    emptyDescription:
-      "Every dependency your projects declare is on its newest eligible version.",
-  },
-  {
-    value: UpdatesTab.TooNew,
-    label: "Too new",
-    list: "Updates too new to take",
-    emptyTitle: "Nothing waiting",
-    emptyDescription:
-      "No dependency has newer versions that are all younger than the minimum release age.",
-  },
-];
+  { value: UpdatesTab.Eligible, label: "Eligible" },
+  { value: UpdatesTab.TooNew, label: "Too new" },
+] as const;
 const tab = ref<UpdatesTab>(UpdatesTab.Eligible);
 
 // The project filter lives in the URL, so a reload or a shared link keeps it.
@@ -62,16 +39,10 @@ watch(project, (id) => {
   void router.replace({ query: { ...route.query, project: id || undefined } });
 });
 
-// A tab switched during a request gets its own response; the Held tab loads its own rows.
-const { rows, versionsAsOf, loading, error, fetch } = useUpdatesList(() => {
-  const orgId = userStore.getDefaultOrg?.id;
-  if (!orgId || !auth.getAuthenticated || tab.value === UpdatesTab.Held)
-    return null;
-  // The API rates each row's impact and counts on that project alone.
-  return { orgId, tab: tab.value, projectId: project.value || undefined };
-});
-// A new project changes the URL, which opens the page afresh with it.
-watch([() => userStore.getDefaultOrg?.id, tab], fetch, { immediate: true });
+// A new project changes the URL, which opens the page afresh, so the list keeps this one.
+const listProject = project.value || undefined;
+// The open list's versions date.
+const versionsAsOf = ref<string | null>(null);
 
 // The organization's projects by name, for the filter.
 const projects = ref<{ id: string; name: string }[]>([]);
@@ -104,10 +75,7 @@ watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
     >
       <BrandEmphasis>Updates</BrandEmphasis>
     </PageHeading>
-    <p
-      v-if="versionsAsOf && !loading && !error"
-      class="-mt-4 text-sm text-muted-foreground"
-    >
+    <p v-if="versionsAsOf" class="-mt-4 text-sm text-muted-foreground">
       Versions as of {{ formatShortDate(versionsAsOf) }}
     </p>
 
@@ -132,49 +100,17 @@ watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
       </div>
 
       <TabsContent v-for="t in TABS" :key="t.value" :value="t.value">
-        <Alert v-if="error" variant="destructive" class="flex flex-col gap-3">
-          <AlertDescription
-            >The available updates could not be loaded.</AlertDescription
-          >
-          <Button variant="outline" class="w-fit" @click="fetch"
-            >Try again</Button
-          >
-        </Alert>
-        <div
-          v-else-if="loading"
-          aria-busy="true"
-          aria-label="Loading updates"
-          class="flex flex-col gap-3"
-        >
-          <Skeleton v-for="i in 3" :key="i" class="h-20 w-full" />
-        </div>
-        <OwlEmptyState
-          v-else-if="rows.length === 0"
-          :title="t.emptyTitle"
-          :description="t.emptyDescription"
+        <UpdatesList
+          v-model:versions-as-of="versionsAsOf"
+          :tab="t.value"
+          :project-id="listProject"
         />
-        <ul
-          v-else
-          :aria-label="t.list"
-          class="flex flex-col divide-y rounded-card border bg-card px-4"
-        >
-          <UpdateRow v-for="row in rows" :key="row.key" :row="row">
-            <template v-if="userStore.getDefaultOrg" #actions>
-              <HoldUpdateAction
-                :org-id="userStore.getDefaultOrg.id"
-                :row="row"
-                @placed="fetch"
-              />
-            </template>
-          </UpdateRow>
-        </ul>
       </TabsContent>
 
       <TabsContent v-if="userStore.getDefaultOrg" :value="UpdatesTab.Held">
         <HeldUpdates
           :org-id="userStore.getDefaultOrg.id"
           :project-id="project"
-          @lifted="fetch"
         />
       </TabsContent>
     </Tabs>

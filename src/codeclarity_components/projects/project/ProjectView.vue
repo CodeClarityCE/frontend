@@ -24,9 +24,9 @@ import { useUserStore } from "@/stores/user";
 import ProjectSettingsDialog from "../list/components/ProjectSettingsDialog.vue";
 
 // The updates load on demand, so the router's eager bundle stays small.
-const ProjectUpdates = defineAsyncComponent(
+const UpdatesList = defineAsyncComponent(
   (() =>
-    import("@/codeclarity_components/updates/sections/ProjectUpdates.vue")) as AsyncComponentLoader,
+    import("@/codeclarity_components/updates/sections/UpdatesList.vue")) as AsyncComponentLoader,
 ) as Component;
 
 // One project: its name, its settings and its available updates.
@@ -133,7 +133,7 @@ watch([orgId, () => props.projectId], load, { immediate: true });
             >Open in Updates</RouterLink
           >
         </div>
-        <ProjectUpdates :project-id="project.id" />
+        <UpdatesList :project-id="project.id" />
       </section>
 
       <ProjectSettingsDialog

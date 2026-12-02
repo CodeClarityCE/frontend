@@ -403,7 +403,7 @@ export class UpdatesPage {
     this.page = page;
     this.shell = new ShellPage(page);
     this.heading = page.getByRole("heading", { level: 1 });
-    this.list = page.getByRole("list", { name: "Available updates" });
+    this.list = page.getByRole("region", { name: "Available updates" });
     this.tooNewList = page.getByRole("list", {
       name: "Updates too new to take",
     });
@@ -501,6 +501,16 @@ export class UpdatesPage {
     return list.getByRole("listitem").filter({
       has: this.page.getByRole("heading", { level: 3 }),
     });
+  }
+
+  /** The impact section headings of the eligible list, with their counts. */
+  sectionHeadings(): Locator {
+    return this.list.getByRole("heading", { level: 2 });
+  }
+
+  /** One impact section's rows, by its list name ("High impact updates", "Updates to review", "Low impact updates"). */
+  sectionRows(name: string): Locator {
+    return this.rows(this.page.getByRole("list", { name, exact: true }));
   }
 
   heldRows(): Locator {

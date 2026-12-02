@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, useId, watch } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -11,7 +11,7 @@ import { useUserStore } from "@/stores/user";
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
 import { useUpdatesList } from "../composables/useUpdatesList";
-import { UpdatesTab } from "../updates.entity";
+import { ImpactLevel, UpdatesTab } from "../updates.entity";
 
 // The updates list both the Updates page and the project page show.
 // With a project, the API lists and rates each row on that project alone.
@@ -42,6 +42,25 @@ watch(
   () => (loading.value || error.value ? null : list.versionsAsOf.value),
   (value) => (versionsAsOf.value = value),
   { immediate: true },
+);
+
+// Eligible rows go into impact sections, High first; each keeps the API's order.
+const SECTIONS = [
+  { level: ImpactLevel.High, heading: "High", list: "High impact updates" },
+  { level: ImpactLevel.Review, heading: "Review", list: "Updates to review" },
+  { level: ImpactLevel.Low, heading: "Low", list: "Low impact updates" },
+] as const;
+const idPrefix = useId();
+// The lists to show: the impact sections that have rows, or one unheaded list of too new rows.
+const sections = computed(() =>
+  props.tab === UpdatesTab.TooNew
+    ? [{ key: "all", heading: null, list: copy.value.list, rows: rows.value }]
+    : SECTIONS.map((section) => ({
+        key: section.level,
+        heading: section.heading,
+        list: section.list,
+        rows: rows.value.filter((row) => row.impact === section.level),
+      })).filter((section) => section.rows.length > 0),
 );
 
 const copy = computed(() =>
@@ -82,19 +101,40 @@ const copy = computed(() =>
     :title="copy.emptyTitle"
     :description="copy.emptyDescription"
   />
-  <ul
-    v-else
-    :aria-label="copy.list"
-    class="flex flex-col divide-y rounded-card border bg-card px-4"
-  >
-    <UpdateRow v-for="row in rows" :key="row.key" :row="row">
-      <template v-if="userStore.getDefaultOrg" #actions>
-        <HoldUpdateAction
-          :org-id="userStore.getDefaultOrg.id"
-          :row="row"
-          @placed="fetch"
-        />
-      </template>
-    </UpdateRow>
-  </ul>
+  <section v-else :aria-label="copy.list" class="flex flex-col gap-6">
+    <section
+      v-for="section in sections"
+      :key="section.key"
+      :aria-labelledby="
+        section.heading ? `${idPrefix}-${section.key}` : undefined
+      "
+      class="flex flex-col gap-2"
+    >
+      <h2
+        v-if="section.heading"
+        :id="`${idPrefix}-${section.key}`"
+        class="flex items-center gap-2 text-sm font-semibold text-foreground-strong"
+      >
+        {{ section.heading }}
+        <span
+          class="rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
+          >{{ section.rows.length }}</span
+        >
+      </h2>
+      <ul
+        :aria-label="section.list"
+        class="flex flex-col divide-y rounded-card border bg-card px-4"
+      >
+        <UpdateRow v-for="row in section.rows" :key="row.key" :row="row">
+          <template v-if="userStore.getDefaultOrg" #actions>
+            <HoldUpdateAction
+              :org-id="userStore.getDefaultOrg.id"
+              :row="row"
+              @placed="fetch"
+            />
+          </template>
+        </UpdateRow>
+      </ul>
+    </section>
+  </section>
 </template>

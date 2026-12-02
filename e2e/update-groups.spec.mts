@@ -127,6 +127,40 @@ test.describe("Update groups section", () => {
 });
 
 test.describe("Update group rows", () => {
+  test("a group row's sheet gives each member its own compare link and diff command", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ rows: sampleGroupUpdates });
+    await updates.goto();
+
+    await updates.rowButton("Linting").click();
+    const sheet = updates.sheet("Linting");
+    await expect(
+      sheet.getByRole("link", { name: /compare source/i }),
+    ).toHaveCount(2);
+    await expect(
+      sheet.getByRole("link", { name: "eslint Compare source", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/eslint/eslint/compare/v8.50.0...v8.57.0",
+    );
+    await expect(
+      sheet.getByRole("link", { name: "eslint-plugin-react compare source" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/jsx-eslint/eslint-plugin-react/compare/v7.30.0...v7.33.0",
+    );
+    await expect(
+      sheet
+        .getByRole("group", { name: /diff published package/ })
+        .locator("code"),
+    ).toHaveText([
+      "npm diff --diff=eslint@8.50.0 --diff=eslint@8.57.0",
+      "npm diff --diff=eslint-plugin-react@7.30.0 --diff=eslint-plugin-react@7.33.0",
+    ]);
+  });
+
   test("a group row lists each member and holds the whole group", async ({
     page,
   }) => {

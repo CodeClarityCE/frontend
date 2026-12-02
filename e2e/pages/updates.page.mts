@@ -62,12 +62,32 @@ function withPackage(
   }));
 }
 
+/** A member's compare link to its source changes, as the API builds it. */
+export interface SourceChanges {
+  url: string;
+  host: "github" | "gitlab";
+  built_from: "commits" | "tags";
+}
+
+// The npm diff command for a member, as the API writes it; null outside npm.
+function publishedChangesCommand(
+  ecosystem: string,
+  pkg: string,
+  from: string,
+  to: string,
+): string | null {
+  return ecosystem === "npm"
+    ? `npm diff --diff=${pkg}@${from} --diff=${pkg}@${to}`
+    : null;
+}
+
 /** One member of a group row: a package with its versions. */
 interface GroupMember {
   package: string;
   resolved: string;
   target: string;
   jump?: "major" | "minor" | "patch";
+  source_changes?: SourceChanges | null;
 }
 
 /** An update group row of the Updates list: one row for its members' targets of one kind. */
@@ -98,6 +118,13 @@ function groupUpdate(
       published_on: "2026-11-20T09:00:00.000Z",
       jump: m.jump ?? "minor",
       changelog_url: null,
+      source_changes: m.source_changes ?? null,
+      published_changes_command: publishedChangesCommand(
+        "npm",
+        m.package,
+        m.resolved,
+        m.target,
+      ),
       new_dependencies: [],
     })),
     eligible_on: overrides.eligible_on ?? "2026-11-27T09:00:00.000Z",
@@ -130,6 +157,7 @@ export function availableUpdate(
     impact_reasons?: string[];
     new_dependencies?: string[];
     changelog_url?: string | null;
+    source_changes?: SourceChanges | null;
     resolved_vulnerability_count?: number;
     resolved_vulnerability_id?: string | null;
     too_new_note?: { version: string; eligible_on: string } | null;
@@ -140,6 +168,7 @@ export function availableUpdate(
 ): Record<string, unknown> {
   const kind = overrides.target_kind ?? "same_major";
   const ecosystem = overrides.ecosystem ?? "npm";
+  const resolved = overrides.resolved_versions ?? ["4.17.15"];
   return {
     key: `package:${ecosystem}:${pkg}:${kind}:${target}`,
     kind: "package",
@@ -150,11 +179,18 @@ export function availableUpdate(
       {
         package: pkg,
         ecosystem,
-        resolved_versions: overrides.resolved_versions ?? ["4.17.15"],
+        resolved_versions: resolved,
         target_version: target,
         published_on: "2026-11-20T09:00:00.000Z",
         jump: overrides.jump ?? "patch",
         changelog_url: overrides.changelog_url ?? null,
+        source_changes: overrides.source_changes ?? null,
+        published_changes_command: publishedChangesCommand(
+          ecosystem,
+          pkg,
+          resolved[0]!,
+          target,
+        ),
         new_dependencies: overrides.new_dependencies ?? [],
       },
     ],
@@ -234,6 +270,11 @@ export const sampleUpdates = [
       resolved_versions: ["4.17.15", "4.17.19"],
       eligible_on: "2026-11-28T09:00:00.000Z",
       changelog_url: "https://github.com/lodash/lodash/releases",
+      source_changes: {
+        url: "https://github.com/lodash/lodash/compare/2da024c3b4f9947a48517639de7560457cd4ec6c...f299b52f39486275a9e6483b60a410e06520c538",
+        host: "github",
+        built_from: "commits",
+      },
       resolved_vulnerability_count: 2,
       resolved_vulnerability_id: "CVE-2021-23337",
       too_new_note: {
@@ -261,6 +302,11 @@ export const sampleUpdates = [
       impact: "high",
       impact_reasons: ["major_jump", "license_change"],
       changelog_url: "https://expressjs.com",
+      source_changes: {
+        url: "https://github.com/expressjs/express/compare/v4.18.0...v5.1.0",
+        host: "github",
+        built_from: "tags",
+      },
     },
   ),
   availableUpdate(
@@ -367,8 +413,26 @@ export const sampleGroupUpdates = [
     "group-1",
     "Linting",
     [
-      { package: "eslint", resolved: "8.50.0", target: "8.57.0" },
-      { package: "eslint-plugin-react", resolved: "7.30.0", target: "7.33.0" },
+      {
+        package: "eslint",
+        resolved: "8.50.0",
+        target: "8.57.0",
+        source_changes: {
+          url: "https://github.com/eslint/eslint/compare/v8.50.0...v8.57.0",
+          host: "github",
+          built_from: "tags",
+        },
+      },
+      {
+        package: "eslint-plugin-react",
+        resolved: "7.30.0",
+        target: "7.33.0",
+        source_changes: {
+          url: "https://github.com/jsx-eslint/eslint-plugin-react/compare/v7.30.0...v7.33.0",
+          host: "github",
+          built_from: "tags",
+        },
+      },
     ],
     [
       updateProject("proj-2", "web-frontend", [

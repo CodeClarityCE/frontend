@@ -20,6 +20,12 @@
               "published_on": "2026-11-21T10:02:22.000Z",
               "jump": "minor",
               "changelog_url": "https://github.com/lodash/lodash/releases",
+              "source_changes": {
+                "url": "https://github.com/vitest-dev/vitest/compare/v1.2.0...v1.6.0",
+                "host": "github",
+                "built_from": "tags"
+              },
+              "published_changes_command": "npm diff --diff=vitest@1.2.0 --diff=vitest@1.6.0",
               "new_dependencies": ["tiny-dep"]
             }
           ],

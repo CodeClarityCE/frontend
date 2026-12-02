@@ -57,7 +57,7 @@ const isRoot = (ws: AvailableUpdateWorkspace): boolean =>
 const copyLabel = (project: string, ws: AvailableUpdateWorkspace): string =>
   `${ws.package} in ${project}${isRoot(ws) ? "" : ` ${ws.workspace}`}`;
 
-// In the Too new tab the eligibility date is still ahead.
+// In the too new list the eligibility date is still ahead.
 const waiting = computed(() => Date.parse(props.row.eligible_on) > Date.now());
 const doneCount = computed(
   () => `${props.row.done_count} of ${props.row.total_count} projects done`,

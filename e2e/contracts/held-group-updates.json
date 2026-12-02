@@ -102,7 +102,9 @@
           "total_count": 1
         }
       ],
-      "versions_as_of": "2026-12-01T09:56:11.932Z"
+      "versions_as_of": "2026-12-01T09:56:11.932Z",
+      "too_new_count": 0,
+      "too_new_eligible_on": null
     }
   }
 }

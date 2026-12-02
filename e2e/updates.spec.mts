@@ -24,11 +24,9 @@ test.describe("Updates list", () => {
     await updates.goto();
 
     await expect(updates.heading).toHaveText("Dependency updates");
-    await expect(page.getByRole("tab", { name: "Eligible" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
     await expect(updates.rows()).toHaveCount(3);
+    // Held updates have their own view, so the page has no tabs.
+    await expect(page.getByRole("tablist")).toHaveCount(0);
     await expect(updates.rows().getByRole("heading", { level: 3 })).toHaveText([
       "express",
       "monolog/monolog",
@@ -302,7 +300,7 @@ test.describe("Updates list", () => {
 });
 
 test.describe("Too new updates", () => {
-  test("the Too new tab lists updates with the date each becomes eligible", async ({
+  test("a line under the list counts the too new updates and expands into them", async ({
     page,
   }) => {
     const updates = new UpdatesPage(page);
@@ -310,14 +308,22 @@ test.describe("Too new updates", () => {
     await updates.goto();
     await expect(updates.rows()).toHaveCount(3);
 
-    await page.getByRole("tab", { name: "Too new" }).click();
-
-    await expect(page.getByRole("tab", { name: "Too new" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    await expect(updates.tooNewLine).toHaveText(
+      "2 more updates become eligible by Dec 2",
     );
+    await expect(updates.tooNewLine).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("tab", { name: "Too new" })).toHaveCount(0);
+    // The line comes from the eligible list; the too new list loads on expand.
+    expect(updates.requests).toEqual(["?tab=eligible"]);
+
+    await updates.tooNewLine.click();
+
+    await expect(updates.tooNewLine).toHaveAttribute("aria-expanded", "true");
     const rows = updates.rows(updates.tooNewList);
-    await expect(rows).toHaveCount(1);
+    await expect(rows.getByRole("heading", { level: 3 })).toHaveText([
+      "typescript",
+      "symfony/console",
+    ]);
     const typescript = updates.row("typescript", updates.tooNewList);
     await expect(typescript).toContainText("5.4.0 to 5.4.5");
     await expect(typescript).toContainText(
@@ -325,20 +331,55 @@ test.describe("Too new updates", () => {
     );
     await expect(typescript).toContainText("5.4.6 eligible on Dec 4, 2099");
     expect(updates.requests).toEqual(["?tab=eligible", "?tab=too_new"]);
+    await expect(updates.rows()).toHaveCount(3);
     await expectNoAxeViolations(page);
 
-    await page.getByRole("tab", { name: "Eligible" }).click();
-    await expect(updates.rows()).toHaveCount(3);
+    await updates.tooNewLine.click();
+    await expect(updates.tooNewList).toBeHidden();
   });
 
-  test("says when nothing is waiting", async ({ page }) => {
+  test("the line counts and lists the filtered project's too new updates", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.tooNewLine).toContainText("2 more updates");
+
+    await updates.projectFilter.selectOption({ label: "shop" });
+
+    await expect(updates.tooNewLine).toHaveText(
+      "1 more update becomes eligible by Dec 9",
+    );
+    await updates.tooNewLine.click();
+    await expect(
+      updates.rows(updates.tooNewList).getByRole("heading", { level: 3 }),
+    ).toHaveText(["symfony/console"]);
+    expect(updates.requests).toEqual([
+      "?tab=eligible",
+      "?tab=eligible&project_id=proj-3",
+      "?tab=too_new&project_id=proj-3",
+    ]);
+  });
+
+  test("hides the line when nothing is too new", async ({ page }) => {
     const updates = new UpdatesPage(page);
     await updates.signIn({ tooNew: [] });
     await updates.goto();
 
-    await page.getByRole("tab", { name: "Too new" }).click();
+    await expect(updates.rows()).toHaveCount(3);
+    await expect(updates.tooNewLine).toHaveCount(0);
+  });
 
-    await expect(page.getByText("Nothing waiting")).toBeVisible();
+  test("shows the line under an empty eligible list", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ rows: [] });
+    await updates.goto();
+
+    await expect(page.getByText("No updates to take")).toBeVisible();
+    await expect(updates.tooNewLine).toHaveText(
+      "2 more updates become eligible by Dec 2",
+    );
   });
 
   test("an eligible row notes a newer version that is still too new", async ({

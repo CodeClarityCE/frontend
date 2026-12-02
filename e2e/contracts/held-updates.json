@@ -71,7 +71,9 @@
           "total_count": 2
         }
       ],
-      "versions_as_of": "2026-12-01T09:23:40.747Z"
+      "versions_as_of": "2026-12-01T09:23:40.747Z",
+      "too_new_count": 0,
+      "too_new_eligible_on": null
     }
   }
 }

@@ -9,7 +9,6 @@ import {
   ProjectsSortInterface,
 } from "@/codeclarity_components/projects/project.repository";
 import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shadcn/ui/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
 import { SortDirection } from "@/utils/api/PaginatedRequestOptions";
@@ -25,13 +24,6 @@ const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 const auth = useAuthStore();
-
-// The list tabs; held updates have their own view.
-const TABS = [
-  { value: UpdatesTab.Eligible, label: "Eligible" },
-  { value: UpdatesTab.TooNew, label: "Too new" },
-] as const;
-const tab = ref<UpdatesTab>(UpdatesTab.Eligible);
 
 // The project filter lives in the URL, so a reload or a shared link keeps it.
 const project = ref(
@@ -104,18 +96,13 @@ const linkClass =
       Versions as of {{ formatShortDate(versionsAsOf) }}
     </p>
 
-    <Tabs v-model="tab" class="flex flex-col gap-4">
+    <div class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <RouterLink v-if="heldView" :to="listTo" :class="linkClass">
           <ArrowLeft aria-hidden="true" class="size-4" />
           Back to updates
         </RouterLink>
-        <TabsList v-else aria-label="Update lists">
-          <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value">{{
-            t.label
-          }}</TabsTrigger>
-        </TabsList>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="ml-auto flex flex-wrap items-center gap-3">
           <NativeSelect
             v-model="project"
             aria-label="Project"
@@ -142,15 +129,11 @@ const linkClass =
           @fetch="held.fetch"
         />
       </template>
-      <template v-else>
-        <TabsContent v-for="t in TABS" :key="t.value" :value="t.value">
-          <UpdatesList
-            v-model:versions-as-of="versionsAsOf"
-            :tab="t.value"
-            :project-id="listProject"
-          />
-        </TabsContent>
-      </template>
-    </Tabs>
+      <UpdatesList
+        v-else
+        v-model:versions-as-of="versionsAsOf"
+        :project-id="listProject"
+      />
+    </div>
   </div>
 </template>

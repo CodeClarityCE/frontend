@@ -286,7 +286,7 @@ export const sampleUpdates = [
   ),
 ];
 
-/** Rows of the Too new tab: every newer version is still younger than the minimum release age. */
+/** Rows of the too new list: every newer version is still younger than the minimum release age. */
 const sampleTooNewUpdates = [
   availableUpdate(
     "typescript",
@@ -309,7 +309,35 @@ const sampleTooNewUpdates = [
       },
     },
   ),
+  availableUpdate(
+    "symfony/console",
+    "6.4.2",
+    [
+      updateProject("proj-3", "shop", [
+        updateWorkspace(".", "lockfile", "composer update symfony/console", {
+          resolved_version: "6.4.0",
+          constraint: "^6.4",
+        }),
+      ]),
+    ],
+    {
+      ecosystem: "packagist",
+      resolved_versions: ["6.4.0"],
+      eligible_on: "2099-12-09T09:00:00.000Z",
+    },
+  ),
 ];
+
+// The too-new summary the list endpoint sends with every list: how many too new rows, and the earliest date.
+function tooNewSummary(rows: unknown[]): {
+  too_new_count: number;
+  too_new_eligible_on: string | null;
+} {
+  const dates = (rows as { eligible_on: string }[])
+    .map((row) => row.eligible_on)
+    .sort();
+  return { too_new_count: dates.length, too_new_eligible_on: dates[0] ?? null };
+}
 
 const sampleHeld = [
   heldUpdate(sampleUpdates[1]!, updateHold()),
@@ -391,6 +419,8 @@ export class UpdatesPage {
   readonly heading: Locator;
   readonly list: Locator;
   readonly tooNewList: Locator;
+  /** The line under the list that expands into the too new updates */
+  readonly tooNewLine: Locator;
   readonly projectFilter: Locator;
   /** The "Held (N)" link to the held view */
   readonly heldLink: Locator;
@@ -410,6 +440,9 @@ export class UpdatesPage {
     this.list = page.getByRole("region", { name: "Available updates" });
     this.tooNewList = page.getByRole("list", {
       name: "Updates too new to take",
+    });
+    this.tooNewLine = page.getByRole("button", {
+      name: /more updates? becomes? eligible by/,
     });
     this.projectFilter = page.getByRole("combobox", { name: "Project" });
     this.heldLink = page.getByRole("link", { name: /^Held/ });
@@ -471,10 +504,8 @@ export class UpdatesPage {
         if (options.fail) {
           return route.fulfill({ status: 500, json: { status: "failure" } });
         }
-        const byTab: Record<string, unknown[]> = {
-          held,
-          too_new: options.tooNew ?? sampleTooNewUpdates,
-        };
+        const tooNew = options.tooNew ?? sampleTooNewUpdates;
+        const byTab: Record<string, unknown[]> = { held, too_new: tooNew };
         const tab = url.searchParams.get("tab") ?? "";
         const all = byTab[tab] ?? options.rows ?? sampleUpdates;
         const projectId = url.searchParams.get("project_id");
@@ -495,6 +526,9 @@ export class UpdatesPage {
                 options.versionsAsOf === undefined
                   ? "2026-11-30T06:00:00.000Z"
                   : options.versionsAsOf,
+              ...tooNewSummary(
+                projectId ? rowsOfProject(tooNew, projectId) : tooNew,
+              ),
             },
           },
         });

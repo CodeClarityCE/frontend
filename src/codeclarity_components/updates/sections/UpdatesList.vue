@@ -13,31 +13,26 @@ import UpdateRow from "../components/UpdateRow.vue";
 import { useUpdatesList } from "../composables/useUpdatesList";
 import { ImpactLevel, UpdatesTab } from "../updates.entity";
 
+import TooNewUpdates from "./TooNewUpdates.vue";
+
 // The updates list both the Updates page and the project page show.
 // With a project, the API lists and rates each row on that project alone.
-const props = withDefaults(
-  defineProps<{
-    projectId?: string;
-    tab?: UpdatesTab.Eligible | UpdatesTab.TooNew;
-  }>(),
-  { projectId: undefined, tab: UpdatesTab.Eligible },
-);
+const props = defineProps<{ projectId?: string }>();
 // The date the versions were fetched, null while loading or after an error.
 const versionsAsOf = defineModel<string | null>("versionsAsOf");
 
 const userStore = useUserStore();
 const auth = useAuthStore();
 
-const { rows, loading, error, fetch, ...list } = useUpdatesList(() => {
-  const orgId = userStore.getDefaultOrg?.id;
-  if (!orgId || !auth.getAuthenticated) return null;
-  return { orgId, tab: props.tab, projectId: props.projectId };
+const { rows, loading, error, fetch, tooNewCount, tooNewEligibleOn, ...list } =
+  useUpdatesList(() => {
+    const orgId = userStore.getDefaultOrg?.id;
+    if (!orgId || !auth.getAuthenticated) return null;
+    return { orgId, tab: UpdatesTab.Eligible, projectId: props.projectId };
+  });
+watch([() => userStore.getDefaultOrg?.id, () => props.projectId], fetch, {
+  immediate: true,
 });
-watch(
-  [() => userStore.getDefaultOrg?.id, () => props.projectId, () => props.tab],
-  fetch,
-  { immediate: true },
-);
 watch(
   () => (loading.value || error.value ? null : list.versionsAsOf.value),
   (value) => (versionsAsOf.value = value),
@@ -51,33 +46,18 @@ const SECTIONS = [
   { level: ImpactLevel.Low, heading: "Low", list: "Low impact updates" },
 ] as const;
 const idPrefix = useId();
-// The lists to show: the impact sections that have rows, or one unheaded list of too new rows.
+// The impact sections that have rows.
 const sections = computed(() =>
-  props.tab === UpdatesTab.TooNew
-    ? [{ key: "all", heading: null, list: copy.value.list, rows: rows.value }]
-    : SECTIONS.map((section) => ({
-        key: section.level,
-        heading: section.heading,
-        list: section.list,
-        rows: rows.value.filter((row) => row.impact === section.level),
-      })).filter((section) => section.rows.length > 0),
+  SECTIONS.map((section) => ({
+    ...section,
+    rows: rows.value.filter((row) => row.impact === section.level),
+  })).filter((section) => section.rows.length > 0),
 );
 
-const copy = computed(() =>
-  props.tab === UpdatesTab.TooNew
-    ? {
-        list: "Updates too new to take",
-        emptyTitle: "Nothing waiting",
-        emptyDescription:
-          "No dependency has newer versions that are all younger than the minimum release age.",
-      }
-    : {
-        list: "Available updates",
-        emptyTitle: "No updates to take",
-        emptyDescription: props.projectId
-          ? "Every dependency this project declares is on its newest eligible version."
-          : "Every dependency your projects declare is on its newest eligible version.",
-      },
+const emptyDescription = computed(() =>
+  props.projectId
+    ? "Every dependency this project declares is on its newest eligible version."
+    : "Every dependency your projects declare is on its newest eligible version.",
 );
 </script>
 
@@ -98,21 +78,18 @@ const copy = computed(() =>
   </div>
   <OwlEmptyState
     v-else-if="rows.length === 0"
-    :title="copy.emptyTitle"
-    :description="copy.emptyDescription"
+    title="No updates to take"
+    :description="emptyDescription"
   />
-  <section v-else :aria-label="copy.list" class="flex flex-col gap-6">
+  <section v-else aria-label="Available updates" class="flex flex-col gap-6">
     <section
       v-for="section in sections"
-      :key="section.key"
-      :aria-labelledby="
-        section.heading ? `${idPrefix}-${section.key}` : undefined
-      "
+      :key="section.level"
+      :aria-labelledby="`${idPrefix}-${section.level}`"
       class="flex flex-col gap-2"
     >
       <h2
-        v-if="section.heading"
-        :id="`${idPrefix}-${section.key}`"
+        :id="`${idPrefix}-${section.level}`"
         class="flex items-center gap-2 text-sm font-semibold text-foreground-strong"
       >
         {{ section.heading }}
@@ -137,4 +114,13 @@ const copy = computed(() =>
       </ul>
     </section>
   </section>
+  <!-- Kept through a reload of the list, so a hold placed from it keeps it open. -->
+  <TooNewUpdates
+    v-if="!error && userStore.getDefaultOrg && tooNewCount > 0"
+    :org-id="userStore.getDefaultOrg.id"
+    :project-id="projectId"
+    :count="tooNewCount"
+    :eligible-on="tooNewEligibleOn"
+    @placed="fetch"
+  />
 </template>

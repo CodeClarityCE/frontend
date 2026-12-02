@@ -547,6 +547,31 @@ test.describe("Update sheet links and keyboard", () => {
     await expect(page.getByText("could not be loaded")).toHaveCount(0);
   });
 
+  test("a link with a too new update's key expands the line and opens its sheet", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto(`/updates?update=${encodeURIComponent(TYPESCRIPT)}`);
+
+    await expect(updates.sheet("typescript")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(updates.tooNewLine).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      updates.rowButton("typescript", updates.tooNewList),
+    ).toBeFocused();
+  });
+
+  test("an unknown key leaves the too new line collapsed", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto("/updates?update=package%3Anpm%3Agone%3Alatest%3A1.0.0");
+
+    await expect.poll(() => updates.requests).toContain("?tab=too_new");
+    await expect(updates.tooNewLine).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
   test("next and previous move through the sections in list order, by button and by J and K", async ({
     page,
   }) => {
@@ -739,6 +764,21 @@ describeOnAPhone("On a phone", () => {
     );
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await updates.rowButton("lodash").click();
+    await expect.poll(() => updates.query("update")).toBeNull();
+  });
+
+  test("collapsing the too new line closes its expanded row", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await updates.tooNewLine.click();
+    await updates.rowButton("typescript", updates.tooNewList).click();
+    await expect.poll(() => updates.query("update")).toBe(TYPESCRIPT);
+
+    await updates.tooNewLine.click();
+    await expect(updates.tooNewList).toBeHidden();
     await expect.poll(() => updates.query("update")).toBeNull();
   });
 

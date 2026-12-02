@@ -40,8 +40,13 @@ const versionsAsOf = ref<string | null>(null);
 
 // `view=held` shows the held updates instead of the list, so a hold's issue can link to them.
 const heldView = computed(() => route.query.view === "held");
-const heldTo = computed(() => ({ query: { ...route.query, view: "held" } }));
-const listTo = computed(() => ({ query: { ...route.query, view: undefined } }));
+// Switching views leaves the open update behind.
+const heldTo = computed(() => ({
+  query: { ...route.query, view: "held", update: undefined },
+}));
+const listTo = computed(() => ({
+  query: { ...route.query, view: undefined, update: undefined },
+}));
 // The held updates, loaded on both views for the link's count.
 const held = useUpdatesList(() => {
   const orgId = userStore.getDefaultOrg?.id;
@@ -133,6 +138,7 @@ const linkClass =
         v-else
         v-model:versions-as-of="versionsAsOf"
         :project-id="listProject"
+        @placed="held.fetch"
       />
     </div>
   </div>

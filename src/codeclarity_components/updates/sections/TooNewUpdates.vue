@@ -26,10 +26,14 @@ const props = defineProps<{
   /** Selection shared with the list above, so its rows open the same sheet */
   inline: boolean;
   selectedKey: string | null;
+  /** A key from the URL that no eligible row has; the line expands if it is one of these rows */
+  linkedKey: string | null;
 }>();
 const emit = defineEmits<{
   placed: [];
   select: [row: AvailableUpdate];
+  /** Closes the open row, which collapsing the line hides */
+  deselect: [];
   "update:rows": [rows: AvailableUpdate[]];
 }>();
 
@@ -46,15 +50,34 @@ watch([rows, open], ([value, isOpen]) =>
 );
 onUnmounted(() => emit("update:rows", []));
 
-// The list loads on the first expand only.
+// The list loads on the first expand, or to look for a linked key.
 let loaded = false;
+async function load(): Promise<void> {
+  if (loaded) return;
+  loaded = true;
+  await fetch();
+}
+
 function toggle(value: boolean): void {
   open.value = value;
-  if (value && !loaded) {
-    loaded = true;
-    void fetch();
+  if (value) void load();
+  else if (rows.value.some((row) => row.key === props.selectedKey)) {
+    emit("deselect");
   }
 }
+
+// A linked too new update expands the line, so its row opens.
+watch(
+  () => props.linkedKey,
+  async (key) => {
+    if (!key || open.value) return;
+    await load();
+    if (key === props.linkedKey && rows.value.some((row) => row.key === key)) {
+      open.value = true;
+    }
+  },
+  { immediate: true },
+);
 
 // A hold takes the row off this list and changes the count.
 function placed(): void {

@@ -539,12 +539,26 @@ export class UpdatesPage {
         : route.fulfill({ status: 404, json: { status: "failure" } });
     });
     const held = [...(options.held ?? sampleHeld)] as Record<string, unknown>[];
+    // A placed hold moves its update into the held list.
+    const listed = [
+      ...(options.rows ?? sampleUpdates),
+      ...(options.tooNew ?? sampleTooNewUpdates),
+    ] as Record<string, unknown>[];
     await this.page.route(
       (url) => url.pathname.startsWith(`/api/org/${ORG}/updates/holds`),
       (route) => {
         const request = route.request();
         if (request.method() === "POST") {
-          this.placed.push(request.postDataJSON() as Record<string, unknown>);
+          const body = request.postDataJSON() as Record<string, unknown>;
+          this.placed.push(body);
+          const row = listed.find(
+            (r) =>
+              (r["members"] as { package: string }[])[0]!.package ===
+              body["package"],
+          );
+          if (row) {
+            held.push(heldUpdate(row, updateHold({ id: "hold-new", ...body })));
+          }
           return route.fulfill({ status: 201, json: { id: "hold-new" } });
         }
         const id = new URL(request.url()).pathname.split("/").pop()!;

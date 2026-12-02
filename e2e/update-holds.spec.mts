@@ -195,6 +195,53 @@ test.describe("Update holds", () => {
     expect(updates.requests).toEqual(["?tab=eligible", "?tab=eligible"]);
   });
 
+  test("placing a hold from the list or the too new rows refreshes the Held count", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.heldLink).toHaveText("Held (2)");
+
+    const hold = async (pkg: string, version: string, list = updates.list) => {
+      await updates
+        .row(pkg, list)
+        .getByRole("button", { name: `Hold ${pkg} ${version}` })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: `Hold ${pkg} ${version}`,
+      });
+      await dialog.getByLabel("Reason").fill("Not yet");
+      await dialog.getByRole("button", { name: "Place hold" }).click();
+      await expect(dialog).toBeHidden();
+    };
+
+    await hold("lodash", "4.17.21");
+    await expect(updates.heldLink).toHaveText("Held (3)");
+
+    await updates.tooNewLine.click();
+    await hold("typescript", "5.4.5", updates.tooNewList);
+    await expect(updates.heldLink).toHaveText("Held (4)");
+  });
+
+  test("switching between the list and the held view leaves the open update behind", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    // A key no row has keeps update= in the URL without opening a sheet.
+    await updates.goto("/updates?project=proj-1&update=gone");
+    await expect(updates.rows()).toHaveCount(2);
+
+    await updates.heldLink.click();
+    await expect(page).toHaveURL(/\/updates\?project=proj-1&view=held$/);
+
+    await updates.goto("/updates?project=proj-1&view=held&update=gone");
+    await expect(updates.heldRows()).toHaveCount(1);
+    await page.getByRole("link", { name: "Back to updates" }).click();
+    await expect(page).toHaveURL(/\/updates\?project=proj-1$/);
+  });
+
   test("the project filter applies to the Held link and the held view", async ({
     page,
   }) => {

@@ -26,6 +26,8 @@ import TooNewUpdates from "./TooNewUpdates.vue";
 const props = defineProps<{ projectId?: string }>();
 // The date the versions were fetched, null while loading or after an error.
 const versionsAsOf = defineModel<string | null>("versionsAsOf");
+// A hold was placed from the list, so counts of held updates change.
+const emit = defineEmits<{ placed: [] }>();
 
 const userStore = useUserStore();
 const auth = useAuthStore();
@@ -71,6 +73,17 @@ const selection = useUpdateSelection(
   useTemplateRef("list"),
 );
 const { inline, selectedKey } = selection;
+// A linked key no eligible row has, which the too new list may hold.
+const linkedKey = computed(() => {
+  const key = selectedKey.value;
+  if (!key || loading.value || error.value) return null;
+  return rows.value.some((row) => row.key === key) ? null : key;
+});
+
+function placed(): void {
+  void fetch();
+  emit("placed");
+}
 
 const emptyDescription = computed(() =>
   props.projectId
@@ -134,7 +147,7 @@ const emptyDescription = computed(() =>
               <HoldUpdateAction
                 :org-id="userStore.getDefaultOrg.id"
                 :row="row"
-                @placed="fetch"
+                @placed="placed"
               />
             </template>
           </UpdateRow>
@@ -150,9 +163,11 @@ const emptyDescription = computed(() =>
       :eligible-on="tooNewEligibleOn"
       :inline="inline"
       :selected-key="selectedKey"
-      @placed="fetch"
+      :linked-key="linkedKey"
+      @placed="placed"
       @update:rows="tooNewRows = $event"
       @select="selection.toggle"
+      @deselect="selection.close"
     />
     <UpdateSheet
       :row="selection.sheetRow.value"

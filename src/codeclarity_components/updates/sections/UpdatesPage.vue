@@ -73,7 +73,7 @@ watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
     <PageHeading
       description="Newer versions of the dependencies your projects declare, once they are old enough to take."
     >
-      <BrandEmphasis>Updates</BrandEmphasis>
+      Dependency <BrandEmphasis>updates</BrandEmphasis>
     </PageHeading>
     <p v-if="versionsAsOf" class="-mt-4 text-sm text-muted-foreground">
       Versions as of {{ formatShortDate(versionsAsOf) }}

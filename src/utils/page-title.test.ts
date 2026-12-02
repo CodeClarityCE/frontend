@@ -43,3 +43,9 @@ describe("pageTitle for organisation pages", () => {
     expect(titleOf(path)).toBe(`${name} | CodeClarity`);
   });
 });
+
+describe("pageTitle for the updates page", () => {
+  it("names the page Dependency updates", () => {
+    expect(titleOf("/updates")).toBe("Dependency updates | CodeClarity");
+  });
+});

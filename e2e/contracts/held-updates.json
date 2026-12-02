@@ -20,6 +20,8 @@
               "published_on": "2026-11-21T10:23:40.000Z",
               "jump": "major",
               "changelog_url": null,
+              "source_changes": null,
+              "published_changes_command": "npm diff --diff=lodash@4.17.15 --diff=lodash@5.0.0",
               "new_dependencies": []
             }
           ],

@@ -529,6 +529,14 @@ describeOnAPhone("On a phone", () => {
     await expect(
       lodash.getByRole("link", { name: "lodash changelog" }),
     ).toBeVisible();
+    await expect(
+      lodash.getByRole("link", { name: "lodash compare source" }),
+    ).toBeVisible();
+    await expect(
+      lodash.getByRole("button", {
+        name: "Copy lodash diff published package command",
+      }),
+    ).toBeVisible();
     await expect(lodash.getByRole("region", { name: "Details" })).toContainText(
       "0 of 2 projects done",
     );
@@ -682,5 +690,128 @@ test.describe("Updates list install scripts", () => {
         .getByRole("listitem"),
     ).toHaveText(["New install scripts", "Dev only"]);
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe("Source and published changes", () => {
+  test("links each package's source changes next to its changelog, by commits or by tags", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await updates.rowButton("lodash").click();
+    const lodash = updates.sheet("lodash");
+    const changes = lodash.getByRole("list", { name: "Members' changes" });
+    await expect(
+      changes.getByRole("link", { name: "lodash compare source" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/lodash/lodash/compare/2da024c3b4f9947a48517639de7560457cd4ec6c...f299b52f39486275a9e6483b60a410e06520c538",
+    );
+    await expect(changes.getByRole("link")).toHaveText([
+      /Changelog/,
+      /Compare source/,
+    ]);
+    await page.keyboard.press("Escape");
+
+    await updates.rowButton("express").click();
+    await expect(
+      updates
+        .sheet("express")
+        .getByRole("link", { name: "express compare source" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/expressjs/express/compare/v4.18.0...v5.1.0",
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test("links a GitLab package to GitLab's compare view", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({
+      rows: [
+        availableUpdate(
+          "@gitlab/ui",
+          "87.0.0",
+          [
+            updateProject("proj-2", "web-frontend", [
+              updateWorkspace(".", "lockfile", "npm update @gitlab/ui", {
+                resolved_version: "86.0.0",
+              }),
+            ]),
+          ],
+          {
+            resolved_versions: ["86.0.0"],
+            source_changes: {
+              url: "https://gitlab.com/gitlab-org/gitlab-ui/-/compare/v86.0.0...v87.0.0",
+              host: "gitlab",
+              built_from: "tags",
+            },
+          },
+        ),
+      ],
+    });
+    await updates.goto();
+
+    await updates.rowButton("@gitlab/ui").click();
+    await expect(
+      updates
+        .sheet("@gitlab/ui")
+        .getByRole("link", { name: "@gitlab/ui compare source" }),
+    ).toHaveAttribute(
+      "href",
+      "https://gitlab.com/gitlab-org/gitlab-ui/-/compare/v86.0.0...v87.0.0",
+    );
+  });
+
+  test("an npm package offers its published changes command to copy", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await updates.rowButton("lodash").click();
+    const sheet = updates.sheet("lodash");
+    const diff = sheet.getByRole("group", {
+      name: "lodash diff published package",
+    });
+    await expect(diff).toContainText("Diff published package");
+    await expect(diff.locator("code")).toHaveText(
+      "npm diff --diff=lodash@4.17.15 --diff=lodash@4.17.21",
+    );
+
+    await diff
+      .getByRole("button", {
+        name: "Copy lodash diff published package command",
+      })
+      .click();
+    await expect(
+      diff.getByRole("status").filter({ hasText: "Copied" }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      "npm diff --diff=lodash@4.17.15 --diff=lodash@4.17.21",
+    );
+  });
+
+  test("a Packagist package without a repository has neither a compare link nor a command", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await updates.rowButton("monolog/monolog").click();
+    const sheet = updates.sheet("monolog/monolog");
+    await expect(sheet).toContainText("No changelog");
+    await expect(
+      sheet.getByRole("link", { name: /compare source/i }),
+    ).toHaveCount(0);
+    await expect(sheet).not.toContainText("Diff published package");
+    await expect(sheet.locator("code", { hasText: "npm diff" })).toHaveCount(0);
   });
 });

@@ -5,6 +5,7 @@ import { expectPageSweep } from "./helpers/page-sweep.mjs";
 import { describeOnAPhone } from "./helpers/phone.mjs";
 import {
   availableUpdate,
+  sampleUpdates,
   updateProject,
   UpdatesPage,
   updateWorkspace,
@@ -29,9 +30,9 @@ test.describe("Updates list", () => {
     );
     await expect(updates.rows()).toHaveCount(3);
     await expect(updates.rows().getByRole("heading", { level: 3 })).toHaveText([
-      "lodash",
       "express",
       "monolog/monolog",
+      "lodash",
     ]);
 
     // A collapsed row shows the name, versions, impact level, project count, fixes and Hold.
@@ -48,6 +49,92 @@ test.describe("Updates list", () => {
     expect(updates.requests).toEqual(["?tab=eligible"]);
 
     await expectNoAxeViolations(page);
+  });
+
+  test("groups eligible updates into High, Review and Low sections, each with its count", async ({
+    page,
+  }) => {
+    const row = (pkg: string, impact: "low" | "review" | "high") =>
+      availableUpdate(
+        pkg,
+        "2.0.0",
+        [
+          updateProject("proj-1", "api-gateway", [
+            updateWorkspace(".", "lockfile", `npm update ${pkg}`),
+          ]),
+        ],
+        { impact },
+      );
+    const updates = new UpdatesPage(page);
+    await updates.signIn({
+      rows: [
+        row("left-pad", "low"),
+        row("react", "high"),
+        row("vue", "review"),
+        row("chalk", "low"),
+        row("next", "high"),
+        row("debug", "low"),
+      ],
+    });
+    await updates.goto();
+
+    await expect(updates.sectionHeadings()).toHaveText([
+      "High 2",
+      "Review 1",
+      "Low 3",
+    ]);
+    // Within a section, rows keep the order the API gives.
+    await expect(
+      updates
+        .sectionRows("High impact updates")
+        .getByRole("heading", { level: 3 }),
+    ).toHaveText(["react", "next"]);
+    await expect(
+      updates
+        .sectionRows("Updates to review")
+        .getByRole("heading", { level: 3 }),
+    ).toHaveText(["vue"]);
+    await expect(
+      updates
+        .sectionRows("Low impact updates")
+        .getByRole("heading", { level: 3 }),
+    ).toHaveText(["left-pad", "chalk", "debug"]);
+    await expectNoAxeViolations(page);
+  });
+
+  test("hides a section with no updates", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({
+      rows: sampleUpdates.filter((row) => row["impact"] !== "review"),
+    });
+    await updates.goto();
+
+    await expect(updates.sectionHeadings()).toHaveText(["High 1", "Low 1"]);
+    await expect(page.getByRole("heading", { name: /^Review/ })).toHaveCount(0);
+    await expect(
+      page.getByRole("list", { name: "Updates to review" }),
+    ).toHaveCount(0);
+  });
+
+  test("the project filter filters every section", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.sectionHeadings()).toHaveText([
+      "High 1",
+      "Review 1",
+      "Low 1",
+    ]);
+
+    await updates.projectFilter.selectOption({ label: "api-gateway" });
+
+    await expect(updates.sectionHeadings()).toHaveText(["High 1", "Low 1"]);
+    await expect(updates.sectionRows("High impact updates")).toHaveText(
+      /express/,
+    );
+    await expect(updates.sectionRows("Low impact updates")).toHaveText(
+      /lodash/,
+    );
   });
 
   test("the project filter keeps the rows of one project", async ({ page }) => {

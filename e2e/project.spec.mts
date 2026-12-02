@@ -33,6 +33,30 @@ test.describe("Project page", () => {
     await expectNoAxeViolations(page);
   });
 
+  test("groups the project's updates into the same impact sections", async ({
+    page,
+  }) => {
+    const project = new ProjectPage(page);
+    await project.signIn();
+    await project.goto("proj-1");
+
+    await expect(project.updates.sectionHeadings()).toHaveText([
+      "High 1",
+      "Low 1",
+    ]);
+    await expect(
+      project.updates
+        .sectionRows("High impact updates")
+        .getByRole("heading", { level: 3 }),
+    ).toHaveText(["express"]);
+    await expect(
+      project.updates
+        .sectionRows("Low impact updates")
+        .getByRole("heading", { level: 3 }),
+    ).toHaveText(["lodash"]);
+    await expectNoAxeViolations(page);
+  });
+
   test("each row shows the impact and fixes the API rates for this project alone", async ({
     page,
   }) => {

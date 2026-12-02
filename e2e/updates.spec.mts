@@ -22,7 +22,7 @@ test.describe("Updates list", () => {
     await updates.signIn();
     await updates.goto();
 
-    await expect(updates.heading).toHaveText("Updates");
+    await expect(updates.heading).toHaveText("Dependency updates");
     await expect(page.getByRole("tab", { name: "Eligible" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -207,10 +207,10 @@ test.describe("Updates list", () => {
     await updates.signIn();
     await updates.shell.goto("/tickets");
 
-    await updates.shell.link("Updates").click();
+    await updates.shell.link("Dependency updates").click();
 
     await expect(page).toHaveURL(/\/updates$/);
-    await expect(updates.heading).toHaveText("Updates");
+    await expect(updates.heading).toHaveText("Dependency updates");
   });
 });
 

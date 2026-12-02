@@ -29,11 +29,13 @@
           - link "Projects":
             - /url: /projects
         - listitem: Results
+    - group "Maintenance":
+      - list:
         - listitem:
           - link "Tickets":
             - /url: /tickets
         - listitem:
-          - link "Updates":
+          - link "Dependency updates":
             - /url: /updates
     - list:
       - listitem:

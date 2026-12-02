@@ -77,6 +77,11 @@ export const navGroups: NavGroup[] = [
         // Results always belong to one analysis, so the sidebar links to the last one opened.
         to: () => null,
       },
+    ],
+  },
+  {
+    label: "Maintenance",
+    items: [
       {
         label: "Tickets",
         icon: Ticket,
@@ -84,7 +89,7 @@ export const navGroups: NavGroup[] = [
         to: () => ({ name: "tickets" }),
       },
       {
-        label: "Updates",
+        label: "Dependency updates",
         icon: CircleArrowUp,
         routes: ["updates"],
         to: () => ({ name: "updates" }),

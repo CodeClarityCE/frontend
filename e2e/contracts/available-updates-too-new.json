@@ -20,6 +20,12 @@
               "published_on": "2026-11-30T22:21:07.000Z",
               "jump": "patch",
               "changelog_url": "https://github.com/microsoft/TypeScript/releases",
+              "source_changes": {
+                "url": "https://github.com/microsoft/TypeScript/compare/v5.4.0...v5.4.5",
+                "host": "github",
+                "built_from": "tags"
+              },
+              "published_changes_command": "npm diff --diff=typescript@5.4.0 --diff=typescript@5.4.5",
               "new_dependencies": []
             }
           ],
@@ -55,7 +61,9 @@
           "total_count": 1
         }
       ],
-      "versions_as_of": "2026-12-01T09:21:07.650Z"
+      "versions_as_of": "2026-12-01T09:21:07.650Z",
+      "too_new_count": 1,
+      "too_new_eligible_on": "2026-12-02T22:21:07.000Z"
     }
   }
 }

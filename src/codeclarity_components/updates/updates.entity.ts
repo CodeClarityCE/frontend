@@ -85,6 +85,21 @@ export const UpdateTargetKindLabels: Record<UpdateTargetKind, string> = {
   [UpdateTargetKind.Latest]: "Latest",
 };
 
+/** What a source changes compare link was built from. */
+export enum SourceChangesBasis {
+  /** The commits the two versions were published from */
+  Commits = "commits",
+  /** The versions' tags, guessed with a `v` prefix */
+  Tags = "tags",
+}
+
+/** A compare link to a member's source changes on its repository. */
+interface SourceChanges {
+  url: string;
+  host: "github" | "gitlab";
+  built_from: SourceChangesBasis;
+}
+
 /** One package a row updates, with its versions across the row's projects. */
 interface AvailableUpdateMember {
   package: string;
@@ -96,6 +111,10 @@ interface AvailableUpdateMember {
   jump: VersionJump;
   /** The releases page on GitHub or GitLab, else the homepage */
   changelog_url: string | null;
+  /** Compare link from the oldest resolved version to the target; null without a known repository */
+  source_changes?: SourceChanges | null;
+  /** `npm diff` command for the published changes; null outside npm */
+  published_changes_command?: string | null;
   /** Direct dependencies the target adds, by name */
   new_dependencies: string[];
 }
@@ -219,6 +238,10 @@ export interface AvailableUpdatesList {
   rows: AvailableUpdate[];
   /** The oldest registry fetch among the packages read; null when none was fetched */
   versions_as_of: string | null;
+  /** How many updates the too new list holds for the same filter */
+  too_new_count?: number;
+  /** The earliest date a too new update becomes eligible; null when none is too new */
+  too_new_eligible_on?: string | null;
 }
 
 /** Packages an organization updates together, by package name patterns. */
@@ -262,6 +285,11 @@ export interface UpdateGroupSuggestion {
   patterns: string[];
   /** The declared packages it groups, by name */
   packages: string[];
+}
+
+/** A project count in words: "1 project", "3 projects". */
+export function projectCountLabel(count: number): string {
+  return count === 1 ? "1 project" : `${count} projects`;
 }
 
 /** What a row is named by: its update group, else its package. */

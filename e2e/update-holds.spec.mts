@@ -100,15 +100,18 @@ test.describe("Update holds", () => {
     );
   });
 
-  test("the Held tab shows each hold with who placed it, when, why and its bound", async ({
+  test("the Held (N) link counts the holds and opens the held view at view=held", async ({
     page,
   }) => {
     const updates = new UpdatesPage(page);
     await updates.signIn();
     await updates.goto();
 
-    await page.getByRole("tab", { name: "Held" }).click();
+    await expect(updates.heldLink).toHaveText("Held (2)");
+    await expect(page.getByRole("tab", { name: "Held" })).toHaveCount(0);
+    await updates.heldLink.click();
 
+    await expect(page).toHaveURL(/\/updates\?view=held$/);
     await expect(updates.heldRows()).toHaveCount(2);
     const express = updates.heldRows().filter({ hasText: "express" });
     await expect(express).toContainText("Our middleware breaks on Express 5");
@@ -122,15 +125,57 @@ test.describe("Update holds", () => {
     ).toHaveAttribute("href", "https://github.com/acme/api/issues/12");
     const axios = updates.heldRows().filter({ hasText: "axios" });
     await expect(axios).toContainText("In every project. Until Jan 15, 2027.");
-    expect(updates.requests).toContain("?tab=held");
+    await expect(updates.list).toBeHidden();
+    // The page keeps the held list it counted, so opening the view sends no request.
+    expect(updates.heldRequests).toEqual(["?tab=held"]);
     await expectNoAxeViolations(page);
+
+    // A held row opens its sheet too, and Escape returns focus to it.
+    await express.getByText("Our middleware breaks on Express 5").click();
+    const sheet = updates.sheet("express");
+    await expect(
+      sheet.getByRole("heading", { name: "api-gateway" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(
+      express.getByRole("button", { name: "express", exact: true }),
+    ).toBeFocused();
   });
 
-  test("lifting a hold removes it from the Held tab", async ({ page }) => {
+  test("the held view's URL opens it on a reload or from a shared link", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto("/updates?view=held");
+
+    await expect(updates.heldRows()).toHaveCount(2);
+    await page.reload();
+    await expect(updates.heldRows()).toHaveCount(2);
+    await expect(updates.list).toBeHidden();
+  });
+
+  test("the held view links back to the updates list", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto("/updates?view=held");
+    await expect(updates.heldRows()).toHaveCount(2);
+
+    await page.getByRole("link", { name: "Back to updates" }).click();
+
+    await expect(page).toHaveURL(/\/updates$/);
+    await expect(updates.rows()).toHaveCount(3);
+    await expect(updates.heldLink).toHaveText("Held (2)");
+  });
+
+  test("lifting a hold refreshes the held view, its count and the list", async ({
+    page,
+  }) => {
     const updates = new UpdatesPage(page);
     await updates.signIn();
     await updates.goto();
-    await page.getByRole("tab", { name: "Held" }).click();
+    await expect(updates.rows()).toHaveCount(3);
+    await updates.heldLink.click();
     await expect(updates.heldRows()).toHaveCount(2);
 
     await page
@@ -143,6 +188,79 @@ test.describe("Update holds", () => {
       page.getByText("The hold on express 5.1.0 is lifted"),
     ).toBeVisible();
     expect(updates.lifted).toEqual(["hold-1"]);
+
+    await page.getByRole("link", { name: "Back to updates" }).click();
+    await expect(updates.heldLink).toHaveText("Held (1)");
+    await expect(updates.rows()).toHaveCount(3);
+    expect(updates.requests).toEqual(["?tab=eligible", "?tab=eligible"]);
+  });
+
+  test("placing a hold from the list or the too new rows refreshes the Held count", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.heldLink).toHaveText("Held (2)");
+
+    const hold = async (pkg: string, version: string, list = updates.list) => {
+      await updates
+        .row(pkg, list)
+        .getByRole("button", { name: `Hold ${pkg} ${version}` })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: `Hold ${pkg} ${version}`,
+      });
+      await dialog.getByLabel("Reason").fill("Not yet");
+      await dialog.getByRole("button", { name: "Place hold" }).click();
+      await expect(dialog).toBeHidden();
+    };
+
+    await hold("lodash", "4.17.21");
+    await expect(updates.heldLink).toHaveText("Held (3)");
+
+    await updates.tooNewLine.click();
+    await hold("typescript", "5.4.5", updates.tooNewList);
+    await expect(updates.heldLink).toHaveText("Held (4)");
+  });
+
+  test("switching between the list and the held view leaves the open update behind", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    // A key no row has keeps update= in the URL without opening a sheet.
+    await updates.goto("/updates?project=proj-1&update=gone");
+    await expect(updates.rows()).toHaveCount(2);
+
+    await updates.heldLink.click();
+    await expect(page).toHaveURL(/\/updates\?project=proj-1&view=held$/);
+
+    await updates.goto("/updates?project=proj-1&view=held&update=gone");
+    await expect(updates.heldRows()).toHaveCount(1);
+    await page.getByRole("link", { name: "Back to updates" }).click();
+    await expect(page).toHaveURL(/\/updates\?project=proj-1$/);
+  });
+
+  test("the project filter applies to the Held link and the held view", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await expect(updates.heldLink).toHaveText("Held (2)");
+
+    await updates.projectFilter.selectOption({ label: "api-gateway" });
+    await expect(updates.heldLink).toHaveText("Held (1)");
+    await updates.heldLink.click();
+
+    await expect(page).toHaveURL(/\?project=proj-1&view=held$/);
+    await expect(updates.heldRows()).toHaveCount(1);
+    await expect(updates.heldRows()).toContainText("express");
+
+    await updates.projectFilter.selectOption({ label: "All projects" });
+    await expect(page).toHaveURL(/\?view=held$/);
+    await expect(updates.heldRows()).toHaveCount(2);
   });
 
   test("says when nothing is held", async ({ page }) => {
@@ -150,24 +268,25 @@ test.describe("Update holds", () => {
     await updates.signIn({ held: [] });
     await updates.goto();
 
-    await page.getByRole("tab", { name: "Held" }).click();
+    await expect(updates.heldLink).toHaveText("Held (0)");
+    await updates.heldLink.click();
 
     await expect(page.getByText("No held updates")).toBeVisible();
   });
 });
 
 describeOnAPhone("On a phone", () => {
-  test("the Held tab and the hold dialog do not scroll sideways", async ({
+  test("the held view and the hold dialog do not scroll sideways", async ({
     page,
   }) => {
     const updates = new UpdatesPage(page);
     await updates.signIn();
     await updates.goto();
-    await page.getByRole("tab", { name: "Held" }).click();
+    await updates.heldLink.click();
     await expect(updates.heldRows()).toHaveCount(2);
     await expectPageSweep(page);
 
-    await page.getByRole("tab", { name: "Eligible" }).click();
+    await page.getByRole("link", { name: "Back to updates" }).click();
     await updates
       .row("lodash")
       .getByRole("button", { name: "Hold lodash 4.17.21" })

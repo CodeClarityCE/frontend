@@ -175,6 +175,7 @@ const router = createRouter({
       name: "project",
       component: ProjectView as Component,
       props: true,
+      meta: { pageQuery: ["update"] },
     },
     {
       path: "/tickets/integrations/clickup/callback",
@@ -206,6 +207,7 @@ const router = createRouter({
       path: "/updates",
       name: "updates",
       component: UpdatesView as Component,
+      meta: { pageQuery: ["view", "update"] },
     },
     {
       path: "/datasets/:page?",
@@ -311,10 +313,11 @@ export function usesLoggedOutLayout(to: RouteLocationNormalized): boolean {
   return to.meta.loggedOutLayout === true;
 }
 
-// Remounts the page on any URL change except the selected tab, which pages handle themselves.
+// Remounts the page on any URL change except the selected tab and the route's pageQuery, which pages handle themselves.
 export function viewKey(to: RouteLocationNormalized): string {
+  const kept = to.meta.pageQuery ?? [];
   const query = Object.entries(to.query)
-    .filter(([name]) => name !== "tab")
+    .filter(([name]) => name !== "tab" && !kept.includes(name))
     .map(([name, value]) => `${name}=${String(value)}`)
     .join("&");
   return `${to.path}?${query}${to.hash}`;
@@ -326,6 +329,8 @@ declare module "vue-router" {
     public?: boolean;
     // Drawn in the signed-out frame instead of the app shell.
     loggedOutLayout?: boolean;
+    // Query keys the page follows without being remounted.
+    pageQuery?: string[];
   }
 }
 

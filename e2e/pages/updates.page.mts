@@ -62,12 +62,32 @@ function withPackage(
   }));
 }
 
+/** A member's compare link to its source changes, as the API builds it. */
+export interface SourceChanges {
+  url: string;
+  host: "github" | "gitlab";
+  built_from: "commits" | "tags";
+}
+
+// The npm diff command for a member, as the API writes it; null outside npm.
+function publishedChangesCommand(
+  ecosystem: string,
+  pkg: string,
+  from: string,
+  to: string,
+): string | null {
+  return ecosystem === "npm"
+    ? `npm diff --diff=${pkg}@${from} --diff=${pkg}@${to}`
+    : null;
+}
+
 /** One member of a group row: a package with its versions. */
 interface GroupMember {
   package: string;
   resolved: string;
   target: string;
   jump?: "major" | "minor" | "patch";
+  source_changes?: SourceChanges | null;
 }
 
 /** An update group row of the Updates list: one row for its members' targets of one kind. */
@@ -98,6 +118,13 @@ function groupUpdate(
       published_on: "2026-11-20T09:00:00.000Z",
       jump: m.jump ?? "minor",
       changelog_url: null,
+      source_changes: m.source_changes ?? null,
+      published_changes_command: publishedChangesCommand(
+        "npm",
+        m.package,
+        m.resolved,
+        m.target,
+      ),
       new_dependencies: [],
     })),
     eligible_on: overrides.eligible_on ?? "2026-11-27T09:00:00.000Z",
@@ -130,6 +157,7 @@ export function availableUpdate(
     impact_reasons?: string[];
     new_dependencies?: string[];
     changelog_url?: string | null;
+    source_changes?: SourceChanges | null;
     resolved_vulnerability_count?: number;
     resolved_vulnerability_id?: string | null;
     too_new_note?: { version: string; eligible_on: string } | null;
@@ -140,6 +168,7 @@ export function availableUpdate(
 ): Record<string, unknown> {
   const kind = overrides.target_kind ?? "same_major";
   const ecosystem = overrides.ecosystem ?? "npm";
+  const resolved = overrides.resolved_versions ?? ["4.17.15"];
   return {
     key: `package:${ecosystem}:${pkg}:${kind}:${target}`,
     kind: "package",
@@ -150,11 +179,18 @@ export function availableUpdate(
       {
         package: pkg,
         ecosystem,
-        resolved_versions: overrides.resolved_versions ?? ["4.17.15"],
+        resolved_versions: resolved,
         target_version: target,
         published_on: "2026-11-20T09:00:00.000Z",
         jump: overrides.jump ?? "patch",
         changelog_url: overrides.changelog_url ?? null,
+        source_changes: overrides.source_changes ?? null,
+        published_changes_command: publishedChangesCommand(
+          ecosystem,
+          pkg,
+          resolved[0]!,
+          target,
+        ),
         new_dependencies: overrides.new_dependencies ?? [],
       },
     ],
@@ -174,7 +210,7 @@ export function availableUpdate(
   };
 }
 
-/** A hold as a Held tab row names it, with readable defaults. */
+/** A hold as a held view row names it, with readable defaults. */
 function updateHold(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
@@ -198,7 +234,7 @@ function updateHold(
   };
 }
 
-/** A row of the Held tab: an update with the hold that keeps it there. */
+/** A row of the held view: an update with the hold that keeps it there. */
 function heldUpdate(
   row: Record<string, unknown>,
   hold: Record<string, unknown>,
@@ -234,6 +270,11 @@ export const sampleUpdates = [
       resolved_versions: ["4.17.15", "4.17.19"],
       eligible_on: "2026-11-28T09:00:00.000Z",
       changelog_url: "https://github.com/lodash/lodash/releases",
+      source_changes: {
+        url: "https://github.com/lodash/lodash/compare/2da024c3b4f9947a48517639de7560457cd4ec6c...f299b52f39486275a9e6483b60a410e06520c538",
+        host: "github",
+        built_from: "commits",
+      },
       resolved_vulnerability_count: 2,
       resolved_vulnerability_id: "CVE-2021-23337",
       too_new_note: {
@@ -261,6 +302,11 @@ export const sampleUpdates = [
       impact: "high",
       impact_reasons: ["major_jump", "license_change"],
       changelog_url: "https://expressjs.com",
+      source_changes: {
+        url: "https://github.com/expressjs/express/compare/v4.18.0...v5.1.0",
+        host: "github",
+        built_from: "tags",
+      },
     },
   ),
   availableUpdate(
@@ -286,7 +332,7 @@ export const sampleUpdates = [
   ),
 ];
 
-/** Rows of the Too new tab: every newer version is still younger than the minimum release age. */
+/** Rows of the too new list: every newer version is still younger than the minimum release age. */
 const sampleTooNewUpdates = [
   availableUpdate(
     "typescript",
@@ -309,7 +355,35 @@ const sampleTooNewUpdates = [
       },
     },
   ),
+  availableUpdate(
+    "symfony/console",
+    "6.4.2",
+    [
+      updateProject("proj-3", "shop", [
+        updateWorkspace(".", "lockfile", "composer update symfony/console", {
+          resolved_version: "6.4.0",
+          constraint: "^6.4",
+        }),
+      ]),
+    ],
+    {
+      ecosystem: "packagist",
+      resolved_versions: ["6.4.0"],
+      eligible_on: "2099-12-09T09:00:00.000Z",
+    },
+  ),
 ];
+
+// The too-new summary the list endpoint sends with every list: how many too new rows, and the earliest date.
+function tooNewSummary(rows: unknown[]): {
+  too_new_count: number;
+  too_new_eligible_on: string | null;
+} {
+  const dates = (rows as { eligible_on: string }[])
+    .map((row) => row.eligible_on)
+    .sort();
+  return { too_new_count: dates.length, too_new_eligible_on: dates[0] ?? null };
+}
 
 const sampleHeld = [
   heldUpdate(sampleUpdates[1]!, updateHold()),
@@ -339,8 +413,26 @@ export const sampleGroupUpdates = [
     "group-1",
     "Linting",
     [
-      { package: "eslint", resolved: "8.50.0", target: "8.57.0" },
-      { package: "eslint-plugin-react", resolved: "7.30.0", target: "7.33.0" },
+      {
+        package: "eslint",
+        resolved: "8.50.0",
+        target: "8.57.0",
+        source_changes: {
+          url: "https://github.com/eslint/eslint/compare/v8.50.0...v8.57.0",
+          host: "github",
+          built_from: "tags",
+        },
+      },
+      {
+        package: "eslint-plugin-react",
+        resolved: "7.30.0",
+        target: "7.33.0",
+        source_changes: {
+          url: "https://github.com/jsx-eslint/eslint-plugin-react/compare/v7.30.0...v7.33.0",
+          host: "github",
+          built_from: "tags",
+        },
+      },
     ],
     [
       updateProject("proj-2", "web-frontend", [
@@ -391,9 +483,15 @@ export class UpdatesPage {
   readonly heading: Locator;
   readonly list: Locator;
   readonly tooNewList: Locator;
+  /** The line under the list that expands into the too new updates */
+  readonly tooNewLine: Locator;
   readonly projectFilter: Locator;
-  /** Query strings of the list requests the page sent */
+  /** The "Held (N)" link to the held view */
+  readonly heldLink: Locator;
+  /** Query strings of the list requests the page sent, held list aside */
   readonly requests: string[] = [];
+  /** Query strings of the held list requests the page sent */
+  readonly heldRequests: string[] = [];
   /** Bodies of the holds the page placed */
   readonly placed: Record<string, unknown>[] = [];
   /** Ids of the holds the page lifted */
@@ -403,11 +501,15 @@ export class UpdatesPage {
     this.page = page;
     this.shell = new ShellPage(page);
     this.heading = page.getByRole("heading", { level: 1 });
-    this.list = page.getByRole("list", { name: "Available updates" });
+    this.list = page.getByRole("region", { name: "Available updates" });
     this.tooNewList = page.getByRole("list", {
       name: "Updates too new to take",
     });
+    this.tooNewLine = page.getByRole("button", {
+      name: /more updates? becomes? eligible by/,
+    });
     this.projectFilter = page.getByRole("combobox", { name: "Project" });
+    this.heldLink = page.getByRole("link", { name: /^Held/ });
   }
 
   async signIn(
@@ -437,12 +539,26 @@ export class UpdatesPage {
         : route.fulfill({ status: 404, json: { status: "failure" } });
     });
     const held = [...(options.held ?? sampleHeld)] as Record<string, unknown>[];
+    // A placed hold moves its update into the held list.
+    const listed = [
+      ...(options.rows ?? sampleUpdates),
+      ...(options.tooNew ?? sampleTooNewUpdates),
+    ] as Record<string, unknown>[];
     await this.page.route(
       (url) => url.pathname.startsWith(`/api/org/${ORG}/updates/holds`),
       (route) => {
         const request = route.request();
         if (request.method() === "POST") {
-          this.placed.push(request.postDataJSON() as Record<string, unknown>);
+          const body = request.postDataJSON() as Record<string, unknown>;
+          this.placed.push(body);
+          const row = listed.find(
+            (r) =>
+              (r["members"] as { package: string }[])[0]!.package ===
+              body["package"],
+          );
+          if (row) {
+            held.push(heldUpdate(row, updateHold({ id: "hold-new", ...body })));
+          }
           return route.fulfill({ status: 201, json: { id: "hold-new" } });
         }
         const id = new URL(request.url()).pathname.split("/").pop()!;
@@ -458,14 +574,16 @@ export class UpdatesPage {
       (url) => url.pathname === `/api/org/${ORG}/updates`,
       (route) => {
         const url = new URL(route.request().url());
-        this.requests.push(url.search);
+        const requests =
+          url.searchParams.get("tab") === "held"
+            ? this.heldRequests
+            : this.requests;
+        requests.push(url.search);
         if (options.fail) {
           return route.fulfill({ status: 500, json: { status: "failure" } });
         }
-        const byTab: Record<string, unknown[]> = {
-          held,
-          too_new: options.tooNew ?? sampleTooNewUpdates,
-        };
+        const tooNew = options.tooNew ?? sampleTooNewUpdates;
+        const byTab: Record<string, unknown[]> = { held, too_new: tooNew };
         const tab = url.searchParams.get("tab") ?? "";
         const all = byTab[tab] ?? options.rows ?? sampleUpdates;
         const projectId = url.searchParams.get("project_id");
@@ -486,6 +604,9 @@ export class UpdatesPage {
                 options.versionsAsOf === undefined
                   ? "2026-11-30T06:00:00.000Z"
                   : options.versionsAsOf,
+              ...tooNewSummary(
+                projectId ? rowsOfProject(tooNew, projectId) : tooNew,
+              ),
             },
           },
         });
@@ -503,6 +624,16 @@ export class UpdatesPage {
     });
   }
 
+  /** The impact section headings of the eligible list, with their counts. */
+  sectionHeadings(): Locator {
+    return this.list.getByRole("heading", { level: 2 });
+  }
+
+  /** One impact section's rows, by its list name ("High impact updates", "Updates to review", "Low impact updates"). */
+  sectionRows(name: string): Locator {
+    return this.rows(this.page.getByRole("list", { name, exact: true }));
+  }
+
   heldRows(): Locator {
     return this.page
       .getByRole("list", { name: "Held updates" })
@@ -514,5 +645,34 @@ export class UpdatesPage {
     return this.rows(list).filter({
       has: this.page.getByRole("heading", { level: 3, name: pkg, exact: true }),
     });
+  }
+
+  /** The button naming a row, which opens its side sheet or expands it on a phone */
+  rowButton(pkg: string, list: Locator = this.list): Locator {
+    return this.row(pkg, list).getByRole("button", { name: pkg, exact: true });
+  }
+
+  /** The side sheet of the row named `name` */
+  sheet(name: string): Locator {
+    return this.page.getByRole("dialog", { name, exact: true });
+  }
+
+  /** The open sheet's button to the next update */
+  get nextButton(): Locator {
+    return this.page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Next update" });
+  }
+
+  /** The open sheet's button to the previous update */
+  get previousButton(): Locator {
+    return this.page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Previous update" });
+  }
+
+  /** The URL's query value, null when absent */
+  query(name: string): string | null {
+    return new URL(this.page.url()).searchParams.get(name);
   }
 }

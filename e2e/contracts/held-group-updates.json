@@ -20,6 +20,8 @@
               "published_on": "2026-11-28T10:56:11.000Z",
               "jump": "major",
               "changelog_url": null,
+              "source_changes": null,
+              "published_changes_command": "npm diff --diff=@typescript-eslint/parser@6.0.0 --diff=@typescript-eslint/parser@7.0.0",
               "new_dependencies": []
             },
             {
@@ -30,6 +32,8 @@
               "published_on": "2026-11-26T10:56:11.000Z",
               "jump": "major",
               "changelog_url": null,
+              "source_changes": null,
+              "published_changes_command": "npm diff --diff=eslint@8.50.0 --diff=eslint@9.0.0",
               "new_dependencies": []
             }
           ],
@@ -102,7 +106,9 @@
           "total_count": 1
         }
       ],
-      "versions_as_of": "2026-12-01T09:56:11.932Z"
+      "versions_as_of": "2026-12-01T09:56:11.932Z",
+      "too_new_count": 0,
+      "too_new_eligible_on": null
     }
   }
 }

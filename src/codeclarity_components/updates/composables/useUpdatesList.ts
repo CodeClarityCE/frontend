@@ -12,6 +12,10 @@ type UpdatesQuery = Omit<GetUpdatesOptions, "handleBusinessErrors">;
 export interface UpdatesList {
   rows: Ref<AvailableUpdate[]>;
   versionsAsOf: Ref<string | null>;
+  /** How many updates are too new to take, for the same filter */
+  tooNewCount: Ref<number>;
+  /** The earliest date a too new update becomes eligible */
+  tooNewEligibleOn: Ref<string | null>;
   loading: Ref<boolean>;
   error: Ref<boolean>;
   /** Requests the list again; never throws */
@@ -26,6 +30,8 @@ export function useUpdatesList(query: () => UpdatesQuery | null): UpdatesList {
   const repository = new UpdatesRepository();
   const rows = ref<AvailableUpdate[]>([]);
   const versionsAsOf = ref<string | null>(null);
+  const tooNewCount = ref(0);
+  const tooNewEligibleOn = ref<string | null>(null);
   const loading = ref(true);
   const error = ref(false);
   let latest = 0;
@@ -44,6 +50,8 @@ export function useUpdatesList(query: () => UpdatesQuery | null): UpdatesList {
       if (request === latest) {
         rows.value = list.rows;
         versionsAsOf.value = list.versions_as_of;
+        tooNewCount.value = list.too_new_count ?? 0;
+        tooNewEligibleOn.value = list.too_new_eligible_on ?? null;
       }
     } catch {
       if (request === latest) error.value = true;
@@ -52,5 +60,13 @@ export function useUpdatesList(query: () => UpdatesQuery | null): UpdatesList {
     }
   }
 
-  return { rows, versionsAsOf, loading, error, fetch };
+  return {
+    rows,
+    versionsAsOf,
+    tooNewCount,
+    tooNewEligibleOn,
+    loading,
+    error,
+    fetch,
+  };
 }

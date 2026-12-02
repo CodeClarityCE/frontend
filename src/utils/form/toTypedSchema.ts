@@ -68,16 +68,16 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   );
 }
 
-// Keys that would reach an object's prototype if copied.
-const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-
 // Copies source into target, merging nested plain objects.
+// Skips keys that would reach an object's prototype.
 function merge(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
 ): Record<string, unknown> {
   for (const [key, value] of Object.entries(source)) {
-    if (UNSAFE_KEYS.has(key)) continue;
+    if (key === "__proto__" || key === "constructor" || key === "prototype") {
+      continue;
+    }
     const current = target[key];
     target[key] =
       isPlainObject(value) && isPlainObject(current)

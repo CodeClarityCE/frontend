@@ -24,11 +24,9 @@ test.describe("Updates list", () => {
     await updates.goto();
 
     await expect(updates.heading).toHaveText("Dependency updates");
-    await expect(page.getByRole("tab", { name: "Eligible" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
     await expect(updates.rows()).toHaveCount(3);
+    // Held updates have their own view, so the page has no tabs.
+    await expect(page.getByRole("tablist")).toHaveCount(0);
     await expect(updates.rows().getByRole("heading", { level: 3 })).toHaveText([
       "express",
       "monolog/monolog",

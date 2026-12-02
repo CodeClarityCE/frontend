@@ -195,13 +195,12 @@ test.describe("Update group rows", () => {
     ]);
   });
 
-  test("the Held tab names a group hold's member versions and lifts it", async ({
+  test("the held view names a group hold's member versions and lifts it", async ({
     page,
   }) => {
     const updates = new UpdatesPage(page);
     await updates.signIn({ held: sampleGroupHeld });
-    await updates.goto();
-    await page.getByRole("tab", { name: "Held" }).click();
+    await updates.goto("/updates?view=held");
 
     await expect(updates.heldRows()).toHaveCount(1);
     await expect(updates.heldRows()).toContainText(

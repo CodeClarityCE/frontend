@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Play } from "@lucide/vue";
-import { onMounted, ref, useTemplateRef } from "vue";
+import { ref, toRef, useTemplateRef } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -12,24 +12,26 @@ import HoldDetails from "../components/HoldDetails.vue";
 import UpdateRow from "../components/UpdateRow.vue";
 import UpdateSheet from "../components/UpdateSheet.vue";
 import { useUpdateSelection } from "../composables/useUpdateSelection";
-import { useUpdatesList } from "../composables/useUpdatesList";
-import { type AvailableUpdate, rowLabel, UpdatesTab } from "../updates.entity";
+import { type AvailableUpdate, rowLabel } from "../updates.entity";
 import { UpdatesRepository } from "../updates.repository";
 
-// The Held tab: updates an active hold keeps off the list, each with its hold and a lift action.
-const props = defineProps<{ orgId: string; projectId: string }>();
-const emit = defineEmits<{ lifted: [] }>();
+// The held view: updates an active hold keeps off the list, each with its hold and a lift action.
+// The page loads the rows, since it also counts them; `fetch` asks it to load them again.
+const props = defineProps<{
+  orgId: string;
+  rows: AvailableUpdate[];
+  loading: boolean;
+  error: boolean;
+}>();
+const emit = defineEmits<{ fetch: [] }>();
 
 const repository = new UpdatesRepository();
-const { rows, loading, error, fetch } = useUpdatesList(() => ({
-  orgId: props.orgId,
-  tab: UpdatesTab.Held,
-  projectId: props.projectId || undefined,
-}));
 const lifting = ref<string>();
-const selection = useUpdateSelection(rows, useTemplateRef("list"));
+const selection = useUpdateSelection(
+  toRef(props, "rows"),
+  useTemplateRef("list"),
+);
 const { inline, selectedKey } = selection;
-onMounted(fetch);
 
 async function lift(row: AvailableUpdate): Promise<void> {
   const hold = row.hold!;
@@ -44,8 +46,7 @@ async function lift(row: AvailableUpdate): Promise<void> {
     const held =
       hold.update_group_name ?? `${hold.package} ${hold.held_version}`;
     successToast(`The hold on ${held} is lifted`);
-    emit("lifted");
-    await fetch();
+    emit("fetch");
   } catch {
     errorToast("The hold could not be lifted");
   } finally {
@@ -57,7 +58,9 @@ async function lift(row: AvailableUpdate): Promise<void> {
 <template>
   <Alert v-if="error" variant="destructive" class="flex flex-col gap-3">
     <AlertDescription>The held updates could not be loaded.</AlertDescription>
-    <Button variant="outline" class="w-fit" @click="fetch">Try again</Button>
+    <Button variant="outline" class="w-fit" @click="emit('fetch')"
+      >Try again</Button
+    >
   </Alert>
   <div
     v-else-if="loading"
@@ -70,7 +73,7 @@ async function lift(row: AvailableUpdate): Promise<void> {
   <OwlEmptyState
     v-else-if="rows.length === 0"
     title="No held updates"
-    description="Hold an update from the Eligible tab when it cannot be taken yet."
+    description="Hold an update from the updates list when it cannot be taken yet."
   />
   <ul
     v-else

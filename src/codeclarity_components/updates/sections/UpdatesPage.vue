@@ -24,11 +24,6 @@ const router = useRouter();
 const userStore = useUserStore();
 const auth = useAuthStore();
 
-// The list tabs; the Held tab lists its own rows.
-const TABS = [
-  { value: UpdatesTab.Eligible, label: "Eligible" },
-  { value: UpdatesTab.TooNew, label: "Too new" },
-] as const;
 const tab = ref<UpdatesTab>(UpdatesTab.Eligible);
 
 // The project filter lives in the URL, so a reload or a shared link keeps it.
@@ -82,9 +77,7 @@ watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
     <Tabs v-model="tab" class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <TabsList aria-label="Update lists">
-          <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value">{{
-            t.label
-          }}</TabsTrigger>
+          <TabsTrigger :value="UpdatesTab.Eligible">Eligible</TabsTrigger>
           <TabsTrigger :value="UpdatesTab.Held">Held</TabsTrigger>
         </TabsList>
         <NativeSelect
@@ -99,10 +92,9 @@ watch(() => userStore.getDefaultOrg?.id, fetchProjects, { immediate: true });
         </NativeSelect>
       </div>
 
-      <TabsContent v-for="t in TABS" :key="t.value" :value="t.value">
+      <TabsContent :value="UpdatesTab.Eligible" class="flex flex-col gap-4">
         <UpdatesList
           v-model:versions-as-of="versionsAsOf"
-          :tab="t.value"
           :project-id="listProject"
         />
       </TabsContent>

@@ -55,7 +55,9 @@
           "total_count": 1
         }
       ],
-      "versions_as_of": "2026-12-01T09:21:07.650Z"
+      "versions_as_of": "2026-12-01T09:21:07.650Z",
+      "too_new_count": 1,
+      "too_new_eligible_on": "2026-12-02T22:21:07.000Z"
     }
   }
 }

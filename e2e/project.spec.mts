@@ -33,6 +33,29 @@ test.describe("Project page", () => {
     await expectNoAxeViolations(page);
   });
 
+  test("a line under the updates counts and lists the project's too new updates", async ({
+    page,
+  }) => {
+    const project = new ProjectPage(page);
+    await project.signIn();
+    await project.goto("proj-1");
+
+    await expect(project.updates.tooNewLine).toHaveText(
+      "1 more update becomes eligible by Dec 2",
+    );
+    await project.updates.tooNewLine.click();
+    await expect(
+      project.updates
+        .rows(project.updates.tooNewList)
+        .getByRole("heading", { level: 3 }),
+    ).toHaveText(["typescript"]);
+    expect(project.updates.requests).toEqual([
+      "?tab=eligible&project_id=proj-1",
+      "?tab=too_new&project_id=proj-1",
+    ]);
+    await expectNoAxeViolations(page);
+  });
+
   test("groups the project's updates into the same impact sections", async ({
     page,
   }) => {

@@ -219,6 +219,10 @@ export interface AvailableUpdatesList {
   rows: AvailableUpdate[];
   /** The oldest registry fetch among the packages read; null when none was fetched */
   versions_as_of: string | null;
+  /** How many updates the too new list holds for the same filter, whatever the tab */
+  too_new_count?: number;
+  /** The earliest date a too new update becomes eligible; null when none is too new */
+  too_new_eligible_on?: string | null;
 }
 
 /** Packages an organization updates together, by package name patterns. */

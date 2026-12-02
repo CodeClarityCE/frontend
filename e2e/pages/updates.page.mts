@@ -174,7 +174,7 @@ export function availableUpdate(
   };
 }
 
-/** A hold as a Held tab row names it, with readable defaults. */
+/** A hold as a held view row names it, with readable defaults. */
 function updateHold(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
@@ -198,7 +198,7 @@ function updateHold(
   };
 }
 
-/** A row of the Held tab: an update with the hold that keeps it there. */
+/** A row of the held view: an update with the hold that keeps it there. */
 function heldUpdate(
   row: Record<string, unknown>,
   hold: Record<string, unknown>,
@@ -392,8 +392,12 @@ export class UpdatesPage {
   readonly list: Locator;
   readonly tooNewList: Locator;
   readonly projectFilter: Locator;
-  /** Query strings of the list requests the page sent */
+  /** The "Held (N)" link to the held view */
+  readonly heldLink: Locator;
+  /** Query strings of the list requests the page sent, held list aside */
   readonly requests: string[] = [];
+  /** Query strings of the held list requests the page sent */
+  readonly heldRequests: string[] = [];
   /** Bodies of the holds the page placed */
   readonly placed: Record<string, unknown>[] = [];
   /** Ids of the holds the page lifted */
@@ -408,6 +412,7 @@ export class UpdatesPage {
       name: "Updates too new to take",
     });
     this.projectFilter = page.getByRole("combobox", { name: "Project" });
+    this.heldLink = page.getByRole("link", { name: /^Held/ });
   }
 
   async signIn(
@@ -458,7 +463,11 @@ export class UpdatesPage {
       (url) => url.pathname === `/api/org/${ORG}/updates`,
       (route) => {
         const url = new URL(route.request().url());
-        this.requests.push(url.search);
+        const requests =
+          url.searchParams.get("tab") === "held"
+            ? this.heldRequests
+            : this.requests;
+        requests.push(url.search);
         if (options.fail) {
           return route.fulfill({ status: 500, json: { status: "failure" } });
         }

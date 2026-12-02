@@ -175,6 +175,7 @@ const router = createRouter({
       name: "project",
       component: ProjectView as Component,
       props: true,
+      meta: { pageQuery: ["update"] },
     },
     {
       path: "/tickets/integrations/clickup/callback",
@@ -206,7 +207,7 @@ const router = createRouter({
       path: "/updates",
       name: "updates",
       component: UpdatesView as Component,
-      meta: { pageQuery: ["view"] },
+      meta: { pageQuery: ["view", "update"] },
     },
     {
       path: "/datasets/:page?",

@@ -40,8 +40,10 @@ const { rows, loading, error, fetch } = useUpdatesList(() => ({
   projectId: props.projectId,
 }));
 
-// Hands the loaded rows to the list so the sheet can show them.
-watch(rows, (value) => emit("update:rows", value));
+// Hands the shown rows to the list so the sheet can show and move through them.
+watch([rows, open], ([value, isOpen]) =>
+  emit("update:rows", isOpen ? value : []),
+);
 onUnmounted(() => emit("update:rows", []));
 
 // The list loads on the first expand only.

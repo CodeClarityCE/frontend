@@ -39,13 +39,6 @@ const { rows, loading, error, fetch, tooNewCount, tooNewEligibleOn, ...list } =
 watch([() => userStore.getDefaultOrg?.id, () => props.projectId], fetch, {
   immediate: true,
 });
-// Rows of the too new list once expanded; they share the sheet with the eligible rows.
-const tooNewRows = ref<AvailableUpdate[]>([]);
-const selection = useUpdateSelection(
-  computed(() => [...rows.value, ...tooNewRows.value]),
-  useTemplateRef("list"),
-);
-const { inline, selectedKey } = selection;
 watch(
   () => (loading.value || error.value ? null : list.versionsAsOf.value),
   (value) => (versionsAsOf.value = value),
@@ -66,6 +59,18 @@ const sections = computed(() =>
     rows: rows.value.filter((row) => row.impact === section.level),
   })).filter((section) => section.rows.length > 0),
 );
+
+// Rows of the too new list while expanded; they share the sheet with the eligible rows.
+const tooNewRows = ref<AvailableUpdate[]>([]);
+// Next and previous follow the page: each section in turn, then the too new rows.
+const selection = useUpdateSelection(
+  computed(() => [
+    ...sections.value.flatMap((section) => section.rows),
+    ...tooNewRows.value,
+  ]),
+  useTemplateRef("list"),
+);
+const { inline, selectedKey } = selection;
 
 const emptyDescription = computed(() =>
   props.projectId
@@ -151,7 +156,10 @@ const emptyDescription = computed(() =>
     />
     <UpdateSheet
       :row="selection.sheetRow.value"
+      :previous="selection.previous.value"
+      :next="selection.next.value"
       @close="selection.close"
+      @move="selection.show"
       @close-auto-focus="selection.restoreFocus"
     />
   </div>

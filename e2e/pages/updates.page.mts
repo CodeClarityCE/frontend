@@ -578,4 +578,23 @@ export class UpdatesPage {
   sheet(name: string): Locator {
     return this.page.getByRole("dialog", { name, exact: true });
   }
+
+  /** The open sheet's button to the next update */
+  get nextButton(): Locator {
+    return this.page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Next update" });
+  }
+
+  /** The open sheet's button to the previous update */
+  get previousButton(): Locator {
+    return this.page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Previous update" });
+  }
+
+  /** The URL's query value, null when absent */
+  query(name: string): string | null {
+    return new URL(this.page.url()).searchParams.get(name);
+  }
 }

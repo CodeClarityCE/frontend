@@ -488,6 +488,177 @@ test.describe("Too new updates", () => {
   });
 });
 
+// Row keys of the sample rows, as the URL names them.
+const EXPRESS = "package:npm:express:latest:5.1.0";
+const MONOLOG = "package:packagist:monolog/monolog:same_major:2.10.0";
+const LODASH = "package:npm:lodash:same_major:4.17.21";
+const TYPESCRIPT = "package:npm:typescript:same_major:5.4.5";
+const SYMFONY = "package:packagist:symfony/console:same_major:6.4.2";
+
+test.describe("Update sheet links and keyboard", () => {
+  test("opening a sheet puts its update in the URL beside the project filter, and closing takes it out", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto("/updates?project=proj-1");
+    await expect(updates.rows()).toHaveCount(2);
+
+    await updates.rowButton("lodash").click();
+    await expect(updates.sheet("lodash")).toBeVisible();
+    await expect.poll(() => updates.query("update")).toBe(LODASH);
+    expect(updates.query("project")).toBe("proj-1");
+    // Opening the sheet keeps the page: the list is not loaded again.
+    expect(updates.requests).toEqual(["?tab=eligible&project_id=proj-1"]);
+
+    await page.keyboard.press("Escape");
+    await expect(updates.sheet("lodash")).toBeHidden();
+    await expect.poll(() => updates.query("update")).toBeNull();
+    expect(updates.query("project")).toBe("proj-1");
+    await expect(updates.rowButton("lodash")).toBeFocused();
+    expect(updates.requests).toEqual(["?tab=eligible&project_id=proj-1"]);
+  });
+
+  test("a link with an update's key opens its sheet, also after a reload", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto(`/updates?update=${encodeURIComponent(MONOLOG)}`);
+
+    await expect(updates.sheet("monolog/monolog")).toBeVisible();
+    await page.reload();
+    await expect(updates.sheet("monolog/monolog")).toBeVisible();
+
+    // Closing hands focus to the linked row.
+    await page.keyboard.press("Escape");
+    await expect(updates.sheet("monolog/monolog")).toBeHidden();
+    await expect(updates.rowButton("monolog/monolog")).toBeFocused();
+  });
+
+  test("an unknown key opens nothing and shows no error", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto("/updates?update=package%3Anpm%3Agone%3Alatest%3A1.0.0");
+
+    await expect(updates.rows()).toHaveCount(3);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText("could not be loaded")).toHaveCount(0);
+  });
+
+  test("next and previous move through the sections in list order, by button and by J and K", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await updates.rowButton("express").focus();
+    await page.keyboard.press("Enter");
+    await expect(updates.sheet("express")).toBeVisible();
+    await expect(updates.previousButton).toBeDisabled();
+    await expect(updates.nextButton).toHaveAttribute("aria-keyshortcuts", "J");
+    await expect(updates.previousButton).toHaveAttribute(
+      "aria-keyshortcuts",
+      "K",
+    );
+
+    // High, then Review, then Low.
+    await updates.nextButton.click();
+    await expect(updates.sheet("monolog/monolog")).toBeVisible();
+    await expect.poll(() => updates.query("update")).toBe(MONOLOG);
+
+    await page.keyboard.press("j");
+    await expect(updates.sheet("lodash")).toBeVisible();
+    await expect.poll(() => updates.query("update")).toBe(LODASH);
+    // The too new rows are collapsed, so the list ends here.
+    await expect(updates.nextButton).toBeDisabled();
+    await page.keyboard.press("j");
+    await expect(updates.sheet("lodash")).toBeVisible();
+
+    await page.keyboard.press("k");
+    await expect(updates.sheet("monolog/monolog")).toBeVisible();
+    await updates.previousButton.click();
+    await expect(updates.sheet("express")).toBeVisible();
+    await expect.poll(() => updates.query("update")).toBe(EXPRESS);
+    // Only the opening row went to the server, never the moves.
+    expect(updates.requests).toEqual(["?tab=eligible"]);
+
+    // Closing hands focus to the row last shown.
+    await page.keyboard.press("j");
+    await expect(updates.sheet("monolog/monolog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(updates.rowButton("monolog/monolog")).toBeFocused();
+    await expectNoAxeViolations(page);
+  });
+
+  test("J and K do nothing while typing or with a modifier", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto(`/updates?update=${encodeURIComponent(EXPRESS)}`);
+    await expect(updates.sheet("express")).toBeVisible();
+
+    await page.keyboard.press("Control+j");
+    await page.keyboard.press("Shift+J");
+    await expect(updates.sheet("express")).toBeVisible();
+    expect(updates.query("update")).toBe(EXPRESS);
+  });
+
+  test("with the too new line expanded, next goes on into its rows", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    await updates.tooNewLine.click();
+    await expect(updates.rows(updates.tooNewList)).toHaveCount(2);
+
+    await updates.rowButton("lodash").click();
+    await updates.nextButton.click();
+    await expect(updates.sheet("typescript")).toBeVisible();
+    await expect.poll(() => updates.query("update")).toBe(TYPESCRIPT);
+    await page.keyboard.press("j");
+    await expect(updates.sheet("symfony/console")).toBeVisible();
+    await expect.poll(() => updates.query("update")).toBe(SYMFONY);
+    await expect(updates.nextButton).toBeDisabled();
+
+    await page.keyboard.press("Escape");
+    await expect(
+      updates.rowButton("symfony/console", updates.tooNewList),
+    ).toBeFocused();
+  });
+
+  test("the held view opens a held update from its link, and moves between held updates", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    const expressHeld = `${EXPRESS}:hold:hold-1`;
+    await updates.goto(
+      `/updates?view=held&update=${encodeURIComponent(expressHeld)}`,
+    );
+
+    await expect(updates.sheet("express")).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(updates.sheet("axios")).toBeVisible();
+    await expect
+      .poll(() => updates.query("update"))
+      .toBe("package:npm:axios:same_major:1.7.0:hold:hold-2");
+    expect(updates.query("view")).toBe("held");
+
+    await page.keyboard.press("Escape");
+    await expect(
+      updates.rowButton(
+        "axios",
+        page.getByRole("list", { name: "Held updates" }),
+      ),
+    ).toBeFocused();
+  });
+});
+
 describeOnAPhone("On a phone", () => {
   test("the updates list does not scroll sideways, expanded or not", async ({
     page,
@@ -547,6 +718,20 @@ describeOnAPhone("On a phone", () => {
     await expect(lodash.getByRole("region", { name: "Details" })).toHaveCount(
       0,
     );
+  });
+
+  test("a link with an update's key expands that row", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto(`/updates?update=${encodeURIComponent(LODASH)}`);
+
+    await expect(updates.rowButton("lodash")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await updates.rowButton("lodash").click();
+    await expect.poll(() => updates.query("update")).toBeNull();
   });
 
   test("Hold opens the hold dialog and does not expand the row", async ({

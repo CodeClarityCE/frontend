@@ -188,6 +188,34 @@ test.describe("Project page", () => {
   });
 });
 
+test.describe("Project page update sheet", () => {
+  test("a link with an update's key opens its sheet, and next moves on within the project", async ({
+    page,
+  }) => {
+    const project = new ProjectPage(page);
+    await project.signIn();
+    await project.goto(
+      `proj-1?update=${encodeURIComponent("package:npm:express:latest:5.1.0")}`,
+    );
+
+    await expect(project.updates.sheet("express")).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(project.updates.sheet("lodash")).toBeVisible();
+    await expect
+      .poll(() => project.updates.query("update"))
+      .toBe("package:npm:lodash:same_major:4.17.21");
+    await expect(page).toHaveURL(/\/project\/proj-1\?/);
+    // The page is not opened afresh: the project and its list load once.
+    expect(project.updates.requests).toEqual([
+      "?tab=eligible&project_id=proj-1",
+    ]);
+
+    await page.keyboard.press("Escape");
+    await expect.poll(() => project.updates.query("update")).toBeNull();
+    await expect(project.updates.rowButton("lodash")).toBeFocused();
+  });
+});
+
 // The project page's list is the Updates page's list; these repeat that page's row checks here.
 test.describe("Project page updates list", () => {
   test("a row shows only what is needed to decide, and its sheet the project's workspaces and commands", async ({

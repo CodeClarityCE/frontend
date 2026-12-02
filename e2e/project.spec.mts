@@ -190,7 +190,7 @@ test.describe("Project page", () => {
 
 // The project page's list is the Updates page's list; these repeat that page's row checks here.
 test.describe("Project page updates list", () => {
-  test("expanding a row shows the project's workspaces and copies a command", async ({
+  test("a row shows only what is needed to decide, and its sheet the project's workspaces and commands", async ({
     page,
     context,
   }) => {
@@ -198,14 +198,18 @@ test.describe("Project page updates list", () => {
     const project = new ProjectPage(page);
     await project.signIn();
     await project.goto("proj-2");
-    const lodash = project.updates.row("lodash");
-    const toggle = lodash.getByRole("button", {
-      name: "Projects and commands",
-    });
+    await expect(project.updates.row("lodash")).toHaveText(
+      "lodash4.17.15, 4.17.19 to 4.17.21Low impact1 projectFixes 2 vulnerabilities Hold",
+    );
 
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await project.updates.row("lodash").getByText("1 project").click();
+    const lodash = project.updates.sheet("lodash");
+    await expect(lodash.getByRole("heading", { level: 3 })).toHaveText([
+      "Changes",
+      "Impact",
+      "Details",
+      "Projects and commands",
+    ]);
 
     const web = lodash.getByRole("listitem").filter({
       has: page.getByRole("heading", { name: "web-frontend" }),
@@ -234,14 +238,19 @@ test.describe("Project page updates list", () => {
     await project.signIn();
     await project.goto("proj-1");
 
-    const express = project.updates.row("express");
-    await expect(express.getByText("High impact")).toBeVisible();
+    await expect(
+      project.updates.row("express").getByText("High impact"),
+    ).toBeVisible();
+    await project.updates.rowButton("express").click();
+    const express = project.updates.sheet("express");
     await expect(
       express.getByRole("list", { name: "Impact reasons" }),
     ).toHaveText(["Prod major jump", "Licence change"].join(""));
     await expect(
       express.getByRole("link", { name: "express changelog" }),
     ).toHaveAttribute("href", "https://expressjs.com");
+    await page.keyboard.press("Escape");
+    await expect(project.updates.rowButton("express")).toBeFocused();
 
     const lodash = project.updates.row("lodash");
     await expect(lodash.getByText("Low impact")).toBeVisible();
@@ -251,7 +260,7 @@ test.describe("Project page updates list", () => {
     await expectNoAxeViolations(page);
   });
 
-  test("shows done counts, the new badge and stale projects", async ({
+  test("shows the new dot, done counts and stale projects", async ({
     page,
   }) => {
     const project = new ProjectPage(page);
@@ -276,9 +285,14 @@ test.describe("Project page updates list", () => {
     });
     await project.goto("proj-1");
 
-    const lodash = project.updates.row("lodash");
+    await expect(
+      project.updates
+        .row("lodash")
+        .getByRole("img", { name: "New since your last visit" }),
+    ).toBeVisible();
+    await project.updates.rowButton("lodash").click();
+    const lodash = project.updates.sheet("lodash");
     await expect(lodash).toContainText("2 of 3 projects done");
-    await expect(lodash.getByText("New", { exact: true })).toBeVisible();
     await expect(lodash).toContainText("1 stale project");
   });
 
@@ -326,7 +340,6 @@ test.describe("Project page updates list", () => {
     await project.goto("proj-2");
 
     const row = project.updates.row("Linting");
-    await expect(row.getByText("Update group", { exact: true })).toBeVisible();
     await expect(
       row.getByRole("list", { name: "Members" }).getByRole("listitem"),
     ).toHaveText([
@@ -337,6 +350,13 @@ test.describe("Project page updates list", () => {
       row.getByRole("button", { name: "Hold Linting same major" }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+
+    await project.updates.rowButton("Linting").click();
+    await expect(
+      project.updates
+        .sheet("Linting")
+        .getByText("Update group", { exact: true }),
+    ).toBeVisible();
   });
 });
 
@@ -357,11 +377,13 @@ describeOnAPhone("On a phone", () => {
     await project.signIn();
     await project.goto("proj-2");
 
-    await project.updates
-      .row("lodash")
-      .getByRole("button", { name: "Projects and commands" })
-      .click();
+    await project.updates.rowButton("lodash").click();
 
+    await expect(
+      project.updates
+        .row("lodash")
+        .getByRole("heading", { name: "web-frontend" }),
+    ).toBeVisible();
     await expectPageSweep(page);
   });
 });

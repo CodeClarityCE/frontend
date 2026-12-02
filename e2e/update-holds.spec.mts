@@ -124,6 +124,17 @@ test.describe("Update holds", () => {
     await expect(axios).toContainText("In every project. Until Jan 15, 2027.");
     expect(updates.requests).toContain("?tab=held");
     await expectNoAxeViolations(page);
+
+    // A held row opens its sheet too, and Escape returns focus to it.
+    await express.getByText("Our middleware breaks on Express 5").click();
+    const sheet = updates.sheet("express");
+    await expect(
+      sheet.getByRole("heading", { name: "api-gateway" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(
+      express.getByRole("button", { name: "express", exact: true }),
+    ).toBeFocused();
   });
 
   test("lifting a hold removes it from the Held tab", async ({ page }) => {

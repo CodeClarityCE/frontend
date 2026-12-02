@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId, watch } from "vue";
+import { computed, ref, useId, useTemplateRef, watch } from "vue";
 
 import { OwlEmptyState } from "@/base_components/page";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -10,8 +10,14 @@ import { useUserStore } from "@/stores/user";
 
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
+import UpdateSheet from "../components/UpdateSheet.vue";
+import { useUpdateSelection } from "../composables/useUpdateSelection";
 import { useUpdatesList } from "../composables/useUpdatesList";
-import { ImpactLevel, UpdatesTab } from "../updates.entity";
+import {
+  type AvailableUpdate,
+  ImpactLevel,
+  UpdatesTab,
+} from "../updates.entity";
 
 import TooNewUpdates from "./TooNewUpdates.vue";
 
@@ -33,6 +39,13 @@ const { rows, loading, error, fetch, tooNewCount, tooNewEligibleOn, ...list } =
 watch([() => userStore.getDefaultOrg?.id, () => props.projectId], fetch, {
   immediate: true,
 });
+// Rows of the too new list once expanded; they share the sheet with the eligible rows.
+const tooNewRows = ref<AvailableUpdate[]>([]);
+const selection = useUpdateSelection(
+  computed(() => [...rows.value, ...tooNewRows.value]),
+  useTemplateRef("list"),
+);
+const { inline, selectedKey } = selection;
 watch(
   () => (loading.value || error.value ? null : list.versionsAsOf.value),
   (value) => (versionsAsOf.value = value),
@@ -62,65 +75,84 @@ const emptyDescription = computed(() =>
 </script>
 
 <template>
-  <Alert v-if="error" variant="destructive" class="flex flex-col gap-3">
-    <AlertDescription
-      >The available updates could not be loaded.</AlertDescription
-    >
-    <Button variant="outline" class="w-fit" @click="fetch">Try again</Button>
-  </Alert>
-  <div
-    v-else-if="loading"
-    aria-busy="true"
-    aria-label="Loading updates"
-    class="flex flex-col gap-3"
-  >
-    <Skeleton v-for="i in 3" :key="i" class="h-20 w-full" />
-  </div>
-  <OwlEmptyState
-    v-else-if="rows.length === 0"
-    title="No updates to take"
-    :description="emptyDescription"
-  />
-  <section v-else aria-label="Available updates" class="flex flex-col gap-6">
-    <section
-      v-for="section in sections"
-      :key="section.level"
-      :aria-labelledby="`${idPrefix}-${section.level}`"
-      class="flex flex-col gap-2"
-    >
-      <h2
-        :id="`${idPrefix}-${section.level}`"
-        class="flex items-center gap-2 text-sm font-semibold text-foreground-strong"
+  <!-- Holds both lists, so the sheet hands focus back to a row in either. -->
+  <div ref="list" class="contents">
+    <Alert v-if="error" variant="destructive" class="flex flex-col gap-3">
+      <AlertDescription
+        >The available updates could not be loaded.</AlertDescription
       >
-        {{ section.heading }}
-        <span
-          class="rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
-          >{{ section.rows.length }}</span
+      <Button variant="outline" class="w-fit" @click="fetch">Try again</Button>
+    </Alert>
+    <div
+      v-else-if="loading"
+      aria-busy="true"
+      aria-label="Loading updates"
+      class="flex flex-col gap-3"
+    >
+      <Skeleton v-for="i in 3" :key="i" class="h-20 w-full" />
+    </div>
+    <OwlEmptyState
+      v-else-if="rows.length === 0"
+      title="No updates to take"
+      :description="emptyDescription"
+    />
+    <section v-else aria-label="Available updates" class="flex flex-col gap-6">
+      <section
+        v-for="section in sections"
+        :key="section.level"
+        :aria-labelledby="`${idPrefix}-${section.level}`"
+        class="flex flex-col gap-2"
+      >
+        <h2
+          :id="`${idPrefix}-${section.level}`"
+          class="flex items-center gap-2 text-sm font-semibold text-foreground-strong"
         >
-      </h2>
-      <ul
-        :aria-label="section.list"
-        class="flex flex-col divide-y rounded-card border bg-card px-4"
-      >
-        <UpdateRow v-for="row in section.rows" :key="row.key" :row="row">
-          <template v-if="userStore.getDefaultOrg" #actions>
-            <HoldUpdateAction
-              :org-id="userStore.getDefaultOrg.id"
-              :row="row"
-              @placed="fetch"
-            />
-          </template>
-        </UpdateRow>
-      </ul>
+          {{ section.heading }}
+          <span
+            class="rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
+            >{{ section.rows.length }}</span
+          >
+        </h2>
+        <ul
+          :aria-label="section.list"
+          class="flex flex-col divide-y rounded-card border bg-card px-4"
+        >
+          <UpdateRow
+            v-for="row in section.rows"
+            :key="row.key"
+            :row="row"
+            :inline="inline"
+            :expanded="selectedKey === row.key"
+            @select="selection.toggle(row)"
+          >
+            <template v-if="userStore.getDefaultOrg" #actions>
+              <HoldUpdateAction
+                :org-id="userStore.getDefaultOrg.id"
+                :row="row"
+                @placed="fetch"
+              />
+            </template>
+          </UpdateRow>
+        </ul>
+      </section>
     </section>
-  </section>
-  <!-- Kept through a reload of the list, so a hold placed from it keeps it open. -->
-  <TooNewUpdates
-    v-if="!error && userStore.getDefaultOrg && tooNewCount > 0"
-    :org-id="userStore.getDefaultOrg.id"
-    :project-id="projectId"
-    :count="tooNewCount"
-    :eligible-on="tooNewEligibleOn"
-    @placed="fetch"
-  />
+    <!-- Kept through a reload of the list, so a hold placed from it keeps it open. -->
+    <TooNewUpdates
+      v-if="!error && userStore.getDefaultOrg && tooNewCount > 0"
+      :org-id="userStore.getDefaultOrg.id"
+      :project-id="projectId"
+      :count="tooNewCount"
+      :eligible-on="tooNewEligibleOn"
+      :inline="inline"
+      :selected-key="selectedKey"
+      @placed="fetch"
+      @update:rows="tooNewRows = $event"
+      @select="selection.toggle"
+    />
+    <UpdateSheet
+      :row="selection.sheetRow.value"
+      @close="selection.close"
+      @close-auto-focus="selection.restoreFocus"
+    />
+  </div>
 </template>

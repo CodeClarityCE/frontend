@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
@@ -15,7 +15,7 @@ import { formatShortDate } from "@/utils/dateUtils";
 import HoldUpdateAction from "../components/HoldUpdateAction.vue";
 import UpdateRow from "../components/UpdateRow.vue";
 import { useUpdatesList } from "../composables/useUpdatesList";
-import { UpdatesTab } from "../updates.entity";
+import { type AvailableUpdate, UpdatesTab } from "../updates.entity";
 
 // The muted line under the updates list that expands into the updates still too new to take.
 const props = defineProps<{
@@ -23,8 +23,15 @@ const props = defineProps<{
   projectId?: string;
   count: number;
   eligibleOn: string | null;
+  /** Selection shared with the list above, so its rows open the same sheet */
+  inline: boolean;
+  selectedKey: string | null;
 }>();
-const emit = defineEmits<{ placed: [] }>();
+const emit = defineEmits<{
+  placed: [];
+  select: [row: AvailableUpdate];
+  "update:rows": [rows: AvailableUpdate[]];
+}>();
 
 const open = ref(false);
 const { rows, loading, error, fetch } = useUpdatesList(() => ({
@@ -32,6 +39,10 @@ const { rows, loading, error, fetch } = useUpdatesList(() => ({
   tab: UpdatesTab.TooNew,
   projectId: props.projectId,
 }));
+
+// Hands the loaded rows to the list so the sheet can show them.
+watch(rows, (value) => emit("update:rows", value));
+onUnmounted(() => emit("update:rows", []));
 
 // The list loads on the first expand only.
 let loaded = false;
@@ -98,7 +109,14 @@ const label = computed(() => {
         aria-label="Updates too new to take"
         class="flex flex-col divide-y rounded-card border bg-card px-4"
       >
-        <UpdateRow v-for="row in rows" :key="row.key" :row="row">
+        <UpdateRow
+          v-for="row in rows"
+          :key="row.key"
+          :row="row"
+          :inline="inline"
+          :expanded="selectedKey === row.key"
+          @select="emit('select', row)"
+        >
           <template #actions>
             <HoldUpdateAction :org-id="orgId" :row="row" @placed="placed" />
           </template>

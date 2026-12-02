@@ -559,4 +559,14 @@ export class UpdatesPage {
       has: this.page.getByRole("heading", { level: 3, name: pkg, exact: true }),
     });
   }
+
+  /** The button naming a row, which opens its side sheet or expands it on a phone */
+  rowButton(pkg: string, list: Locator = this.list): Locator {
+    return this.row(pkg, list).getByRole("button", { name: pkg, exact: true });
+  }
+
+  /** The side sheet of the row named `name` */
+  sheet(name: string): Locator {
+    return this.page.getByRole("dialog", { name, exact: true });
+  }
 }

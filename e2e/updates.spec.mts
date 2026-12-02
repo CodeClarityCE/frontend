@@ -35,15 +35,17 @@ test.describe("Updates list", () => {
       "lodash",
     ]);
 
+    // A collapsed row shows the name, versions, impact level, project count, fixes and Hold.
     const lodash = updates.row("lodash");
-    await expect(lodash).toContainText("4.17.15, 4.17.19 to 4.17.21");
-    await expect(lodash).toContainText("Same major");
-    await expect(lodash).toContainText("2 projects");
-    const express = updates.row("express");
-    await expect(express).toContainText("4.18.0 to 5.1.0");
-    await expect(express).toContainText("Latest");
-    await expect(express).toContainText("Major");
-    await expect(updates.row("monolog/monolog")).toContainText("Packagist");
+    await expect(lodash).toHaveText(
+      "lodash4.17.15, 4.17.19 to 4.17.21Low impact2 projectsFixes 2 vulnerabilities Hold",
+    );
+    await expect(updates.row("express")).toHaveText(
+      "express4.18.0 to 5.1.0High impact1 project Hold",
+    );
+    await expect(updates.row("monolog/monolog")).toHaveText(
+      "monolog/monolog2.9.1 to 2.10.0Review1 project Hold",
+    );
     expect(updates.requests).toEqual(["?tab=eligible"]);
 
     await expectNoAxeViolations(page);
@@ -192,7 +194,7 @@ test.describe("Updates list", () => {
     await expect(updates.rows()).toHaveCount(1);
   });
 
-  test("expanding a row shows each project's workspaces and copies a command", async ({
+  test("clicking a row opens its side sheet with the changelog, impact, details and projects in order", async ({
     page,
     context,
   }) => {
@@ -200,16 +202,36 @@ test.describe("Updates list", () => {
     const updates = new UpdatesPage(page);
     await updates.signIn();
     await updates.goto();
-    const lodash = updates.row("lodash");
-    const toggle = lodash.getByRole("button", {
-      name: "Projects and commands",
-    });
 
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // A click on the row's versions, not only on its name, opens the sheet.
+    await updates.row("lodash").getByText("4.17.15, 4.17.19 to").click();
 
-    const web = lodash.getByRole("listitem").filter({
+    const sheet = updates.sheet("lodash");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("heading", { level: 3 })).toHaveText([
+      "Changes",
+      "Impact",
+      "Details",
+      "Projects and commands",
+    ]);
+    await expect(
+      sheet.getByRole("link", { name: "lodash changelog" }),
+    ).toHaveAttribute("href", "https://github.com/lodash/lodash/releases");
+    await expect(sheet.getByText("Low impact")).toBeVisible();
+    await expect(
+      sheet.getByRole("list", { name: "Impact reasons" }),
+    ).toHaveText("Prod patch jump");
+    const details = sheet.getByRole("region", { name: "Details" });
+    await expect(details).toContainText("Same major");
+    await expect(details).toContainText("npm");
+    await expect(details).toContainText("Patch");
+    await expect(details).toContainText(
+      "Eligible since Nov 28, 2026 in 2 projects",
+    );
+    await expect(details).toContainText("4.17.22 eligible on Dec 3, 2099");
+    await expect(details).toContainText("0 of 2 projects done");
+
+    const web = sheet.getByRole("listitem").filter({
       has: page.getByRole("heading", { name: "web-frontend" }),
     });
     await expect(web).toContainText("Manifest change");
@@ -217,22 +239,69 @@ test.describe("Updates list", () => {
     await expect(web).toContainText("Lockfile only");
     await expect(web).toContainText("Dev");
     await expect(
-      lodash.getByRole("heading", { name: "api-gateway" }),
+      sheet.getByRole("heading", { name: "api-gateway" }),
     ).toBeVisible();
 
-    await lodash
+    await sheet
       .getByRole("button", {
         name: "Copy lodash in web-frontend packages/ui command",
       })
       .click();
-
     await expect(
-      lodash.getByRole("status").filter({ hasText: "Copied" }),
+      sheet.getByRole("status").filter({ hasText: "Copied" }),
     ).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       "npm update lodash --workspace packages/ui",
     );
     await expectNoAxeViolations(page);
+  });
+
+  test("Escape closes the sheet and returns focus to the row that opened it", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    // Opened by a click outside the row's name.
+    await updates.row("express").getByText("1 project").click();
+    const sheet = updates.sheet("express");
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await expect(sheet).toBeHidden();
+    await expect(updates.rowButton("express")).toBeFocused();
+
+    // Opened from the keyboard.
+    await updates.rowButton("monolog/monolog").focus();
+    await page.keyboard.press("Enter");
+    await expect(updates.sheet("monolog/monolog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(updates.rowButton("monolog/monolog")).toBeFocused();
+  });
+
+  test("Hold and the fixes link do not open the sheet", async ({ page }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await updates
+      .row("lodash")
+      .getByRole("button", { name: "Hold lodash 4.17.21" })
+      .click();
+
+    await expect(
+      page.getByRole("dialog", { name: "Hold lodash 4.17.21" }),
+    ).toBeVisible();
+    await expect(updates.sheet("lodash")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await updates
+      .row("lodash")
+      .getByRole("link", { name: "Fixes 2 vulnerabilities" })
+      .click();
+    await expect(page).toHaveURL(/\/vulnerabilities\/CVE-2021-23337$/);
+    await expect(updates.sheet("lodash")).toHaveCount(0);
   });
 
   test("shows each row's impact level with its reasons, changelog and the vulnerabilities it fixes", async ({
@@ -242,25 +311,37 @@ test.describe("Updates list", () => {
     await updates.signIn();
     await updates.goto();
 
-    const express = updates.row("express");
-    await expect(express.getByText("High impact")).toBeVisible();
+    await expect(updates.row("express").getByText("High impact")).toBeVisible();
+    await expect(
+      updates.row("express").getByRole("link", { name: /Fixes/ }),
+    ).toHaveCount(0);
+    await updates.rowButton("express").click();
+    const express = updates.sheet("express");
     await expect(
       express.getByRole("list", { name: "Impact reasons" }),
     ).toHaveText(["Prod major jump", "Licence change"].join(""));
     await expect(
       express.getByRole("link", { name: "express changelog" }),
     ).toHaveAttribute("href", "https://expressjs.com");
-    await expect(express.getByRole("link", { name: /Fixes/ })).toHaveCount(0);
+    await expect(
+      express.getByRole("region", { name: "Details" }),
+    ).toContainText("Latest");
+    await page.keyboard.press("Escape");
 
-    const monolog = updates.row("monolog/monolog");
-    await expect(monolog.getByText("Review", { exact: true })).toBeVisible();
+    await expect(
+      updates.row("monolog/monolog").getByText("Review", { exact: true }),
+    ).toBeVisible();
+    await updates.rowButton("monolog/monolog").click();
+    const monolog = updates.sheet("monolog/monolog");
     await expect(monolog).toContainText("New dependencies: psr/log");
+    await expect(monolog).toContainText("No changelog");
+    await expect(
+      monolog.getByRole("region", { name: "Details" }),
+    ).toContainText("Packagist");
+    await page.keyboard.press("Escape");
 
     const lodash = updates.row("lodash");
     await expect(lodash.getByText("Low impact")).toBeVisible();
-    await expect(
-      lodash.getByRole("link", { name: "lodash changelog" }),
-    ).toHaveAttribute("href", "https://github.com/lodash/lodash/releases");
     const fixes = lodash.getByRole("link", { name: "Fixes 2 vulnerabilities" });
     await expect(fixes).toHaveAttribute(
       "href",
@@ -328,13 +409,21 @@ test.describe("Too new updates", () => {
     ]);
     const typescript = updates.row("typescript", updates.tooNewList);
     await expect(typescript).toContainText("5.4.0 to 5.4.5");
-    await expect(typescript).toContainText(
-      "Eligible on Dec 2, 2099 in 1 project",
-    );
-    await expect(typescript).toContainText("5.4.6 eligible on Dec 4, 2099");
     expect(updates.requests).toEqual(["?tab=eligible", "?tab=too_new"]);
     await expect(updates.rows()).toHaveCount(3);
     await expectNoAxeViolations(page);
+
+    await updates.rowButton("typescript", updates.tooNewList).click();
+    const details = updates
+      .sheet("typescript")
+      .getByRole("region", { name: "Details" });
+    await expect(details).toContainText("Eligible on Dec 2, 2099 in 1 project");
+    await expect(details).toContainText("5.4.6 eligible on Dec 4, 2099");
+    await page.keyboard.press("Escape");
+    await expect(updates.sheet("typescript")).toBeHidden();
+    await expect(
+      updates.rowButton("typescript", updates.tooNewList),
+    ).toBeFocused();
 
     await updates.tooNewLine.click();
     await expect(updates.tooNewList).toBeHidden();
@@ -391,10 +480,13 @@ test.describe("Too new updates", () => {
     await updates.signIn();
     await updates.goto();
 
-    await expect(updates.row("lodash")).toContainText(
+    await updates.rowButton("lodash").click();
+    await expect(updates.sheet("lodash")).toContainText(
       "4.17.22 eligible on Dec 3, 2099",
     );
-    await expect(updates.row("express")).not.toContainText("eligible on");
+    await page.keyboard.press("Escape");
+    await updates.rowButton("express").click();
+    await expect(updates.sheet("express")).not.toContainText("eligible on");
   });
 });
 
@@ -408,11 +500,77 @@ describeOnAPhone("On a phone", () => {
     await expect(updates.rows()).toHaveCount(3);
     await expectPageSweep(page);
 
-    await updates
-      .row("lodash")
-      .getByRole("button", { name: "Projects and commands" })
-      .click();
+    await updates.rowButton("lodash").click();
+    await expect(updates.rowButton("lodash")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await expectPageSweep(page);
+  });
+
+  test("a row expands inline with the sheet's content instead of opening a sheet", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+    const lodash = updates.row("lodash");
+    const toggle = updates.rowButton("lodash");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await lodash.getByText("2 projects").click();
+
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(lodash.getByRole("heading", { level: 4 })).toHaveText([
+      "Changes",
+      "Impact",
+      "Details",
+      "Projects and commands",
+    ]);
+    await expect(
+      lodash.getByRole("link", { name: "lodash changelog" }),
+    ).toBeVisible();
+    await expect(lodash.getByRole("region", { name: "Details" })).toContainText(
+      "0 of 2 projects done",
+    );
+    await expect(
+      lodash.getByRole("button", {
+        name: "Copy lodash in web-frontend packages/ui command",
+      }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // Clicking inside the expansion keeps it open; the name collapses it.
+    await lodash.getByRole("region", { name: "Details" }).click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(lodash.getByRole("region", { name: "Details" })).toHaveCount(
+      0,
+    );
+  });
+
+  test("Hold opens the hold dialog and does not expand the row", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn();
+    await updates.goto();
+
+    await updates
+      .row("express")
+      .getByRole("button", { name: "Hold express 5.1.0" })
+      .click();
+
+    const dialog = page.getByRole("dialog", { name: "Hold express 5.1.0" });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(updates.rowButton("express")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 });
 
@@ -446,7 +604,7 @@ test.describe("Updates list signals", () => {
     ),
   ];
 
-  test("shows done counts, the new badge, stale projects and the versions date", async ({
+  test("shows done counts, the new dot, stale projects and the versions date", async ({
     page,
   }) => {
     const updates = new UpdatesPage(page);
@@ -454,16 +612,27 @@ test.describe("Updates list signals", () => {
     await updates.goto();
 
     await expect(page.getByText("Versions as of Nov 30, 2026")).toBeVisible();
-    const lodash = updates.row("lodash");
-    await expect(lodash).toContainText("3 of 5 projects done");
-    await expect(lodash.getByText("New", { exact: true })).toBeVisible();
-    await expect(lodash).toContainText("1 stale project");
-    const express = updates.row("express");
-    await expect(express).toContainText("0 of 1 projects done");
-    await expect(express.getByText("New", { exact: true })).toHaveCount(0);
-    await expect(express.getByText(/stale/i)).toHaveCount(0);
+    await expect(
+      updates
+        .row("lodash")
+        .getByRole("img", { name: "New since your last visit" }),
+    ).toBeVisible();
+    await expect(
+      updates
+        .row("express")
+        .getByRole("img", { name: "New since your last visit" }),
+    ).toHaveCount(0);
 
-    await lodash.getByRole("button", { name: "Projects and commands" }).click();
+    await updates.rowButton("express").click();
+    const express = updates.sheet("express");
+    await expect(express).toContainText("0 of 1 projects done");
+    await expect(express.getByText(/stale/i)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await updates.rowButton("lodash").click();
+    const lodash = updates.sheet("lodash");
+    await expect(lodash).toContainText("3 of 5 projects done");
+    await expect(lodash).toContainText("1 stale project");
     const gateway = lodash.getByRole("listitem").filter({
       has: page.getByRole("heading", { name: "api-gateway" }),
     });
@@ -506,8 +675,9 @@ test.describe("Updates list install scripts", () => {
     });
     await updates.goto();
 
-    const esbuild = updates.row("esbuild");
-    await expect(esbuild.getByText("High impact")).toBeVisible();
+    await expect(updates.row("esbuild").getByText("High impact")).toBeVisible();
+    await updates.rowButton("esbuild").click();
+    const esbuild = updates.sheet("esbuild");
     await expect(
       esbuild
         .getByRole("list", { name: "Impact reasons" })

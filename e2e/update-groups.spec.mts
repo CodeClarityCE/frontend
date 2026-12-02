@@ -135,20 +135,33 @@ test.describe("Update group rows", () => {
     await updates.goto();
 
     const row = updates.row("Linting");
-    await expect(row.getByText("Update group", { exact: true })).toBeVisible();
     await expect(
       row.getByRole("list", { name: "Members" }).getByRole("listitem"),
     ).toHaveText([
       "eslint 8.50.0 to 8.57.0",
       "eslint-plugin-react 7.30.0 to 7.33.0",
     ]);
-    await row.getByRole("button", { name: "Projects and commands" }).click();
+    await updates.rowButton("Linting").click();
+    const sheet = updates.sheet("Linting");
     await expect(
-      row.getByRole("button", {
+      sheet.getByText("Update group", { exact: true }),
+    ).toBeVisible();
+    // One changes entry per member.
+    await expect(
+      sheet
+        .getByRole("list", { name: "Members' changes" })
+        .getByRole("listitem"),
+    ).toHaveText([
+      /^eslint 8\.50\.0 to 8\.57\.0/,
+      /^eslint-plugin-react 7\.30\.0 to 7\.33\.0/,
+    ]);
+    await expect(
+      sheet.getByRole("button", {
         name: "Copy eslint-plugin-react in web-frontend command",
       }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+    await page.keyboard.press("Escape");
 
     await row.getByRole("button", { name: "Hold Linting same major" }).click();
     const dialog = page.getByRole("dialog", {

@@ -104,12 +104,5 @@ async function lift(row: AvailableUpdate): Promise<void> {
       <HoldDetails :hold="row.hold!" />
     </UpdateRow>
   </ul>
-  <UpdateSheet
-    :row="selection.sheetRow.value"
-    :previous="selection.previous.value"
-    :next="selection.next.value"
-    @close="selection.close"
-    @move="selection.show"
-    @close-auto-focus="selection.restoreFocus"
-  />
+  <UpdateSheet :selection="selection" />
 </template>

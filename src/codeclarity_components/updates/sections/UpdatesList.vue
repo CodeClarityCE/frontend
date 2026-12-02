@@ -169,13 +169,6 @@ const emptyDescription = computed(() =>
       @select="selection.toggle"
       @deselect="selection.close"
     />
-    <UpdateSheet
-      :row="selection.sheetRow.value"
-      :previous="selection.previous.value"
-      :next="selection.next.value"
-      @close="selection.close"
-      @move="selection.show"
-      @close-auto-focus="selection.restoreFocus"
-    />
+    <UpdateSheet :selection="selection" />
   </div>
 </template>

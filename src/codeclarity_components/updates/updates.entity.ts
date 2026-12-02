@@ -238,7 +238,7 @@ export interface AvailableUpdatesList {
   rows: AvailableUpdate[];
   /** The oldest registry fetch among the packages read; null when none was fetched */
   versions_as_of: string | null;
-  /** How many updates the too new list holds for the same filter, whatever the tab */
+  /** How many updates the too new list holds for the same filter */
   too_new_count?: number;
   /** The earliest date a too new update becomes eligible; null when none is too new */
   too_new_eligible_on?: string | null;
@@ -285,6 +285,11 @@ export interface UpdateGroupSuggestion {
   patterns: string[];
   /** The declared packages it groups, by name */
   packages: string[];
+}
+
+/** A project count in words: "1 project", "3 projects". */
+export function projectCountLabel(count: number): string {
+  return count === 1 ? "1 project" : `${count} projects`;
 }
 
 /** What a row is named by: its update group, else its package. */

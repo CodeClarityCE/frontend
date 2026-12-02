@@ -5,6 +5,8 @@ import CopyCommand from "@/base_components/ui/CopyCommand.vue";
 
 import { type AvailableUpdate, SourceChangesBasis } from "../updates.entity";
 
+import MemberVersions from "./MemberVersions.vue";
+
 // What changed in each member: changelog, source changes and published changes.
 defineProps<{ row: AvailableUpdate }>();
 
@@ -27,8 +29,7 @@ const linkClass =
     >
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="break-all">
-          {{ member.package }} {{ member.resolved_versions.join(", ") }} to
-          <span class="font-medium">{{ member.target_version }}</span>
+          <MemberVersions :member="member" target-class="font-medium" />
         </span>
         <a
           v-if="member.changelog_url"

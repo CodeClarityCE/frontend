@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 
+import { fromInteractive } from "../interactive-target";
 import {
   type AvailableUpdate,
+  projectCountLabel,
   rowName,
   UpdateRowKind,
 } from "../updates.entity";
 
+import MemberVersions from "./MemberVersions.vue";
 import UpdateDetails from "./UpdateDetails.vue";
 import UpdateFixesLink from "./UpdateFixesLink.vue";
 import UpdateImpactBadge from "./UpdateImpactBadge.vue";
@@ -23,16 +26,11 @@ const emit = defineEmits<{ select: [] }>();
 const detailsId = useId();
 const member = computed(() => props.row.members[0]!);
 const isGroup = computed(() => props.row.kind === UpdateRowKind.Group);
-const projectCount = computed(() =>
-  props.row.project_count === 1
-    ? "1 project"
-    : `${props.row.project_count} projects`,
-);
+const projectCount = computed(() => projectCountLabel(props.row.project_count));
 
 // A click anywhere on the row selects it, except on its links, buttons and selected text.
 function onRowClick(event: MouseEvent): void {
-  const target = event.target as HTMLElement;
-  if (target.closest("a, button, input, select, textarea")) return;
+  if (fromInteractive(event, "controls")) return;
   if (window.getSelection()?.toString()) return;
   emit("select");
 }
@@ -76,17 +74,18 @@ function onRowClick(event: MouseEvent): void {
             v-for="m in row.members"
             :key="`${m.package}@${m.target_version}`"
           >
-            {{ m.package }} {{ m.resolved_versions.join(", ") }} to
-            <span class="font-medium text-foreground">{{
-              m.target_version
-            }}</span>
+            <MemberVersions
+              :member="m"
+              target-class="font-medium text-foreground"
+            />
           </li>
         </ul>
         <p v-else class="text-sm break-all text-muted-foreground">
-          {{ member.resolved_versions.join(", ") }} to
-          <span class="font-medium text-foreground">{{
-            member.target_version
-          }}</span>
+          <MemberVersions
+            :member="member"
+            :with-package="false"
+            target-class="font-medium text-foreground"
+          />
         </p>
       </div>
       <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">

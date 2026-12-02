@@ -6,6 +6,7 @@ import { formatShortDate } from "@/utils/dateUtils";
 
 import {
   type AvailableUpdate,
+  projectCountLabel,
   UpdateEcosystem,
   UpdateRowKind,
   UpdateTargetKindLabels,
@@ -46,11 +47,7 @@ const ECOSYSTEM_LABELS: Record<UpdateEcosystem, string> = {
 
 // In the too new list the eligibility date is still ahead.
 const waiting = computed(() => Date.parse(props.row.eligible_on) > Date.now());
-const projectCount = computed(() =>
-  props.row.project_count === 1
-    ? "1 project"
-    : `${props.row.project_count} projects`,
-);
+const projectCount = computed(() => projectCountLabel(props.row.project_count));
 const doneCount = computed(
   () => `${props.row.done_count} of ${props.row.total_count} projects done`,
 );

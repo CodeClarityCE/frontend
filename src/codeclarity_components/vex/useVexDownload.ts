@@ -32,7 +32,8 @@ export function useVexDownload(
         format,
         handleBusinessErrors: true,
       });
-      const name = (projectName || projectId).replace(/[^\w.-]/g, "_");
+      // The API's vex.controller.ts names the file by the same rule.
+      const name = (projectName || projectId).replace(/[^A-Za-z0-9._-]/g, "_");
       saveBlob(blob, `${name}.${format}.json`);
     } catch (err) {
       errorToast(

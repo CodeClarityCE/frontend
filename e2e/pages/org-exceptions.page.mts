@@ -116,6 +116,8 @@ function filtered(
 }
 
 interface SignInOptions {
+  /** What the page sees as now; NOW when absent */
+  now?: Date;
   /** The organization's exceptions when the page opens. */
   exceptions?: ExceptionRow[];
   /** The signed-in member's role: 0 owner, 1 admin, 3 user. */
@@ -147,7 +149,7 @@ export class OrgExceptionsPage {
   /** Signs in and answers the exception endpoints from `this.exceptions`. */
   async signIn(options: SignInOptions = {}): Promise<void> {
     this.exceptions = [...(options.exceptions ?? [])];
-    await this.page.clock.install({ time: NOW });
+    await this.page.clock.install({ time: options.now ?? NOW });
     await this.shell.signIn();
     if (options.role !== undefined) {
       const role = options.role;

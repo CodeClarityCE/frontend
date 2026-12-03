@@ -13,17 +13,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shadcn/ui/dialog";
-import { Input } from "@/shadcn/ui/input";
 import { Label } from "@/shadcn/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/shadcn/ui/radio-group";
 import { Spinner } from "@/shadcn/ui/spinner";
-import { Textarea } from "@/shadcn/ui/textarea";
 import { useUserStore } from "@/stores/user";
 import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
+import {
+  daysAhead,
+  expiryInstant,
+  useExceptionFields,
+} from "../composables/useExceptionFields";
 import {
   type ExceptionJustification,
   ExceptionKind,
@@ -31,8 +34,9 @@ import {
   KIND_TEXT,
   type NewException,
 } from "../exception.entity";
-import { ACCEPTED_RISK_MAX_DAYS } from "../exception-rules";
 import { ExceptionsRepository } from "../exceptions.repository";
+
+import ExceptionFields from "./ExceptionFields.vue";
 
 /** What an exception is recorded from: a vulnerability instance, or a Fix next entry. */
 export interface ExceptionTarget {
@@ -55,8 +59,6 @@ const repository = new ExceptionsRepository();
 const userStore = useUserStore();
 const id = useId();
 
-const STATEMENT_MAX = 2000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const ACCEPTED_RISK_DEFAULT_DAYS = 90;
 // The scope value of an organization-wide exception.
 const EVERY_PROJECT = "every";
@@ -81,10 +83,6 @@ const pickScope = computed(
   () => admin.value || props.target.projects.length > 1,
 );
 
-// A date this many days from today, as a date input holds it.
-const daysAhead = (days: number): string =>
-  new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
-
 // How far the exception reaches within the project.
 enum Narrowing {
   Version = "version",
@@ -101,9 +99,18 @@ const narrowing = ref<Narrowing>(defaultNarrowing());
 const scope = ref(defaultScope());
 const kind = ref<ExceptionKind>(ExceptionKind.NotAffected);
 const justification = ref("");
-const statement = ref("");
-const link = ref("");
-const expires = ref("");
+const {
+  statement,
+  link,
+  expires,
+  earliest,
+  latest,
+  statementError,
+  linkError,
+  expiryError,
+} = useExceptionFields(
+  computed(() => kind.value === ExceptionKind.AcceptedRisk),
+);
 const { submitted, shown } = useSubmitErrors();
 const busy = ref(false);
 
@@ -136,20 +143,6 @@ watch(kind, (next, previous) => {
   }
 });
 
-// Tomorrow, the earliest expiry date.
-const tomorrow = computed(() => daysAhead(1));
-const latestExpiry = computed(() =>
-  kind.value === ExceptionKind.AcceptedRisk
-    ? daysAhead(ACCEPTED_RISK_MAX_DAYS)
-    : undefined,
-);
-
-const expiresLabel = computed(() =>
-  kind.value === ExceptionKind.AcceptedRisk
-    ? "Expires on"
-    : "Expires on (optional)",
-);
-
 const scopeText = computed(() => {
   if (scope.value === EVERY_PROJECT)
     return "In every project of the organization.";
@@ -160,38 +153,11 @@ const scopeText = computed(() => {
 const scopeError = computed(() =>
   scope.value ? undefined : "Pick where the exception applies",
 );
-const expiresError = computed(() => {
-  if (kind.value !== ExceptionKind.AcceptedRisk) return undefined;
-  if (!expires.value) return "An accepted risk needs an expiry";
-  return latestExpiry.value && expires.value > latestExpiry.value
-    ? `An accepted risk expires at most ${ACCEPTED_RISK_MAX_DAYS} days ahead`
-    : undefined;
-});
-
 const justificationError = computed(() =>
   kind.value === ExceptionKind.NotAffected && !justification.value
     ? "Pick why the project is not affected"
     : undefined,
 );
-const statementError = computed(() => {
-  const value = statement.value.trim();
-  if (!value) return "A statement is required";
-  return value.length > STATEMENT_MAX
-    ? `Keep the statement to ${STATEMENT_MAX} characters`
-    : undefined;
-});
-const linkError = computed(() => {
-  const value = link.value.trim();
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? undefined
-      : "Enter an http or https link";
-  } catch {
-    return "Enter an http or https link";
-  }
-});
 
 async function submit(): Promise<void> {
   submitted.value = true;
@@ -200,7 +166,7 @@ async function submit(): Promise<void> {
     justificationError.value ||
     statementError.value ||
     linkError.value ||
-    expiresError.value ||
+    expiryError.value ||
     busy.value
   )
     return;
@@ -226,9 +192,7 @@ async function submit(): Promise<void> {
       : {}),
     statement: statement.value.trim(),
     ...(link.value.trim() ? { external_url: link.value.trim() } : {}),
-    ...(expires.value
-      ? { expires_on: new Date(`${expires.value}T00:00:00`).toISOString() }
-      : {}),
+    ...(expires.value ? { expires_on: expiryInstant(expires.value) } : {}),
   };
   try {
     await repository.createException({
@@ -383,71 +347,19 @@ const optionClass = "flex cursor-pointer items-start gap-3 text-sm";
           </p>
         </div>
 
-        <div class="flex flex-col gap-2">
-          <Label :for="`${id}-statement`">Statement</Label>
-          <Textarea
-            :id="`${id}-statement`"
-            v-model="statement"
-            rows="3"
-            :maxlength="STATEMENT_MAX"
-            placeholder="Why this needs no remediation"
-            :aria-invalid="shown(statementError) ? true : undefined"
-            :aria-describedby="
-              shown(statementError) ? `${id}-statement-error` : undefined
-            "
-          />
-          <p
-            v-if="shown(statementError)"
-            :id="`${id}-statement-error`"
-            class="text-sm text-destructive"
-          >
-            {{ statementError }}
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <Label :for="`${id}-link`">Issue link (optional)</Label>
-          <Input
-            :id="`${id}-link`"
-            v-model="link"
-            type="url"
-            autocomplete="off"
-            placeholder="https://"
-            :aria-invalid="shown(linkError) ? true : undefined"
-            :aria-describedby="
-              shown(linkError) ? `${id}-link-error` : undefined
-            "
-          />
-          <p
-            v-if="shown(linkError)"
-            :id="`${id}-link-error`"
-            class="text-sm text-destructive"
-          >
-            {{ linkError }}
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <Label :for="`${id}-expires`">{{ expiresLabel }}</Label>
-          <Input
-            :id="`${id}-expires`"
-            v-model="expires"
-            type="date"
-            :min="tomorrow"
-            :max="latestExpiry"
-            :aria-invalid="shown(expiresError) ? true : undefined"
-            :aria-describedby="
-              shown(expiresError) ? `${id}-expires-error` : undefined
-            "
-          />
-          <p
-            v-if="shown(expiresError)"
-            :id="`${id}-expires-error`"
-            class="text-sm text-destructive"
-          >
-            {{ expiresError }}
-          </p>
-        </div>
+        <ExceptionFields
+          :id="id"
+          v-model:statement="statement"
+          v-model:link="link"
+          v-model:expires="expires"
+          :expiry-required="kind === ExceptionKind.AcceptedRisk"
+          :earliest="earliest"
+          :latest="latest"
+          statement-placeholder="Why this needs no remediation"
+          :statement-error="shown(statementError)"
+          :link-error="shown(linkError)"
+          :expiry-error="shown(expiryError)"
+        />
       </form>
       <DialogFooter class="gap-2">
         <Button variant="outline" @click="open = false">Cancel</Button>

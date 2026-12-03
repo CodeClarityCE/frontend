@@ -157,6 +157,7 @@ async function addException(): Promise<void> {
   exceptionTarget.value = {
     vulnerability_id: finding.value.vulnerability_info.vulnerability_id,
     package: dependency.name,
+    ecosystem: finding.value.ecosystem ?? null,
     installed_version: dependency.version || null,
     projects: [{ id: props.projectID, name }],
   };

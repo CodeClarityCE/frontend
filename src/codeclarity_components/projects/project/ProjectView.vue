@@ -14,6 +14,7 @@ import { PageHeading } from "@/base_components/page";
 import { isOrgAdmin } from "@/codeclarity_components/organizations/organization.entity";
 import type { Project } from "@/codeclarity_components/projects/project.entity";
 import { ProjectRepository } from "@/codeclarity_components/projects/project.repository";
+import VexExportMenu from "@/codeclarity_components/vex/VexExportMenu.vue";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
 import { Skeleton } from "@/shadcn/ui/skeleton";
@@ -24,9 +25,9 @@ import { useUserStore } from "@/stores/user";
 import ProjectSettingsDialog from "../list/components/ProjectSettingsDialog.vue";
 
 // The updates load on demand, so the router's eager bundle stays small.
-const ProjectUpdates = defineAsyncComponent(
+const UpdatesList = defineAsyncComponent(
   (() =>
-    import("@/codeclarity_components/updates/sections/ProjectUpdates.vue")) as AsyncComponentLoader,
+    import("@/codeclarity_components/updates/sections/UpdatesList.vue")) as AsyncComponentLoader,
 ) as Component;
 
 // One project: its name, its settings and its available updates.
@@ -104,6 +105,10 @@ watch([orgId, () => props.projectId], load, { immediate: true });
           >
             New analysis
           </Button>
+          <VexExportMenu
+            :project-id="project.id"
+            :project-name="project.name"
+          />
           <Button
             v-if="canEditSettings"
             variant="outline"
@@ -133,7 +138,7 @@ watch([orgId, () => props.projectId], load, { immediate: true });
             >Open in Updates</RouterLink
           >
         </div>
-        <ProjectUpdates :project-id="project.id" />
+        <UpdatesList :project-id="project.id" />
       </section>
 
       <ProjectSettingsDialog

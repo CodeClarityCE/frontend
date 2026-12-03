@@ -10,7 +10,6 @@ import {
   analyzer,
   codeqlAnalyzer,
   licensePolicies,
-  vulnerabilityPolicies,
 } from "./pages/analyses.page.mjs";
 
 /** `count` copies of `item`, each with its own id and name. */
@@ -56,13 +55,9 @@ test.describe("New Analysis", () => {
 
     await expect(page.getByLabel("Branch")).toHaveValue("main");
     await expect(page.getByLabel("Commit")).toHaveValue("");
-    const vulnerability = page.getByRole("radiogroup", {
-      name: "Vulnerability policy",
-    });
-    await expect(vulnerability.getByRole("radio")).toHaveCount(2);
     await expect(
-      vulnerability.getByRole("radio", { name: /No policy/ }),
-    ).toBeChecked();
+      page.getByRole("radiogroup", { name: "Vulnerability policy" }),
+    ).toHaveCount(0);
     // The organisation's default license policy starts selected.
     await expect(
       page
@@ -112,10 +107,6 @@ test.describe("New Analysis", () => {
 
     await analyses.analyzer("JavaScript Analyzer").click();
     await page.getByLabel("Branch").fill("develop");
-    await page
-      .getByRole("radiogroup", { name: "Vulnerability policy" })
-      .getByRole("radio", { name: /Ignore disputed/ })
-      .click();
     await page.getByRole("combobox", { name: "Runs" }).click();
     await page.getByRole("option", { name: "Weekly" }).click();
     await page.getByLabel("First run date").fill("2030-05-06");
@@ -138,10 +129,10 @@ test.describe("New Analysis", () => {
           project: "org-123/projects/proj-1/develop",
           branch: "develop",
         },
-        "vuln-finder": { vulnerabilityPolicy: ["vp-1"] },
         "license-finder": { licensePolicy: ["GPL-3.0", "AGPL-3.0"] },
       },
     });
+    expect(body.config).not.toHaveProperty("vuln-finder");
     expect(new Date(body.next_scheduled_run as string).getTime()).toBe(
       new Date("2030-05-06T09:30").getTime(),
     );
@@ -256,7 +247,6 @@ test.describe("New Analysis", () => {
     const analyses = new AnalysesPage(page);
     await analyses.signIn({
       analyzers: many(analyzer("an", "Analyzer", "One of many"), 12),
-      vulnerabilityPolicies: many(vulnerabilityPolicies[0]!, 12),
       licensePolicies: many({ ...licensePolicies[0]!, default: false }, 12),
     });
     await analyses.goto();
@@ -264,12 +254,7 @@ test.describe("New Analysis", () => {
     await expect(page.getByRole("radio")).toHaveCount(12);
     await analyses.analyzer("Analyzer 12").click();
 
-    // Each policy list adds a "No policy" choice.
-    await expect(
-      page
-        .getByRole("radiogroup", { name: "Vulnerability policy" })
-        .getByRole("radio"),
-    ).toHaveCount(13);
+    // The policy list adds a "No policy" choice.
     await expect(
       page
         .getByRole("radiogroup", { name: "License policy" })
@@ -395,9 +380,6 @@ test.describe("New Analysis", () => {
       page.getByRole("link", { name: "Create an analyzer" }),
       page.getByLabel("Branch"),
       page.getByLabel("Commit"),
-      page
-        .getByRole("radiogroup", { name: "Vulnerability policy" })
-        .getByRole("radio", { name: /No policy/ }),
       page
         .getByRole("radiogroup", { name: "License policy" })
         .getByRole("radio", { name: /No copyleft/ }),

@@ -63,6 +63,7 @@ export function analyzer(
         {
           name: "vuln-finder",
           version: "1.0.0",
+          // As analyzers made before vulnerability policies were retired.
           config: { vulnerabilityPolicy: { name: "vulnerabilityPolicy" } },
           persistant_config: {},
         },
@@ -102,19 +103,6 @@ export const codeqlAnalyzer = {
 const sampleAnalyzers = [
   analyzer("an-js", "JS", "SBOM, vulnerabilities and licenses for npm"),
   analyzer("an-php", "PHP", "SBOM, vulnerabilities and licenses for Composer"),
-];
-
-export const vulnerabilityPolicies = [
-  {
-    id: "vp-1",
-    name: "Ignore disputed",
-    description: "CVEs the team disputed",
-    policy_type: "VULNERABILITY_POLICY",
-    default: false,
-    created_on: "2025-01-01T00:00:00Z",
-    created_by: "",
-    content: ["CVE-2024-0001", "CVE-2024-0002"],
-  },
 ];
 
 export const licensePolicies = [
@@ -170,7 +158,6 @@ export class AnalysesPage {
     options: {
       analyzers?: unknown[];
       policies?: boolean;
-      vulnerabilityPolicies?: unknown[];
       licensePolicies?: unknown[];
       createError?: Record<string, unknown>;
       hold?: boolean;
@@ -201,18 +188,6 @@ export class AnalysesPage {
       const found = analyzers.find((a) => (a as { id: string }).id === id);
       return route.fulfill({ json: { data: found } });
     });
-    await this.page.route(
-      `**/api/org/${ORG}/policies/vulnerability_policy**`,
-      (route) =>
-        route.fulfill({
-          json: paginated(
-            withPolicies
-              ? (options.vulnerabilityPolicies ?? vulnerabilityPolicies)
-              : [],
-            route.request().url(),
-          ),
-        }),
-    );
     await this.page.route(
       `**/api/org/${ORG}/policies/license_policy**`,
       (route) =>

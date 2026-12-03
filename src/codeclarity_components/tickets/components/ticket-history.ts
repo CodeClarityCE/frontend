@@ -75,11 +75,15 @@ export function eventLabel(event: TicketEvent): string {
     case TicketEventType.OCCURRENCE_ADDED:
       return "Found a new occurrence";
     case TicketEventType.OCCURRENCE_RESOLVED:
-      return "An occurrence was fixed";
+      return text(data, "exception_id")
+        ? "An occurrence was excepted"
+        : "An occurrence was fixed";
     case TicketEventType.RESOLVED:
       return "Resolved the ticket";
     case TicketEventType.REOPENED:
       return "Reopened the ticket";
+    case TicketEventType.EXCEPTED:
+      return "Resolved the ticket as excepted";
     case TicketEventType.COMMENT_ADDED:
       return "Added a comment";
     case TicketEventType.DUE_DATE_CHANGED: {

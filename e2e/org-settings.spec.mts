@@ -286,6 +286,7 @@ test.describe("Organisation overview", () => {
       "Integrations",
       "Analyzers",
       "Policies",
+      "Exceptions",
       "Organization tokens",
       "Audit logs",
     ]) {
@@ -494,6 +495,7 @@ test.describe("Organisation settings in the sidebar", () => {
       "Integrations",
       "Analyzers",
       "Policies",
+      "Exceptions",
       "Organization tokens",
       "Audit logs",
     ]);
@@ -554,6 +556,7 @@ test.describe("Organisation settings in the sidebar", () => {
       "Members",
       "Invites",
       "Policies",
+      "Exceptions",
     ]);
   });
 
@@ -572,6 +575,7 @@ test.describe("Organisation settings in the sidebar", () => {
       "Integrations",
       "Analyzers",
       "Policies",
+      "Exceptions",
       "Organization tokens",
       "Audit logs",
     ]);

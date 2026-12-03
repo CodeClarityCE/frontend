@@ -127,6 +127,40 @@ test.describe("Update groups section", () => {
 });
 
 test.describe("Update group rows", () => {
+  test("a group row's sheet gives each member its own compare link and diff command", async ({
+    page,
+  }) => {
+    const updates = new UpdatesPage(page);
+    await updates.signIn({ rows: sampleGroupUpdates });
+    await updates.goto();
+
+    await updates.rowButton("Linting").click();
+    const sheet = updates.sheet("Linting");
+    await expect(
+      sheet.getByRole("link", { name: /compare source/i }),
+    ).toHaveCount(2);
+    await expect(
+      sheet.getByRole("link", { name: "eslint Compare source", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/eslint/eslint/compare/v8.50.0...v8.57.0",
+    );
+    await expect(
+      sheet.getByRole("link", { name: "eslint-plugin-react compare source" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/jsx-eslint/eslint-plugin-react/compare/v7.30.0...v7.33.0",
+    );
+    await expect(
+      sheet
+        .getByRole("group", { name: /diff published package/ })
+        .locator("code"),
+    ).toHaveText([
+      "npm diff --diff=eslint@8.50.0 --diff=eslint@8.57.0",
+      "npm diff --diff=eslint-plugin-react@7.30.0 --diff=eslint-plugin-react@7.33.0",
+    ]);
+  });
+
   test("a group row lists each member and holds the whole group", async ({
     page,
   }) => {
@@ -135,20 +169,33 @@ test.describe("Update group rows", () => {
     await updates.goto();
 
     const row = updates.row("Linting");
-    await expect(row.getByText("Update group", { exact: true })).toBeVisible();
     await expect(
       row.getByRole("list", { name: "Members" }).getByRole("listitem"),
     ).toHaveText([
       "eslint 8.50.0 to 8.57.0",
       "eslint-plugin-react 7.30.0 to 7.33.0",
     ]);
-    await row.getByRole("button", { name: "Projects and commands" }).click();
+    await updates.rowButton("Linting").click();
+    const sheet = updates.sheet("Linting");
     await expect(
-      row.getByRole("button", {
+      sheet.getByText("Update group", { exact: true }),
+    ).toBeVisible();
+    // One changes entry per member.
+    await expect(
+      sheet
+        .getByRole("list", { name: "Members' changes" })
+        .getByRole("listitem"),
+    ).toHaveText([
+      /^eslint 8\.50\.0 to 8\.57\.0/,
+      /^eslint-plugin-react 7\.30\.0 to 7\.33\.0/,
+    ]);
+    await expect(
+      sheet.getByRole("button", {
         name: "Copy eslint-plugin-react in web-frontend command",
       }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+    await page.keyboard.press("Escape");
 
     await row.getByRole("button", { name: "Hold Linting same major" }).click();
     const dialog = page.getByRole("dialog", {
@@ -182,13 +229,12 @@ test.describe("Update group rows", () => {
     ]);
   });
 
-  test("the Held tab names a group hold's member versions and lifts it", async ({
+  test("the held view names a group hold's member versions and lifts it", async ({
     page,
   }) => {
     const updates = new UpdatesPage(page);
     await updates.signIn({ held: sampleGroupHeld });
-    await updates.goto();
-    await page.getByRole("tab", { name: "Held" }).click();
+    await updates.goto("/updates?view=held");
 
     await expect(updates.heldRows()).toHaveCount(1);
     await expect(updates.heldRows()).toContainText(

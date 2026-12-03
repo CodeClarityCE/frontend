@@ -1,0 +1,70 @@
+{
+  "endpoint": "GET /org/:org/projects/:project/vex",
+  "response": {
+    "@context": "https://openvex.dev/ns/v0.2.0",
+    "@id": "urn:codeclarity:vex:258408045c965f7c1cf0f6b2156df9e284f34d8f5386b0d75a3d0370e47aa6c7",
+    "author": "Acme Shop",
+    "timestamp": "2030-01-01T00:00:00.000Z",
+    "version": 1,
+    "tooling": "CodeClarity",
+    "statements": [
+      {
+        "vulnerability": {
+          "name": "CVE-2099-7001",
+          "aliases": ["GHSA-7001-aaaa-bbbb"]
+        },
+        "timestamp": "2029-05-01T10:00:00.000Z",
+        "products": [
+          {
+            "@id": "git+https://github.com/acme/shop@0123456789abcdef0123456789abcdef01234567",
+            "subcomponents": [
+              {
+                "@id": "pkg:npm/lodash@4.17.15"
+              }
+            ]
+          }
+        ],
+        "status": "affected",
+        "action_statement": "Upgrade lodash to 4.17.21: npm install lodash@^4.17.21; Upgrade lodash to 4.17.21: npm install lodash@^4.17.21 --workspace packages/web"
+      },
+      {
+        "vulnerability": {
+          "name": "CVE-2099-7003"
+        },
+        "timestamp": "2029-07-03T00:00:00.000Z",
+        "products": [
+          {
+            "@id": "git+https://github.com/acme/shop@0123456789abcdef0123456789abcdef01234567",
+            "subcomponents": [
+              {
+                "@id": "pkg:npm/%40acme/pkg-a@1.0.0"
+              }
+            ]
+          }
+        ],
+        "status": "not_affected",
+        "justification": "component_not_present",
+        "impact_statement": "Not affected: component_not_present."
+      },
+      {
+        "vulnerability": {
+          "name": "CVE-2099-7009"
+        },
+        "timestamp": "2029-07-09T00:00:00.000Z",
+        "products": [
+          {
+            "@id": "git+https://github.com/acme/shop@0123456789abcdef0123456789abcdef01234567",
+            "subcomponents": [
+              {
+                "@id": "pkg:npm/pkg-g@1.0.0"
+              }
+            ]
+          }
+        ],
+        "status": "affected",
+        "action_statement": "Risk accepted until 2030-03-31: Replaced by pkg-z next quarter.",
+        "impact_statement": "Replaced by pkg-z next quarter."
+      }
+    ]
+  }
+}

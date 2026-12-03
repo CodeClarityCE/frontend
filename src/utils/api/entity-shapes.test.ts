@@ -2,7 +2,6 @@ import { plainToInstance } from "class-transformer";
 import { describe, expect, it } from "vitest";
 
 import { Analyzer } from "@/codeclarity_components/organizations/analyzers/Analyzer";
-import { VulnerabilityPolicy } from "@/codeclarity_components/organizations/policy/vulnerability_policy.entity";
 
 import { Entity } from "./BaseEntity";
 
@@ -22,23 +21,6 @@ describe("entities accept what the API sends", () => {
 
     expect(() =>
       Entity.validate(plainToInstance(Analyzer, analyzer)),
-    ).not.toThrow();
-  });
-
-  it("a vulnerability policy has the policy kind as its type", () => {
-    const policy = {
-      id: "vp-1",
-      name: "Known exploited",
-      description: "Flag these",
-      default: false,
-      content: ["CVE-2021-44228"],
-      created_on: "2026-10-01T00:00:00.000Z",
-      created_by: "john.doe@codeclarity.io",
-      policy_type: "VULNERABILITY_POLICY",
-    };
-
-    expect(() =>
-      Entity.validate(plainToInstance(VulnerabilityPolicy, policy)),
     ).not.toThrow();
   });
 });

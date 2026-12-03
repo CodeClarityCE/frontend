@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   Mail,
   ScrollText,
+  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   Users,
@@ -80,6 +81,10 @@ const descriptions: Record<string, { text: string; icon: LucideIcon }> = {
   Policies: {
     text: "License and vulnerability rules for analyses",
     icon: FileText,
+  },
+  Exceptions: {
+    text: "Review, edit and revoke recorded vulnerability decisions",
+    icon: ShieldCheck,
   },
   "Organization tokens": {
     text: "Issue secrets for pipelines that run analyses",

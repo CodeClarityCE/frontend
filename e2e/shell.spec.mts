@@ -15,7 +15,7 @@ test.describe("App shell", () => {
     await shell.signIn();
   });
 
-  test("the sidebar lists Dashboard, Research, Projects and Organisation settings in order", async () => {
+  test("the sidebar lists Dashboard, Research, Projects, Maintenance and Organisation settings in order", async () => {
     await shell.goto();
 
     await expect(shell.nav.getByRole("listitem")).toHaveText([
@@ -25,7 +25,7 @@ test.describe("App shell", () => {
       "Projects",
       "Results",
       "Tickets",
-      "Updates",
+      "Dependency updates",
       "Organisation settings",
     ]);
     await expect(
@@ -33,7 +33,12 @@ test.describe("App shell", () => {
     ).toHaveText(["Datasets Preview", "Experiments Preview"]);
     await expect(
       shell.nav.getByRole("group", { name: "Projects" }).getByRole("listitem"),
-    ).toHaveText(["Projects", "Results", "Tickets", "Updates"]);
+    ).toHaveText(["Projects", "Results"]);
+    await expect(
+      shell.nav
+        .getByRole("group", { name: "Maintenance" })
+        .getByRole("listitem"),
+    ).toHaveText(["Tickets", "Dependency updates"]);
   });
 
   test("the sidebar marks the current page and navigates", async ({ page }) => {
@@ -92,7 +97,7 @@ test.describe("App shell", () => {
       shell.link("Experiments"),
       shell.link("Projects"),
       shell.link("Tickets"),
-      shell.link("Updates"),
+      shell.link("Dependency updates"),
       shell.link("Organisation settings"),
       page.getByRole("button", { name: /account menu/ }),
     ];

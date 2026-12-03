@@ -10,6 +10,7 @@ export type OrgView =
   | "integrations"
   | "analyzers"
   | "policies"
+  | "exceptions"
   | "notFound";
 
 // Pages that only list or show, opened with the "manage" action.
@@ -19,6 +20,7 @@ const managePages: Record<string, OrgView> = {
   invites: "invites",
   logs: "logs",
   tokens: "tokens",
+  exceptions: "exceptions",
 };
 
 // The invites page opens its invite dialog with the "add" action.
@@ -30,7 +32,6 @@ const formPages: Record<string, OrgView> = {
   analyzers: "analyzers",
   policies: "policies",
   policy: "policies",
-  "vulnerability-policy": "policies",
 };
 
 export function orgView(params: {
@@ -67,6 +68,7 @@ const viewTitles: Record<OrgView, string> = {
   integrations: "Integrations",
   analyzers: "Analyzers",
   policies: "Policies",
+  exceptions: "Exceptions",
   notFound: "Organisation not found",
 };
 
@@ -77,13 +79,10 @@ export function orgTitle(params: {
   orgId?: string;
 }): string {
   const view = orgView(params);
-  const { action, page } = params;
+  const { action } = params;
   if (action === "manage") return viewTitles[view];
   const verb = action === "edit" ? "Edit" : "New";
   if (view === "analyzers") return `${verb} analyzer`;
-  if (view === "policies") {
-    const kind = page?.includes("vulnerability") ? "vulnerability" : "license";
-    return `${verb} ${kind} policy`;
-  }
+  if (view === "policies") return `${verb} license policy`;
   return viewTitles[view];
 }

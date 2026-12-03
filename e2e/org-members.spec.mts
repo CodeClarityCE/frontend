@@ -9,6 +9,7 @@ import {
   member,
   OrgMembersPage,
   sampleMembers,
+  systemAuditLog,
   tokenAuditLog,
 } from "./pages/org-members.page.mjs";
 
@@ -164,6 +165,26 @@ test.describe("Organisation audit logs", () => {
     await expect(members.rows()).toContainText(
       "Organization token ci-pipeline",
     );
+    await expect(members.rows()).not.toContainText("No longer a member");
+  });
+
+  test("an entry CodeClarity wrote on its own names CodeClarity", async ({
+    page,
+  }) => {
+    const members = new OrgMembersPage(page);
+    await members.signIn({
+      logs: [
+        systemAuditLog(
+          "log-s",
+          "ExceptionExpired",
+          "CodeClarity ended the exception",
+        ),
+      ],
+    });
+    await members.gotoLogs();
+
+    await expect(members.rows()).toHaveCount(1);
+    await expect(members.rows()).toContainText("CodeClarity");
     await expect(members.rows()).not.toContainText("No longer a member");
   });
 

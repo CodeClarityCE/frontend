@@ -21,6 +21,7 @@ describe("pageTitle for organisation pages", () => {
     [`/orgs/add/invites/${ORG}`, "Invitations"],
     [`/orgs/manage/logs/${ORG}`, "Audit logs"],
     [`/orgs/manage/tokens/${ORG}`, "Organization tokens"],
+    [`/orgs/manage/exceptions/${ORG}`, "Exceptions"],
     [`/orgs/manage/integrations/${ORG}`, "Integrations"],
     [`/orgs/add/integrations/${ORG}`, "Integrations"],
     [`/orgs/edit/integrations/${ORG}`, "Integrations"],
@@ -29,17 +30,21 @@ describe("pageTitle for organisation pages", () => {
     [`/orgs/edit/analyzers/${ORG}`, "Edit analyzer"],
     [`/orgs/manage/policies/${ORG}`, "Policies"],
     [`/orgs/manage/policy/${ORG}`, "Policies"],
-    [`/orgs/manage/vulnerability-policy/${ORG}`, "Policies"],
     [`/orgs/add/policy/${ORG}`, "New license policy"],
     [`/orgs/edit/policy/${ORG}`, "Edit license policy"],
     [`/orgs/add/policies/${ORG}`, "New license policy"],
-    [`/orgs/add/vulnerability-policy/${ORG}`, "New vulnerability policy"],
-    [`/orgs/edit/vulnerability-policy/${ORG}`, "Edit vulnerability policy"],
+    [`/orgs/manage/vulnerability-policy/${ORG}`, "Organisation not found"],
     ["/orgs", "Organisation not found"],
     ["/orgs/manage/members", "Organisation not found"],
     [`/orgs/edit/members/${ORG}`, "Organisation not found"],
     [`/orgs/remove/analyzers/${ORG}`, "Organisation not found"],
   ])("%s is titled %s", (path, name) => {
     expect(titleOf(path)).toBe(`${name} | CodeClarity`);
+  });
+});
+
+describe("pageTitle for the updates page", () => {
+  it("names the page Dependency updates", () => {
+    expect(titleOf("/updates")).toBe("Dependency updates | CodeClarity");
   });
 });

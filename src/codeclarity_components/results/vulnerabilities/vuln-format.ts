@@ -186,19 +186,9 @@ function contradictionSignals(finding: VulnerabilityMerged): Signal[] {
   return signals;
 }
 
-// The warnings a finding carries: policy exclusion, EPSS, disputes and match conflicts.
+// The warnings a finding carries: EPSS, disputes and match conflicts.
 export function findingSignals(finding: VulnerabilityMerged): Signal[] {
   const signals: Signal[] = [];
-  if (finding.is_blacklisted) {
-    const policies = finding.blacklisted_by_policies ?? [];
-    signals.push({
-      label: "Policy excluded",
-      tone: "neutral",
-      detail: policies.length
-        ? `Excluded by ${policies.join(", ")}.`
-        : "Excluded by a vulnerability policy.",
-    });
-  }
   if (finding.EPSS?.Score >= HIGH_EPSS) {
     signals.push({
       label: `Exploit risk ${formatPercent(finding.EPSS.Score)}`,

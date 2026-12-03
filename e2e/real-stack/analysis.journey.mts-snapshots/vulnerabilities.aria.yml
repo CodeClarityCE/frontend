@@ -71,7 +71,7 @@
                   - link "ms@0.7.1":
                     - /url: /\/results\/vulnerabilities_details\?analysis_id=[0-9a-f-]+&project_id=[0-9a-f-]+&finding_id=CVE-2017-20162&workspace=\.&dependency=ms&version=0\.7\.1/
               - button "Create Ticket"
-              - button "Add to Policy"
+              - button "Add exception for ms 0.7.1"
               - paragraph: Vercel ms Inefficient Regular Expression Complexity vulnerability. The parse function of vercel ms up to 1.x has an inefficient regular expression. Upgrading...
               - list "Warnings":
                 - listitem: Uncorroborated

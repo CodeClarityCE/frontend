@@ -129,6 +129,10 @@ const policies: OrgSettingsSubItem = {
   label: "Policies",
   pages: ["policies", "policy"],
 };
+const exceptions: OrgSettingsSubItem = {
+  label: "Exceptions",
+  pages: ["exceptions"],
+};
 const logs: OrgSettingsSubItem = { label: "Audit logs", pages: ["logs"] };
 const tokens: OrgSettingsSubItem = {
   label: "Organization tokens",
@@ -147,6 +151,7 @@ export function orgSettingsSubItems(
     ...(team ? [members, invites] : []),
     ...(admin ? [integrations, analyzers] : []),
     policies,
+    exceptions,
     ...(admin ? [tokens, logs] : []),
   ];
 }

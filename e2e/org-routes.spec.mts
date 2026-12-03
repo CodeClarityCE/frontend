@@ -109,6 +109,7 @@ test.describe("Pages a role cannot use", () => {
     await expect(orgs.orgNav.getByRole("link")).toHaveText([
       "Overview",
       "Policies",
+      "Exceptions",
     ]);
     const main = page.locator("#main-content");
     await expect(main.getByRole("link", { name: /^Policies/ })).toBeVisible();
@@ -175,6 +176,7 @@ test.describe("Sidebar while viewing another organisation", () => {
     await expect(orgs.orgNav.getByRole("link")).toHaveText([
       "Overview",
       "Policies",
+      "Exceptions",
     ]);
     await expect(orgs.subLink("Policies")).toHaveAttribute(
       "href",

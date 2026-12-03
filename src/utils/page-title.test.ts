@@ -21,6 +21,7 @@ describe("pageTitle for organisation pages", () => {
     [`/orgs/add/invites/${ORG}`, "Invitations"],
     [`/orgs/manage/logs/${ORG}`, "Audit logs"],
     [`/orgs/manage/tokens/${ORG}`, "Organization tokens"],
+    [`/orgs/manage/exceptions/${ORG}`, "Exceptions"],
     [`/orgs/manage/integrations/${ORG}`, "Integrations"],
     [`/orgs/add/integrations/${ORG}`, "Integrations"],
     [`/orgs/edit/integrations/${ORG}`, "Integrations"],

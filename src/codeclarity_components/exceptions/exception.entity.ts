@@ -71,3 +71,64 @@ export interface NewException {
   external_url?: string;
   expires_on?: string;
 }
+
+// Which exceptions the list shows; copy of the API's ExceptionState.
+/** @public type-sync copy of an API enum: every API value stays */
+export enum ExceptionState {
+  Active = "active",
+  Ended = "ended",
+  All = "all",
+}
+
+/** An exception as the organization's Exceptions page lists it. */
+export interface ExceptionView {
+  id: string;
+  /** Null applies it to every project of the organization */
+  project_id: string | null;
+  project_name: string | null;
+  vulnerability_id: string;
+  package: string | null;
+  ecosystem: string | null;
+  version: string | null;
+  kind: ExceptionKind;
+  justification: ExceptionJustification | null;
+  statement: string;
+  external_url: string | null;
+  /** ISO timestamp; null when it never expires */
+  expires_on: string | null;
+  /** Null once the author's account is deleted */
+  created_by_name: string | null;
+  created_on: string;
+  updated_on: string;
+  ended_on: string | null;
+  end_reason: ExceptionEndReason | null;
+  /** Who revoked it; null while active, once expired, or once that account is deleted */
+  ended_by_name: string | null;
+  /** Instances of current analyses it covers */
+  matched_instance_count: number;
+}
+
+/** One page of the organization's exceptions. */
+export interface ExceptionList {
+  data: ExceptionView[];
+  page: number;
+  entries_per_page: number;
+  total_entries: number;
+}
+
+/** What the Exceptions page narrows the list to. */
+export interface ExceptionFilters {
+  state: ExceptionState;
+  kind?: ExceptionKind;
+  project?: string;
+  expiring_within_days?: number;
+  vulnerability_id?: string;
+  package?: string;
+}
+
+/** What an edit changes; null removes the link or the expiry. */
+export interface ExceptionEdit {
+  statement: string;
+  external_url: string | null;
+  expires_on: string | null;
+}

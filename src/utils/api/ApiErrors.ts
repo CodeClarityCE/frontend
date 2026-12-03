@@ -56,6 +56,8 @@ export const APIErrors = {
   UpdateGroupNameTaken: "UpdateGroupNameTaken",
   UpdateGroupMemberHold: "UpdateGroupMemberHold",
   ExceptionAlreadyExists: "ExceptionAlreadyExists",
+  ExceptionEnded: "ExceptionEnded",
+  VexAnalysisNotAvailable: "VexAnalysisNotAvailable",
   EntityInUse: "EntityInUse",
   DatasetNotReady: "DatasetNotReady",
   AnalyzerMissingRequiredPlugins: "AnalyzerMissingRequiredPlugins",

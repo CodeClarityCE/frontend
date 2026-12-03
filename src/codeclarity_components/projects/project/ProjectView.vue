@@ -14,6 +14,7 @@ import { PageHeading } from "@/base_components/page";
 import { isOrgAdmin } from "@/codeclarity_components/organizations/organization.entity";
 import type { Project } from "@/codeclarity_components/projects/project.entity";
 import { ProjectRepository } from "@/codeclarity_components/projects/project.repository";
+import VexExportMenu from "@/codeclarity_components/vex/VexExportMenu.vue";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
 import { Skeleton } from "@/shadcn/ui/skeleton";
@@ -104,6 +105,10 @@ watch([orgId, () => props.projectId], load, { immediate: true });
           >
             New analysis
           </Button>
+          <VexExportMenu
+            :project-id="project.id"
+            :project-name="project.name"
+          />
           <Button
             v-if="canEditSettings"
             variant="outline"

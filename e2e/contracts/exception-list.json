@@ -1,0 +1,37 @@
+{
+  "endpoint": "GET /org/:org/exceptions",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": [
+      {
+        "id": "99e3f3fd-2055-4c97-a269-2f036c30a90b",
+        "project_id": "171ae6c3-dfa6-4fc5-9a43-31a277e8d3bb",
+        "project_name": "web",
+        "vulnerability_id": "CVE-2099-0404",
+        "package": "lodash",
+        "ecosystem": "npm",
+        "version": "4.17.15",
+        "kind": "not_affected",
+        "justification": "vulnerable_code_not_present",
+        "statement": "Reviewed.",
+        "external_url": "https://issues.example.com/42",
+        "expires_on": "2027-01-01T00:00:00.000Z",
+        "created_by_name": "Ada Admin",
+        "created_on": "2026-12-03T08:59:17.801Z",
+        "updated_on": "2026-12-03T08:59:17.810Z",
+        "ended_on": "2026-12-03T08:59:17.810Z",
+        "end_reason": "revoked",
+        "ended_by_name": "Ada Admin",
+        "matched_instance_count": 0
+      }
+    ],
+    "page": 0,
+    "entry_count": 1,
+    "entries_per_page": 1,
+    "total_entries": 2,
+    "total_pages": 2,
+    "matching_count": 2,
+    "filter_count": {}
+  }
+}

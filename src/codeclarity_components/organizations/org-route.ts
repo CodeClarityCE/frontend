@@ -10,6 +10,7 @@ export type OrgView =
   | "integrations"
   | "analyzers"
   | "policies"
+  | "exceptions"
   | "notFound";
 
 // Pages that only list or show, opened with the "manage" action.
@@ -19,6 +20,7 @@ const managePages: Record<string, OrgView> = {
   invites: "invites",
   logs: "logs",
   tokens: "tokens",
+  exceptions: "exceptions",
 };
 
 // The invites page opens its invite dialog with the "add" action.
@@ -67,6 +69,7 @@ const viewTitles: Record<OrgView, string> = {
   integrations: "Integrations",
   analyzers: "Analyzers",
   policies: "Policies",
+  exceptions: "Exceptions",
   notFound: "Organisation not found",
 };
 

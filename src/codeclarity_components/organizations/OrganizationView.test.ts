@@ -29,6 +29,7 @@ describe("OrganizationView", () => {
     [`/orgs/manage/invites/${org.id}`, "Invitations"],
     [`/orgs/manage/logs/${org.id}`, "Audit logs"],
     [`/orgs/manage/tokens/${org.id}`, "Organization tokens"],
+    [`/orgs/manage/exceptions/${org.id}`, "Exceptions"],
     [`/orgs/manage/analyzers/${org.id}`, "Analyzers"],
     [`/orgs/manage/policies/${org.id}`, "Policies"],
     [`/orgs/manage/policy/${org.id}`, "Policies"],

@@ -5,6 +5,7 @@ import authUser from "./contracts/auth-user.json" with { type: "json" };
 import availableUpdates from "./contracts/available-updates.json" with { type: "json" };
 import availableUpdatesGroup from "./contracts/available-updates-group.json" with { type: "json" };
 import availableUpdatesTooNew from "./contracts/available-updates-too-new.json" with { type: "json" };
+import exceptionListContract from "./contracts/exception-list.json" with { type: "json" };
 import heldGroupUpdates from "./contracts/held-group-updates.json" with { type: "json" };
 import heldUpdates from "./contracts/held-updates.json" with { type: "json" };
 import licensePolicy from "./contracts/license-policy.json" with { type: "json" };
@@ -23,6 +24,7 @@ import updateGroupSuggestions from "./contracts/update-group-suggestions.json" w
 import updateGroups from "./contracts/update-groups.json" with { type: "json" };
 import { shapeDiff } from "./helpers/shape.mjs";
 import { AnalysesPage } from "./pages/analyses.page.mjs";
+import { exceptionList, exceptionRow } from "./pages/org-exceptions.page.mjs";
 import { OrgMembersPage } from "./pages/org-members.page.mjs";
 import { OrgPoliciesPage } from "./pages/org-policies.page.mjs";
 import {
@@ -418,4 +420,25 @@ test("created organization token fixture matches POST /org/:org/tokens", () => {
 test("organization token list fixture matches GET /org/:org/tokens", () => {
   const fixture = tokenList([tokenSummary()]);
   expect(shapeDiff(fixture, organizationTokenList.response)).toEqual([]);
+});
+
+test("exception list fixture matches GET /org/:org/exceptions", () => {
+  const fixture = exceptionList([exceptionRow()]);
+  const nullable = [
+    "project_id",
+    "project_name",
+    "package",
+    "ecosystem",
+    "version",
+    "justification",
+    "external_url",
+    "expires_on",
+    "created_by_name",
+    "ended_on",
+    "end_reason",
+    "ended_by_name",
+  ].map((key) => `$.data[].${key}`);
+  expect(
+    shapeDiff(fixture, exceptionListContract.response, { nullable }),
+  ).toEqual([]);
 });

@@ -31,6 +31,7 @@ import {
   KIND_TEXT,
   type NewException,
 } from "../exception.entity";
+import { ACCEPTED_RISK_MAX_DAYS } from "../exception-rules";
 import { ExceptionsRepository } from "../exceptions.repository";
 
 /** What an exception is recorded from: a vulnerability instance, or a Fix next entry. */
@@ -57,7 +58,6 @@ const id = useId();
 const STATEMENT_MAX = 2000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ACCEPTED_RISK_DEFAULT_DAYS = 90;
-const ACCEPTED_RISK_MAX_DAYS = 365;
 // The scope value of an organization-wide exception.
 const EVERY_PROJECT = "every";
 

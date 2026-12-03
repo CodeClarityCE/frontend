@@ -56,6 +56,7 @@ export const APIErrors = {
   UpdateGroupNameTaken: "UpdateGroupNameTaken",
   UpdateGroupMemberHold: "UpdateGroupMemberHold",
   ExceptionAlreadyExists: "ExceptionAlreadyExists",
+  ExceptionEnded: "ExceptionEnded",
   EntityInUse: "EntityInUse",
   DatasetNotReady: "DatasetNotReady",
   AnalyzerMissingRequiredPlugins: "AnalyzerMissingRequiredPlugins",

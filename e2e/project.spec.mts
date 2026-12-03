@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+import cycloneDxContract from "./contracts/vex-cyclonedx.json" with { type: "json" };
 import vexContract from "./contracts/vex-openvex.json" with { type: "json" };
 import { expectNoAxeViolations } from "./helpers/a11y.mjs";
 import { expectPageSweep } from "./helpers/page-sweep.mjs";
@@ -43,6 +44,34 @@ test.describe("Project page", () => {
     expect(file.suggestedFilename()).toBe("web-frontend.openvex.json");
     expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual(
       vexContract.response,
+    );
+  });
+
+  test("the export menu downloads the current analysis's CycloneDX VEX", async ({
+    page,
+  }) => {
+    const project = new ProjectPage(page);
+    await project.signIn();
+    const requests: string[] = [];
+    await page.route(
+      "**/api/org/org-123/projects/proj-2/vex?**",
+      async (route) => {
+        requests.push(new URL(route.request().url()).search);
+        await route.fulfill({ json: cycloneDxContract.response });
+      },
+    );
+    await project.goto("proj-2");
+    await expect(project.heading).toHaveText("web-frontend");
+
+    await page.getByRole("button", { name: "Export" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: /CycloneDX/ }).click();
+    const file = await download;
+
+    expect(requests).toEqual(["?format=cyclonedx"]);
+    expect(file.suggestedFilename()).toBe("web-frontend.cyclonedx.json");
+    expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual(
+      cycloneDxContract.response,
     );
   });
 

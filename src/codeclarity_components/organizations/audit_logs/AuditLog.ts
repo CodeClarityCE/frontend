@@ -58,6 +58,7 @@ export enum ActionType {
   UpdateGroupEdited = "UpdateGroupEdited",
   UpdateGroupDeleted = "UpdateGroupDeleted",
   UpdateGroupSuggestionDismissed = "UpdateGroupSuggestionDismissed",
+  ExceptionCreated = "ExceptionCreated",
 }
 
 export class AuditLog {

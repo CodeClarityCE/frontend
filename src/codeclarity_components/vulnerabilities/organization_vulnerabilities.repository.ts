@@ -28,6 +28,8 @@ export interface GetOrganizationVulnerabilitiesOptions extends AuthRepoMethodGet
 export interface GetOrganizationVulnerabilityOptions extends AuthRepoMethodGetRequestOptions {
   orgId: string;
   vulnerabilityId: string;
+  /** Lists excepted instances too, each with its exception */
+  showExcepted?: boolean;
 }
 
 export interface GetFreshnessOptions extends AuthRepoMethodGetRequestOptions {
@@ -79,6 +81,7 @@ export class OrganizationVulnerabilitiesRepository extends BaseRepository {
     const response = await this.getRequest<{
       data: OrganizationVulnerabilityPage;
     }>({
+      queryParams: options.showExcepted ? { show_excepted: "true" } : {},
       url: this.buildUrl(
         `/org/${options.orgId}/vulnerabilities/${encodeURIComponent(options.vulnerabilityId)}`,
       ),

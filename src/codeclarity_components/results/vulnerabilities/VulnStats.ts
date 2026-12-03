@@ -1,3 +1,5 @@
+import type { InstanceException } from "@/codeclarity_components/exceptions/exception.entity";
+
 import type { SourceVerdict } from "./VulnDetails/VulnDetails.types";
 
 export interface WeaknessInfo {
@@ -57,6 +59,8 @@ export interface VulnerabilityMerged {
   EPSS: EPSS;
   is_blacklisted?: boolean;
   blacklisted_by_policies?: string[];
+  /** True when an exception matches every affected entry. */
+  excepted?: boolean;
   Disputed?: boolean;
   /** True when any affected entry is matched by one source origin only. */
   Uncorroborated?: boolean;
@@ -73,7 +77,7 @@ interface EPSS {
   Percentile: number;
 }
 
-interface AffectedDeps {
+export interface AffectedDeps {
   Affected: Record<string, AffectedInfo>;
   AffectedDependencyName: string;
   AffectedVersion: string;
@@ -89,6 +93,10 @@ interface AffectedDeps {
   Hidden?: HiddenReason;
   /** Sources that withdrew or contradicted one of its source matches. */
   ContradictedBy?: string[];
+  /** The instance's OSV ecosystem, like "npm"; absent when unknown. */
+  Ecosystem?: string;
+  /** The active exception matching this entry; absent when none does. */
+  exception?: InstanceException;
 }
 
 // Why the API hides an instance by default; copy of the API's HiddenReason.

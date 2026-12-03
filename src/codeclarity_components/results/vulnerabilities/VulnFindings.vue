@@ -11,6 +11,9 @@ import {
   FilterType,
   getActiveState,
 } from "@/base_components/filters/filterTypes";
+import AddExceptionDialog, {
+  type ExceptionTarget,
+} from "@/codeclarity_components/exceptions/components/AddExceptionDialog.vue";
 import { ResultsRepository } from "@/codeclarity_components/results/results.repository";
 import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
@@ -30,6 +33,7 @@ import { SortDirection } from "@/utils/api/PaginatedRequestOptions";
 import VulnFilters from "./components/VulnFilters.vue";
 import VulnList from "./VulnList.vue";
 import {
+  type AffectedDeps,
   type HiddenCounts,
   HiddenReason,
   type VulnerabilityMerged,
@@ -40,14 +44,17 @@ const props = withDefaults(
   defineProps<{
     analysisID: string;
     projectID: string;
+    projectName?: string;
     workspace?: string;
     ecosystemFilter?: string | null;
   }>(),
-  { workspace: ".", ecosystemFilter: null },
+  { projectName: "this project", workspace: ".", ecosystemFilter: null },
 );
 
 const emit = defineEmits<{
   "show-blacklisted-changed": [show: boolean];
+  "show-excepted-changed": [show: boolean];
+  excepted: [];
 }>();
 
 const PAGE_SIZE = 20;
@@ -116,6 +123,32 @@ const hiddenCounts = ref<HiddenCounts>({
 });
 const loading = ref(true);
 const failed = ref(false);
+// Instances an exception matches, and whether the list shows them.
+const exceptedCount = ref(0);
+const showExcepted = ref(false);
+
+const exceptedText = computed(() => {
+  const count = exceptedCount.value;
+  return `${count} excepted instance${count === 1 ? "" : "s"} ${showExcepted.value ? "shown" : "hidden"}`;
+});
+
+// The affected entry an exception is being added for, if any.
+const exceptionTarget = ref<ExceptionTarget>();
+const dialogOpen = ref(false);
+
+function addException(
+  finding: VulnerabilityMerged,
+  affected: AffectedDeps,
+): void {
+  exceptionTarget.value = {
+    vulnerability_id: finding.Vulnerability,
+    package: affected.AffectedDependency,
+    ecosystem: affected.Ecosystem ?? null,
+    installed_version: affected.AffectedVersion,
+    projects: [{ id: props.projectID, name: props.projectName }],
+  };
+  dialogOpen.value = true;
+}
 
 // The list's sort choices; the table sorts by its column headers.
 const SORT_OPTIONS = [
@@ -183,8 +216,15 @@ const hiddenLines = computed(() =>
   ),
 );
 
+// A new exception changes the list and the stats above it.
+function onExcepted(): void {
+  emit("excepted");
+  void load();
+}
+
 // The stats above the list follow the same toggle.
 watch(showBlacklisted, (show) => emit("show-blacklisted-changed", show));
+watch(showExcepted, (show) => emit("show-excepted-changed", show));
 
 // Counts requests so an answer for an earlier query is dropped.
 let latestRequest = 0;
@@ -217,6 +257,7 @@ async function load(): Promise<void> {
       show_blacklisted: showBlacklisted.value,
       show_contradicted: hiddenShown("show_contradicted"),
       show_retired: hiddenShown("show_retired"),
+      show_excepted: showExcepted.value,
       handleBusinessErrors: true,
     });
     if (request !== latestRequest) return;
@@ -230,6 +271,7 @@ async function load(): Promise<void> {
       [HiddenReason.RetiredAll]:
         res.hidden_counts?.[HiddenReason.RetiredAll] ?? 0,
     };
+    exceptedCount.value = res.excepted_instance_count ?? 0;
     failed.value = false;
   } catch {
     if (request !== latestRequest) return;
@@ -249,6 +291,7 @@ watch(
     () => filterState.value.toString(),
     () => props.workspace,
     () => props.ecosystemFilter,
+    showExcepted,
   ],
   () => {
     pageIndex.value = 0;
@@ -265,6 +308,7 @@ watch(
     () => props.ecosystemFilter,
     () => props.analysisID,
     () => props.projectID,
+    showExcepted,
   ],
   () => void load(),
   { immediate: true },
@@ -342,6 +386,22 @@ watch(
     </ul>
 
     <p
+      v-if="!loading && !failed && exceptedCount > 0"
+      class="-mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+    >
+      <span>{{ exceptedText }}</span>
+      <Button
+        variant="link"
+        size="sm"
+        class="h-auto p-0"
+        :aria-pressed="showExcepted"
+        @click="showExcepted = !showExcepted"
+      >
+        {{ showExcepted ? "Hide excepted" : "Show excepted" }}
+      </Button>
+    </p>
+
+    <p
       v-if="!loading && !failed && !verdictsAvailable && total > 0"
       class="-mt-2 text-sm text-muted-foreground"
     >
@@ -362,6 +422,7 @@ watch(
         :analysis-i-d="analysisID"
         :project-i-d="projectID"
         :workspace="workspace"
+        @add-exception="addException"
       />
       <DataTablePagination
         v-if="!loading && total > PAGE_SIZE"
@@ -384,7 +445,15 @@ watch(
         :project-i-d="projectID"
         :workspace="workspace"
         @update:sorting="sorting = $event"
+        @add-exception="addException"
       />
     </TabsContent>
   </Tabs>
+  <AddExceptionDialog
+    v-if="exceptionTarget && userStore.getDefaultOrg"
+    v-model:open="dialogOpen"
+    :org-id="userStore.getDefaultOrg.id"
+    :target="exceptionTarget"
+    @created="onExcepted"
+  />
 </template>

@@ -34,6 +34,9 @@ const executedSbomPlugins = computed(() =>
 const selectedWorkspace = ref(".");
 const ecosystemFilter = ref<string | null>(null);
 const showBlacklisted = ref(false);
+const showExcepted = ref(false);
+// Bumped when an exception is recorded, so the stats read again.
+const exceptionsRecorded = ref(0);
 </script>
 
 <template>
@@ -55,6 +58,8 @@ const showBlacklisted = ref(false);
       :project-i-d="project.id"
       :executed-sbom-plugins="executedSbomPlugins"
       :show-blacklisted="showBlacklisted"
+      :show-excepted="showExcepted"
+      :reload-key="exceptionsRecorded"
       @ecosystem-filter-changed="ecosystemFilter = $event"
     />
 
@@ -82,9 +87,12 @@ const showBlacklisted = ref(false);
       <VulnFindings
         :analysis-i-d="analysis.id"
         :project-i-d="project.id"
+        :project-name="project.name"
         :workspace="selectedWorkspace"
         :ecosystem-filter="ecosystemFilter"
         @show-blacklisted-changed="showBlacklisted = $event"
+        @show-excepted-changed="showExcepted = $event"
+        @excepted="exceptionsRecorded++"
       />
     </section>
   </div>

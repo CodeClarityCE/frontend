@@ -105,6 +105,7 @@ export function finding(
     VLAI: [{ Source: "NVD", Score: "", Confidence: 0 }],
     EPSS: { Score: 0.02, Percentile: 0.4 },
     is_blacklisted: false,
+    excepted: false,
     ...overrides,
   };
 }
@@ -275,6 +276,10 @@ export class VulnerabilitiesPage {
   readonly listRequests: URLSearchParams[] = [];
   /** Bodies of the tickets the page created, in order. */
   readonly createdTickets: Record<string, unknown>[] = [];
+  /** The query string of every stats request, in order. */
+  readonly statsRequests: URLSearchParams[] = [];
+  /** Bodies of the exceptions the page recorded, in order. */
+  readonly exceptions: Record<string, unknown>[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -300,6 +305,14 @@ export class VulnerabilitiesPage {
       hold?: boolean;
       // Tickets the project already has.
       tickets?: Record<string, unknown>[];
+      // Answers show_excepted=true, and every list once an exception is recorded.
+      excepted?: {
+        hidden: Record<string, unknown>[];
+        shown: Record<string, unknown>[];
+        count: number;
+        // True when the exception exists before the page loads.
+        recorded?: boolean;
+      };
     } = {},
   ): Promise<() => void> {
     await this.shell.signIn();
@@ -310,7 +323,19 @@ export class VulnerabilitiesPage {
     const wait = async (): Promise<void> => {
       if (options.hold) await held;
     };
-    const all = options.findings ?? sampleFindings;
+    const excepted = options.excepted;
+    // The findings a list request gets, and how many instances are excepted.
+    const listed = (
+      query: URLSearchParams,
+    ): { findings: Record<string, unknown>[]; count: number } => {
+      if (excepted && query.get("show_excepted") === "true") {
+        return { findings: excepted.shown, count: excepted.count };
+      }
+      if (excepted && (excepted.recorded || this.exceptions.length > 0)) {
+        return { findings: excepted.hidden, count: excepted.count };
+      }
+      return { findings: options.findings ?? sampleFindings, count: 0 };
+    };
 
     // Logos are bundled; anything else would be a live icon request.
     await this.page.route(
@@ -348,6 +373,12 @@ export class VulnerabilitiesPage {
       }
       return fulfil(route, { data: [] });
     });
+    await this.page.route(`**/api/org/${ORG}/exceptions`, (route) => {
+      this.exceptions.push(
+        route.request().postDataJSON() as Record<string, unknown>,
+      );
+      return route.fulfill({ status: 201, json: { id: "e-new" } });
+    });
     await this.page.route("**/api/knowledge/status", (route) =>
       fulfil(route, { data: { sources: [] } }),
     );
@@ -367,8 +398,15 @@ export class VulnerabilitiesPage {
           return fulfil(route, {
             data: { workspaces: ["."], package_manager: "NPM" },
           });
-        if (path === `${results}/vulnerabilities/stats`)
-          return fulfil(route, { data: stats });
+        if (path === `${results}/vulnerabilities/stats`) {
+          this.statsRequests.push(url.searchParams);
+          return fulfil(route, {
+            data: {
+              ...stats,
+              excepted_instance_count: listed(url.searchParams).count,
+            },
+          });
+        }
         if (path === `${results}/vulnerabilities/malicious-packages`)
           return fulfil(route, { data: [] });
         if (path === `${results}/vulnerabilities/knowledge-snapshot`)
@@ -385,6 +423,7 @@ export class VulnerabilitiesPage {
             url.searchParams.get("entries_per_page") ?? 20,
           );
           const search = url.searchParams.get("search_key") ?? "";
+          const { findings: all, count } = listed(url.searchParams);
           const matching = sortFindings(
             all.filter((f) =>
               JSON.stringify(f).toLowerCase().includes(search.toLowerCase()),
@@ -392,15 +431,15 @@ export class VulnerabilitiesPage {
             url.searchParams.get("sort_by") ?? "severity",
             url.searchParams.get("sort_direction") ?? "DESC",
           );
-          return fulfil(
-            route,
-            paginated(
+          return fulfil(route, {
+            ...paginated(
               matching.slice(page * perPage, (page + 1) * perPage),
               page,
               perPage,
               matching.length,
             ),
-          );
+            excepted_instance_count: count,
+          });
         }
         return fulfil(route, { data: [] });
       },

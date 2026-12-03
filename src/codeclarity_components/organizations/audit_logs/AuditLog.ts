@@ -58,6 +58,10 @@ export enum ActionType {
   UpdateGroupEdited = "UpdateGroupEdited",
   UpdateGroupDeleted = "UpdateGroupDeleted",
   UpdateGroupSuggestionDismissed = "UpdateGroupSuggestionDismissed",
+  ExceptionCreated = "ExceptionCreated",
+  ExceptionEdited = "ExceptionEdited",
+  ExceptionRevoked = "ExceptionRevoked",
+  ExceptionExpired = "ExceptionExpired",
 }
 
 export class AuditLog {
@@ -80,7 +84,7 @@ export class AuditLog {
   @Type(() => TeamMember)
   blame_on?: TeamMember;
 
-  // Null when an Organization token is the actor.
+  // Null when an Organization token or CodeClarity itself is the actor.
   @IsOptional()
   blame_on_email?: string | null;
 

@@ -31,8 +31,8 @@ export interface GetSbomStatsRequestOptions extends AuthRepoMethodGetRequestOpti
 }
 
 export interface GetVulnerabilityStatsRequestOptions extends GetSbomStatsRequestOptions {
-  // Count vulnerabilities a policy excludes, like the list's toggle.
-  show_blacklisted?: boolean;
+  // Count instances an exception matches, like the list's toggle.
+  show_excepted?: boolean;
 }
 
 export type SourceVerdictExportFormat = "csv" | "json";
@@ -76,10 +76,11 @@ export interface GetSbomRequestOptions
   search_key: string;
   ecosystem_filter?: string;
   runIndex?: number | null;
-  show_blacklisted?: boolean;
   // Show instances hidden by default because another source contradicts them or all retired them.
   show_contradicted?: boolean;
   show_retired?: boolean;
+  // Show instances an exception matches, each with its exception.
+  show_excepted?: boolean;
 }
 
 /** A page of vulnerabilities, with what the default view hid. */
@@ -87,6 +88,8 @@ export type VulnerabilitiesPage = PaginatedResponse<VulnerabilityMerged> & {
   hidden_counts?: HiddenCounts;
   /** False for analyses made before source verdicts; they hide nothing. */
   source_verdicts_available?: boolean;
+  /** Instances an exception matches, whether or not they are shown */
+  excepted_instance_count?: number;
 };
 
 export interface GetDependencyRequestOptions extends AuthRepoMethodGetRequestOptions {
@@ -326,8 +329,8 @@ export class ResultsRepository extends BaseRepository {
       queryParams.ecosystem_filter = options.ecosystem_filter;
     }
 
-    if (options.show_blacklisted !== undefined) {
-      queryParams.show_blacklisted = options.show_blacklisted.toString();
+    if (options.show_excepted !== undefined) {
+      queryParams.show_excepted = options.show_excepted.toString();
     }
 
     if (options.runIndex !== null && options.runIndex !== undefined) {
@@ -396,11 +399,11 @@ export class ResultsRepository extends BaseRepository {
       queryParams.ecosystem_filter = options.ecosystem_filter;
     }
 
-    if (options.show_blacklisted !== undefined) {
-      queryParams.show_blacklisted = options.show_blacklisted.toString();
-    }
     if (options.show_contradicted) queryParams.show_contradicted = "true";
     if (options.show_retired) queryParams.show_retired = "true";
+    if (options.show_excepted !== undefined) {
+      queryParams.show_excepted = options.show_excepted.toString();
+    }
 
     if (options.runIndex !== null && options.runIndex !== undefined) {
       queryParams.run_index = options.runIndex;

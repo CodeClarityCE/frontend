@@ -60,7 +60,6 @@ import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import type { ScheduleData } from "./components/schedule";
 import ScheduleSelector from "./components/ScheduleSelector.vue";
 import SelectLicensePolicy from "./components/SelectLicensePolicy.vue";
-import SelectVulnerabilityPolicy from "./components/SelectVulnerabilityPolicy.vue";
 
 interface PluginConfig {
   name: string;
@@ -107,7 +106,6 @@ const analyzerId = ref("");
 const analyzer = ref<Analyzer>();
 const branch = ref("main");
 const commit = ref("");
-const vulnerabilityPolicy = ref<string | null>(null);
 const licensePolicy = ref<string[]>([]);
 const advanced = reactive<Record<string, Record<string, string>>>({});
 const schedule = ref<ScheduleData>({
@@ -140,11 +138,6 @@ const isLicense = (plugin: Stage): boolean =>
 const sbomPlugins = computed(() =>
   plugins(analyzer.value).filter(
     (plugin) => isSbom(plugin) && configured(plugin),
-  ),
-);
-const hasVuln = computed(() =>
-  plugins(analyzer.value).some(
-    (plugin) => isVuln(plugin) && configured(plugin),
   ),
 );
 const hasLicense = computed(() =>
@@ -325,13 +318,6 @@ function buildConfig(orgId: string): Record<string, Record<string, unknown>> {
     config[plugin.name] = {
       branch: branchName,
       project: `${orgId}/projects/${projectId}/${branchName}`,
-    };
-  }
-  if (hasVuln.value) {
-    config["vuln-finder"] = {
-      vulnerabilityPolicy: vulnerabilityPolicy.value
-        ? [vulnerabilityPolicy.value]
-        : [],
     };
   }
   if (hasLicense.value) {
@@ -709,7 +695,7 @@ const choiceClass =
           </CardContent>
         </Card>
 
-        <Card v-if="hasVuln || hasLicense" class="rounded-card shadow-card">
+        <Card v-if="hasLicense" class="rounded-card shadow-card">
           <CardHeader>
             <h2
               class="text-lg font-semibold leading-none tracking-tight text-foreground-strong"
@@ -721,10 +707,6 @@ const choiceClass =
             </CardDescription>
           </CardHeader>
           <CardContent class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <SelectVulnerabilityPolicy
-              v-if="hasVuln"
-              v-model:selected_vulnerability_policy="vulnerabilityPolicy"
-            />
             <SelectLicensePolicy
               v-if="hasLicense"
               v-model:selected_license_policy="licensePolicy"

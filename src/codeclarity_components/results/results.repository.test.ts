@@ -58,17 +58,17 @@ describe("ResultsRepository.getFinding", () => {
 });
 
 describe("ResultsRepository.getVulnerabilitiesStat", () => {
-  it("sends the policy toggle", async () => {
+  it("sends the excepted toggle", async () => {
     const app = createTestApp();
     app.http.on("GET", `${analysisPath}/vulnerabilities/stats`, { data: {} });
 
     await new ResultsRepository().getVulnerabilitiesStat({
       ...ids,
       workspace: ".",
-      show_blacklisted: true,
+      show_excepted: true,
     });
 
-    expect(app.http.requests[0]?.query.get("show_blacklisted")).toBe("true");
+    expect(app.http.requests[0]?.query.get("show_excepted")).toBe("true");
   });
 });
 

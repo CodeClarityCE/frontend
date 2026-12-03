@@ -93,7 +93,7 @@ test.describe.serial("an uploaded npm project", () => {
       ).toBeVisible(LOADED);
       await page.getByRole("button", { name: "Export SBOM" }).click();
       const download = page.waitForEvent("download", LOADED);
-      await page.getByRole("menuitem", { name: /CycloneDX/ }).click();
+      await page.getByRole("menuitem", { name: /^CycloneDX(?! VEX)/ }).click();
       const bom = JSON.parse(
         await readFile(await (await download).path(), "utf8"),
       ) as { bomFormat: string; components: unknown[] };

@@ -3,9 +3,14 @@ import { ChevronRight } from "@lucide/vue";
 import { ref } from "vue";
 
 import { SeverityBadge } from "@/base_components/page";
+import AddExceptionDialog, {
+  type ExceptionTarget,
+} from "@/codeclarity_components/exceptions/components/AddExceptionDialog.vue";
+import ExceptedBadge from "@/codeclarity_components/exceptions/components/ExceptedBadge.vue";
 import { detailsRoute } from "@/codeclarity_components/results/vulnerabilities/vuln-format";
 import { ticketRoute } from "@/codeclarity_components/tickets/ticket-route";
 import { Badge } from "@/shadcn/ui/badge";
+import { Button } from "@/shadcn/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shadcn/ui/card";
 import {
   Table,
@@ -30,9 +35,32 @@ import InstanceDiffLinks from "../shared/InstanceDiffLinks.vue";
 import ProjectRemediations from "./ProjectRemediations.vue";
 
 // The projects whose current analysis has the vulnerability; each expands to its instances.
-defineProps<{ projects: AffectedProject[] }>();
+const props = defineProps<{
+  orgId: string;
+  vulnerabilityId: string;
+  projects: AffectedProject[];
+}>();
+const emit = defineEmits<{ excepted: [] }>();
 
 const expanded = ref(new Set<string>());
+
+// The instance an exception is being added for, if any.
+const exceptionTarget = ref<ExceptionTarget>();
+const dialogOpen = ref(false);
+
+function addException(
+  project: AffectedProject,
+  instance: AffectedInstance,
+): void {
+  exceptionTarget.value = {
+    vulnerability_id: props.vulnerabilityId,
+    package: instance.package,
+    ecosystem: instance.ecosystem,
+    installed_version: instance.installed_version,
+    projects: [{ id: project.project_id, name: project.project_name }],
+  };
+  dialogOpen.value = true;
+}
 
 function toggle(projectId: string): void {
   const next = new Set(expanded.value);
@@ -188,9 +216,14 @@ const instanceKey = (instance: AffectedInstance): string =>
                   v-for="instance in project.instances"
                   :key="instanceKey(instance)"
                 >
-                  <TableCell class="font-medium">{{
-                    instance.package
-                  }}</TableCell>
+                  <TableCell class="font-medium">
+                    {{ instance.package }}
+                    {{ " " }}
+                    <ExceptedBadge
+                      v-if="instance.exception"
+                      :exception="instance.exception"
+                    />
+                  </TableCell>
                   <TableCell class="tabular-nums">{{
                     instance.installed_version
                   }}</TableCell>
@@ -239,7 +272,20 @@ const instanceKey = (instance: AffectedInstance): string =>
                       </li>
                     </ul>
                   </TableCell>
-                  <TableCell class="text-right">
+                  <TableCell class="text-right whitespace-nowrap">
+                    <Button
+                      v-if="!instance.exception"
+                      variant="link"
+                      size="sm"
+                      class="mr-3 h-auto p-0"
+                      @click="addException(project, instance)"
+                    >
+                      Add exception<span class="sr-only">
+                        for {{ instance.package }}
+                        {{ instance.installed_version }} in
+                        {{ project.project_name }}</span
+                      >
+                    </Button>
                     <RouterLink
                       :to="instanceRoute(project, instance)"
                       class="text-brand-subtle-foreground underline-offset-4 hover:underline"
@@ -290,6 +336,13 @@ const instanceKey = (instance: AffectedInstance): string =>
           </div>
         </li>
       </ul>
+      <AddExceptionDialog
+        v-if="exceptionTarget"
+        v-model:open="dialogOpen"
+        :org-id="orgId"
+        :target="exceptionTarget"
+        @created="emit('excepted')"
+      />
     </CardContent>
   </Card>
 </template>

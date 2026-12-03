@@ -32,10 +32,10 @@ const resolvedIds = computed(
     ),
 );
 
-// Policy-excluded instances are never remediated, so they are not listed here.
+// Excepted instances are never remediated, so they are not listed here.
 const unresolved = computed(() =>
   props.project.instances.filter(
-    (i) => !i.excluded_by_policy && !resolvedIds.value.has(i.instance_id),
+    (i) => !i.exception && !resolvedIds.value.has(i.instance_id),
   ),
 );
 

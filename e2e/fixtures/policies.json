@@ -53,44 +53,6 @@
       "created_by": "admin@example.com"
     }
   ],
-  "vulnerabilityPolicies": [
-    {
-      "id": "vuln-policy-001",
-      "name": "Critical Only",
-      "description": "Block only critical severity vulnerabilities",
-      "min_severity": "critical",
-      "blocked_severities": ["critical"],
-      "blocked_cves": [],
-      "max_age_days": null,
-      "created_at": "2024-01-01T00:00:00Z",
-      "updated_at": "2024-01-01T00:00:00Z",
-      "created_by": "admin@example.com"
-    },
-    {
-      "id": "vuln-policy-002",
-      "name": "High and Above",
-      "description": "Block high and critical severity vulnerabilities",
-      "min_severity": "high",
-      "blocked_severities": ["critical", "high"],
-      "blocked_cves": ["CVE-2021-44228"],
-      "max_age_days": null,
-      "created_at": "2024-01-02T00:00:00Z",
-      "updated_at": "2024-01-15T00:00:00Z",
-      "created_by": "admin@example.com"
-    },
-    {
-      "id": "vuln-policy-003",
-      "name": "Strict Security",
-      "description": "Block all vulnerabilities medium severity and above",
-      "min_severity": "medium",
-      "blocked_severities": ["critical", "high", "medium"],
-      "blocked_cves": [],
-      "max_age_days": 30,
-      "created_at": "2024-01-03T00:00:00Z",
-      "updated_at": "2024-01-03T00:00:00Z",
-      "created_by": "security@example.com"
-    }
-  ],
   "policyActions": {
     "block": {
       "id": "block",
@@ -109,8 +71,16 @@
     }
   },
   "availableLicenses": [
-    { "id": "MIT", "name": "MIT License", "type": "permissive" },
-    { "id": "Apache-2.0", "name": "Apache License 2.0", "type": "permissive" },
+    {
+      "id": "MIT",
+      "name": "MIT License",
+      "type": "permissive"
+    },
+    {
+      "id": "Apache-2.0",
+      "name": "Apache License 2.0",
+      "type": "permissive"
+    },
     {
       "id": "BSD-3-Clause",
       "name": "BSD 3-Clause License",
@@ -121,11 +91,31 @@
       "name": "BSD 2-Clause License",
       "type": "permissive"
     },
-    { "id": "ISC", "name": "ISC License", "type": "permissive" },
-    { "id": "GPL-3.0", "name": "GNU GPL v3", "type": "copyleft" },
-    { "id": "GPL-2.0", "name": "GNU GPL v2", "type": "copyleft" },
-    { "id": "AGPL-3.0", "name": "GNU AGPL v3", "type": "copyleft" },
-    { "id": "LGPL-3.0", "name": "GNU LGPL v3", "type": "weak-copyleft" },
+    {
+      "id": "ISC",
+      "name": "ISC License",
+      "type": "permissive"
+    },
+    {
+      "id": "GPL-3.0",
+      "name": "GNU GPL v3",
+      "type": "copyleft"
+    },
+    {
+      "id": "GPL-2.0",
+      "name": "GNU GPL v2",
+      "type": "copyleft"
+    },
+    {
+      "id": "AGPL-3.0",
+      "name": "GNU AGPL v3",
+      "type": "copyleft"
+    },
+    {
+      "id": "LGPL-3.0",
+      "name": "GNU LGPL v3",
+      "type": "weak-copyleft"
+    },
     {
       "id": "MPL-2.0",
       "name": "Mozilla Public License 2.0",
@@ -139,8 +129,23 @@
       "color": "#dc2626",
       "min_score": 9.0
     },
-    { "id": "high", "name": "High", "color": "#ea580c", "min_score": 7.0 },
-    { "id": "medium", "name": "Medium", "color": "#ca8a04", "min_score": 4.0 },
-    { "id": "low", "name": "Low", "color": "#16a34a", "min_score": 0.1 }
+    {
+      "id": "high",
+      "name": "High",
+      "color": "#ea580c",
+      "min_score": 7.0
+    },
+    {
+      "id": "medium",
+      "name": "Medium",
+      "color": "#ca8a04",
+      "min_score": 4.0
+    },
+    {
+      "id": "low",
+      "name": "Low",
+      "color": "#16a34a",
+      "min_score": 0.1
+    }
   ]
 }

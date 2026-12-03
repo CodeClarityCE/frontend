@@ -47,6 +47,7 @@ test.describe("Organisation URLs that match no page", () => {
     `/orgs/edit/members/${ORG}`,
     `/orgs/remove/analyzers/${ORG}`,
     `/orgs/list/main/${ORG}`,
+    `/orgs/edit/vulnerability-policy/${ORG}`,
   ]) {
     test(`${path} shows a not-found state`, async ({ page }) => {
       const orgs = new OrgSettingsPage(page);
@@ -108,6 +109,7 @@ test.describe("Pages a role cannot use", () => {
     await expect(orgs.orgNav.getByRole("link")).toHaveText([
       "Overview",
       "Policies",
+      "Exceptions",
     ]);
     const main = page.locator("#main-content");
     await expect(main.getByRole("link", { name: /^Policies/ })).toBeVisible();
@@ -130,13 +132,6 @@ test.describe("Pages a role cannot use", () => {
     await expect(policies.rows("License policies")).not.toHaveCount(0);
     await expect(
       page.getByRole("link", { name: /New license policy/ }),
-    ).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Edit / })).toHaveCount(0);
-
-    await policies.tab("Vulnerability policies").click();
-    await expect(policies.rows("Vulnerability policies")).not.toHaveCount(0);
-    await expect(
-      page.getByRole("link", { name: /New vulnerability policy/ }),
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: /^(Edit|Delete) / }),
@@ -181,6 +176,7 @@ test.describe("Sidebar while viewing another organisation", () => {
     await expect(orgs.orgNav.getByRole("link")).toHaveText([
       "Overview",
       "Policies",
+      "Exceptions",
     ]);
     await expect(orgs.subLink("Policies")).toHaveAttribute(
       "href",
@@ -209,45 +205,6 @@ test.describe("Edit forms whose record failed to load", () => {
       page.getByRole("button", { name: "Save changes" }),
     ).toBeDisabled();
     await expectNoRawToast(page);
-  });
-
-  test("the vulnerability policy form is disabled and no toast shows a raw path", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn();
-    await page.route(
-      `**/api/org/${ORG}/policies/vulnerability_policy/vp-x`,
-      (route) =>
-        route.fulfill(
-          rawPathFailure(`/org/${ORG}/policies/vulnerability_policy/vp-x`),
-        ),
-    );
-    await policies.shell.goto(
-      `/orgs/edit/vulnerability-policy/${ORG}?policyId=vp-x`,
-    );
-
-    await expect(
-      page.getByText("The vulnerability policy could not be loaded."),
-    ).toBeVisible();
-    await expect(page.getByLabel("Name")).toBeDisabled();
-    await expect(
-      page.getByRole("button", { name: "Save policy" }),
-    ).toBeDisabled();
-    await expectNoRawToast(page);
-  });
-
-  test("a vulnerability policy edit link without an id says it could not be loaded", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn();
-    await policies.shell.goto(`/orgs/edit/vulnerability-policy/${ORG}`);
-
-    await expect(
-      page.getByText("The vulnerability policy could not be loaded."),
-    ).toBeVisible();
-    await expect(page.getByLabel("Name")).toBeDisabled();
   });
 });
 

@@ -3,9 +3,10 @@ import type { SortingState } from "@tanstack/vue-table";
 
 import { DataTable, type DataTableColumn } from "@/base_components/data-table";
 import { SeverityBadge, StatusBadge } from "@/base_components/page";
+import ExceptedBadge from "@/codeclarity_components/exceptions/components/ExceptedBadge.vue";
 import CreateTicketButton from "@/codeclarity_components/tickets/components/CreateTicketButton.vue";
 
-import AddToPolicyButton from "./components/AddToPolicyButton.vue";
+import AddExceptionAction from "./components/AddExceptionAction.vue";
 import {
   aiAssessments,
   detailsRoute,
@@ -16,7 +17,7 @@ import {
   owaspCategories,
   ticketVulnerability,
 } from "./vuln-format";
-import type { VulnerabilityMerged } from "./VulnStats";
+import type { AffectedDeps, VulnerabilityMerged } from "./VulnStats";
 
 // One page of findings in the shared table; the parent loads each page.
 const props = defineProps<{
@@ -32,7 +33,10 @@ const props = defineProps<{
 }>();
 
 const pageIndex = defineModel<number>("pageIndex", { required: true });
-const emit = defineEmits<{ "update:sorting": [sorting: SortingState] }>();
+const emit = defineEmits<{
+  "update:sorting": [sorting: SortingState];
+  "add-exception": [finding: VulnerabilityMerged, affected: AffectedDeps];
+}>();
 
 // Column ids are the API's sort keys.
 const columns: DataTableColumn<VulnerabilityMerged>[] = [
@@ -150,6 +154,10 @@ function rowKey(finding: VulnerabilityMerged): string {
           >
             {{ affected.AffectedDependency }}@{{ affected.AffectedVersion }}
           </RouterLink>
+          <ExceptedBadge
+            v-if="affected.exception"
+            :exception="affected.exception"
+          />
         </li>
       </ul>
     </template>
@@ -201,11 +209,9 @@ function rowKey(finding: VulnerabilityMerged): string {
           size="sm"
           variant="outline"
         />
-        <AddToPolicyButton
-          v-if="!row.is_blacklisted"
-          :vulnerability-id="row.Vulnerability"
-          size="sm"
-          variant="outline"
+        <AddExceptionAction
+          :finding="row"
+          @add="emit('add-exception', row, $event)"
         />
       </div>
     </template>

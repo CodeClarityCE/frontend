@@ -18,7 +18,6 @@ export enum LicensePolicyType {
 export enum PolicyType {
   LICENSE_POLICY = "LICENSE_POLICY",
   DEP_UPGRADE_POLICY = "DEP_UPGRADE_POLICY",
-  VULNERABILITY_POLICY = "VULNERABILITY_POLICY",
 }
 
 // The server does not store the allow or block type, only the policy kind.

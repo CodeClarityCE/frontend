@@ -1,6 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+import cycloneDxContract from "./contracts/vex-cyclonedx.json" with { type: "json" };
 import vexContract from "./contracts/vex-openvex.json" with { type: "json" };
 import { expectPageSweep } from "./helpers/page-sweep.mjs";
 import {
@@ -67,7 +68,11 @@ test.describe("SBOM export", () => {
 
     await page.getByRole("button", { name: "Export SBOM" }).click();
     const download = page.waitForEvent("download");
-    await page.getByRole("menuitem", { name: /CycloneDX/ }).click();
+    await page
+      .getByRole("menuitem", {
+        name: /^CycloneDX\s*The industry standard SBOM/,
+      })
+      .click();
     const text = await readFile(await (await download).path(), "utf8");
 
     expect(text).not.toContain("undefined");
@@ -132,6 +137,34 @@ test.describe("VEX export", () => {
     expect(file.suggestedFilename()).toBe("web-frontend.openvex.json");
     expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual(
       vexContract.response,
+    );
+  });
+
+  test("the results page downloads the analysis's CycloneDX VEX from the API", async ({
+    page,
+  }) => {
+    const tabs = new ResultTabsPage(page);
+    await tabs.signIn();
+    const requests: string[] = [];
+    await page.route(
+      `**/api/org/org-123/projects/${PROJECT}/vex?**`,
+      async (route) => {
+        requests.push(new URL(route.request().url()).search);
+        await route.fulfill({ json: cycloneDxContract.response });
+      },
+    );
+    await tabs.goto();
+    await expect(tabs.rows("Dependencies")).toHaveCount(5);
+
+    await page.getByRole("button", { name: "Export SBOM" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: /CycloneDX VEX/ }).click();
+    const file = await download;
+
+    expect(requests).toEqual([`?format=cyclonedx&analysis_id=${ANALYSIS}`]);
+    expect(file.suggestedFilename()).toBe("web-frontend.cyclonedx.json");
+    expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual(
+      cycloneDxContract.response,
     );
   });
 });

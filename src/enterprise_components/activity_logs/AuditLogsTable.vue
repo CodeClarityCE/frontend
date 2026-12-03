@@ -42,11 +42,15 @@ function actionLabel(action: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// Who acted when no member is attached: a token by name, or the email kept at the time.
+// Entries CodeClarity wrote on its own, such as expired exceptions, have no user or token.
+const SYSTEM_ACTOR = "CodeClarity";
+
+// Who acted when no member is attached: a token by name, the email kept at the time, or CodeClarity itself.
 function actorLabel(log: AuditLog): string {
-  return log.blame_on_token_name
-    ? `Organization token ${log.blame_on_token_name}`
-    : (log.blame_on_email ?? "");
+  if (log.blame_on_token_name) {
+    return `Organization token ${log.blame_on_token_name}`;
+  }
+  return log.blame_on_email ?? SYSTEM_ACTOR;
 }
 
 // Column ids are the API's sort keys.
@@ -105,7 +109,9 @@ const columns: DataTableColumn<AuditLog>[] = [
         <span>{{ row.blame_on.email }}</span>
         <RoleBadge :role="row.blame_on.role" />
       </div>
-      <span v-else-if="row.blame_on_token_name">{{ actorLabel(row) }}</span>
+      <span v-else-if="row.blame_on_token_name || !row.blame_on_email">{{
+        actorLabel(row)
+      }}</span>
       <div v-else class="flex flex-col">
         <span>{{ row.blame_on_email }}</span>
         <span class="text-xs text-muted-foreground">No longer a member</span>

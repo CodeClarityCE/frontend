@@ -4,11 +4,13 @@ import { ref } from "vue";
 
 import { SeverityBadge, StatusBadge } from "@/base_components/page";
 import InfoMarkdown from "@/base_components/ui/InfoMarkdown.vue";
+import ExceptedBadge from "@/codeclarity_components/exceptions/components/ExceptedBadge.vue";
 import CreateTicketButton from "@/codeclarity_components/tickets/components/CreateTicketButton.vue";
 import { Badge } from "@/shadcn/ui/badge";
 import { Button } from "@/shadcn/ui/button";
 import { Skeleton } from "@/shadcn/ui/skeleton";
 
+import AddExceptionAction from "./components/AddExceptionAction.vue";
 import AddToPolicyButton from "./components/AddToPolicyButton.vue";
 import {
   aiAssessments,
@@ -21,7 +23,7 @@ import {
   shortDescription,
   ticketVulnerability,
 } from "./vuln-format";
-import type { VulnerabilityMerged } from "./VulnStats";
+import type { AffectedDeps, VulnerabilityMerged } from "./VulnStats";
 
 // One page of findings as cards that open for more detail.
 defineProps<{
@@ -31,6 +33,10 @@ defineProps<{
   analysisID: string;
   projectID: string;
   workspace: string;
+}>();
+
+const emit = defineEmits<{
+  "add-exception": [finding: VulnerabilityMerged, affected: AffectedDeps];
 }>();
 
 const expanded = ref(new Set<string>());
@@ -123,6 +129,7 @@ function cweUrl(id: string): string {
               <li
                 v-for="affected in finding.Affected.slice(0, 3)"
                 :key="`${affected.AffectedDependency}@${affected.AffectedVersion}`"
+                class="flex items-center gap-1"
               >
                 <RouterLink
                   :to="
@@ -142,6 +149,10 @@ function cweUrl(id: string): string {
                     }}
                   </Badge>
                 </RouterLink>
+                <ExceptedBadge
+                  v-if="affected.exception"
+                  :exception="affected.exception"
+                />
               </li>
               <li v-if="finding.Affected.length > 3">
                 <Badge variant="outline">
@@ -156,6 +167,10 @@ function cweUrl(id: string): string {
               :vulnerability="ticketVulnerability(finding)"
               size="sm"
               variant="outline"
+            />
+            <AddExceptionAction
+              :finding="finding"
+              @add="emit('add-exception', finding, $event)"
             />
             <AddToPolicyButton
               v-if="!finding.is_blacklisted"

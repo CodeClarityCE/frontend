@@ -57,9 +57,10 @@ export interface InstanceException {
   created_on: string;
 }
 
-/** An exception to record in one project, as POST /org/:org/exceptions takes it. */
+/** An exception to record, as POST /org/:org/exceptions takes it. */
 export interface NewException {
-  project_id: string;
+  /** Null applies it to every project of the organization */
+  project_id: string | null;
   vulnerability_id: string;
   package?: string;
   ecosystem?: string | null;

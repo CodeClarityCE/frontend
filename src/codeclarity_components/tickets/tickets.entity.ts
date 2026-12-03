@@ -73,6 +73,7 @@ export enum TicketEventType {
   REOPENED = "REOPENED",
   COMMENT_ADDED = "COMMENT_ADDED",
   DUE_DATE_CHANGED = "DUE_DATE_CHANGED",
+  EXCEPTED = "EXCEPTED",
 }
 
 // ============================================

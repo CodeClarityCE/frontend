@@ -31,6 +31,17 @@ describe("eventLabel", () => {
   it.each([
     [TicketEventType.RESOLVED, {}, "Resolved the ticket"],
     [TicketEventType.REOPENED, {}, "Reopened the ticket"],
+    [TicketEventType.OCCURRENCE_RESOLVED, {}, "An occurrence was fixed"],
+    [
+      TicketEventType.OCCURRENCE_RESOLVED,
+      { exception_id: "x-1" },
+      "An occurrence was excepted",
+    ],
+    [
+      TicketEventType.EXCEPTED,
+      { exception_ids: ["x-1", "x-2"] },
+      "Resolved the ticket as excepted",
+    ],
     [
       TicketEventType.DUE_DATE_CHANGED,
       { new_due_date: "2026-12-01T12:00:00Z" },

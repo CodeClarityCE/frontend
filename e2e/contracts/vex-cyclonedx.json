@@ -1,0 +1,238 @@
+{
+  "endpoint": "GET /org/:org/projects/:project/vex",
+  "response": {
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.6",
+    "serialNumber": "urn:uuid:8f6f21b8-3835-5fa3-95f4-0e964dd72139",
+    "version": 1,
+    "metadata": {
+      "timestamp": "2030-01-01T00:00:00.000Z",
+      "tools": {
+        "components": [
+          {
+            "type": "application",
+            "name": "CodeClarity"
+          }
+        ]
+      },
+      "authors": [
+        {
+          "name": "Acme Shop"
+        }
+      ],
+      "component": {
+        "type": "application",
+        "bom-ref": "git+https://github.com/acme/shop@0123456789abcdef0123456789abcdef01234567",
+        "name": "shop"
+      }
+    },
+    "components": [
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/%40acme/pkg-a@1.0.0",
+        "name": "@acme/pkg-a",
+        "version": "1.0.0",
+        "purl": "pkg:npm/%40acme/pkg-a@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/lodash@4.17.15",
+        "name": "lodash",
+        "version": "4.17.15",
+        "purl": "pkg:npm/lodash@4.17.15"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/pkg-b@1.0.0",
+        "name": "pkg-b",
+        "version": "1.0.0",
+        "purl": "pkg:npm/pkg-b@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/pkg-c@1.0.0",
+        "name": "pkg-c",
+        "version": "1.0.0",
+        "purl": "pkg:npm/pkg-c@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/pkg-d@1.0.0",
+        "name": "pkg-d",
+        "version": "1.0.0",
+        "purl": "pkg:npm/pkg-d@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/pkg-e@1.0.0",
+        "name": "pkg-e",
+        "version": "1.0.0",
+        "purl": "pkg:npm/pkg-e@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/pkg-f@1.0.0",
+        "name": "pkg-f",
+        "version": "1.0.0",
+        "purl": "pkg:npm/pkg-f@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/pkg-g@1.0.0",
+        "name": "pkg-g",
+        "version": "1.0.0",
+        "purl": "pkg:npm/pkg-g@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/pkg-h@1.0.0",
+        "name": "pkg-h",
+        "version": "1.0.0",
+        "purl": "pkg:npm/pkg-h@1.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:npm/qs@1.0.0",
+        "name": "qs",
+        "version": "1.0.0",
+        "purl": "pkg:npm/qs@1.0.0"
+      }
+    ],
+    "vulnerabilities": [
+      {
+        "id": "CVE-2099-7001",
+        "references": [
+          {
+            "id": "GHSA-7001-aaaa-bbbb",
+            "source": {
+              "name": "OSV",
+              "url": "https://osv.dev/vulnerability/GHSA-7001-aaaa-bbbb"
+            }
+          }
+        ],
+        "recommendation": "Upgrade lodash to 4.17.21: npm install lodash@^4.17.21; Upgrade lodash to 4.17.21: npm install lodash@^4.17.21 --workspace packages/web",
+        "analysis": {
+          "state": "exploitable",
+          "response": ["update"],
+          "lastUpdated": "2029-05-01T10:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/lodash@4.17.15"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7002",
+        "recommendation": "No fix available",
+        "analysis": {
+          "state": "exploitable",
+          "lastUpdated": "2029-05-01T10:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/qs@1.0.0"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7003",
+        "analysis": {
+          "state": "not_affected",
+          "justification": "code_not_present",
+          "detail": "Not affected: component_not_present.",
+          "lastUpdated": "2029-07-03T00:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/%40acme/pkg-a@1.0.0"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7004",
+        "analysis": {
+          "state": "not_affected",
+          "justification": "code_not_present",
+          "detail": "Not affected: vulnerable_code_not_present.",
+          "lastUpdated": "2029-07-04T00:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/pkg-b@1.0.0"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7005",
+        "analysis": {
+          "state": "not_affected",
+          "justification": "code_not_reachable",
+          "detail": "Not affected: vulnerable_code_not_in_execute_path.",
+          "lastUpdated": "2029-07-05T00:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/pkg-c@1.0.0"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7006",
+        "analysis": {
+          "state": "not_affected",
+          "justification": "requires_environment",
+          "detail": "Not affected: vulnerable_code_cannot_be_controlled_by_adversary.",
+          "lastUpdated": "2029-07-06T00:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/pkg-d@1.0.0"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7007",
+        "analysis": {
+          "state": "not_affected",
+          "justification": "protected_by_mitigating_control",
+          "detail": "Not affected: inline_mitigations_already_exist.",
+          "lastUpdated": "2029-07-07T00:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/pkg-e@1.0.0"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7008",
+        "analysis": {
+          "state": "false_positive",
+          "detail": "The advisory is about another pkg-f.",
+          "lastUpdated": "2029-07-08T00:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/pkg-f@1.0.0"
+          }
+        ]
+      },
+      {
+        "id": "CVE-2099-7009",
+        "recommendation": "Risk accepted until 2030-03-31: Replaced by pkg-z next quarter.",
+        "analysis": {
+          "state": "exploitable",
+          "response": ["will_not_fix"],
+          "detail": "Replaced by pkg-z next quarter.",
+          "lastUpdated": "2029-07-09T00:00:00.000Z"
+        },
+        "affects": [
+          {
+            "ref": "pkg:npm/pkg-g@1.0.0"
+          }
+        ]
+      }
+    ]
+  }
+}

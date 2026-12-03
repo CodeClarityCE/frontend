@@ -127,7 +127,7 @@ const analyzers: OrgSettingsSubItem = {
 };
 const policies: OrgSettingsSubItem = {
   label: "Policies",
-  pages: ["policies", "policy", "vulnerability-policy"],
+  pages: ["policies", "policy"],
 };
 const logs: OrgSettingsSubItem = { label: "Audit logs", pages: ["logs"] };
 const tokens: OrgSettingsSubItem = {

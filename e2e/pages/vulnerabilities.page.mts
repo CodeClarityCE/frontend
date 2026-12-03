@@ -104,7 +104,6 @@ export function finding(
     // The API sends a VLAI entry with an empty score when there is none.
     VLAI: [{ Source: "NVD", Score: "", Confidence: 0 }],
     EPSS: { Score: 0.02, Percentile: 0.4 },
-    is_blacklisted: false,
     excepted: false,
     ...overrides,
   };

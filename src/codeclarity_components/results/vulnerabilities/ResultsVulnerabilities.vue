@@ -33,7 +33,6 @@ const executedSbomPlugins = computed(() =>
 
 const selectedWorkspace = ref(".");
 const ecosystemFilter = ref<string | null>(null);
-const showBlacklisted = ref(false);
 const showExcepted = ref(false);
 // Bumped when an exception is recorded, so the stats read again.
 const exceptionsRecorded = ref(0);
@@ -57,7 +56,6 @@ const exceptionsRecorded = ref(0);
       :analysis-i-d="analysis.id"
       :project-i-d="project.id"
       :executed-sbom-plugins="executedSbomPlugins"
-      :show-blacklisted="showBlacklisted"
       :show-excepted="showExcepted"
       :reload-key="exceptionsRecorded"
       @ecosystem-filter-changed="ecosystemFilter = $event"
@@ -90,7 +88,6 @@ const exceptionsRecorded = ref(0);
         :project-name="project.name"
         :workspace="selectedWorkspace"
         :ecosystem-filter="ecosystemFilter"
-        @show-blacklisted-changed="showBlacklisted = $event"
         @show-excepted-changed="showExcepted = $event"
         @excepted="exceptionsRecorded++"
       />

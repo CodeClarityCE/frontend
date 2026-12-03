@@ -57,18 +57,15 @@ test.describe("One plain error per failure", () => {
     const shown = await recordToasts(page);
     const policies = new OrgPoliciesPage(page);
     await policies.signIn();
-    await page.route(
-      `**/api/org/${ORG}/policies/vulnerability_policy**`,
-      (route) =>
-        route.fulfill(
-          businessError(403, "NotAuthorized", "Not authorized to do this."),
-        ),
+    await page.route(`**/api/org/${ORG}/policies/license_policy**`, (route) =>
+      route.fulfill(
+        businessError(403, "NotAuthorized", "Not authorized to do this."),
+      ),
     );
     await policies.gotoList();
-    await policies.tab("Vulnerability policies").click();
 
     await expect(
-      page.getByText("The vulnerability policies could not be loaded."),
+      page.getByText("The license policies could not be loaded."),
     ).toBeVisible();
     await expect(page.getByText(/Not authorized to do this/)).toHaveCount(0);
     expect(await shown()).toEqual([]);
@@ -80,7 +77,7 @@ test.describe("One plain error per failure", () => {
     const policies = new OrgPoliciesPage(page);
     await policies.signIn();
     await page.route(
-      `**/api/org/${ORG}/policies/vulnerability_policy/vp-2`,
+      `**/api/org/${ORG}/policies/license_policy/lp-2`,
       (route) =>
         route.request().method() === "DELETE"
           ? route.fulfill(
@@ -89,13 +86,10 @@ test.describe("One plain error per failure", () => {
           : route.fallback(),
     );
     await policies.gotoList();
-    await policies.tab("Vulnerability policies").click();
 
+    await page.getByRole("button", { name: "Delete No copyleft" }).click();
     await page
-      .getByRole("button", { name: "Delete Test fixtures only" })
-      .click();
-    await page
-      .getByRole("dialog", { name: "Delete Test fixtures only?" })
+      .getByRole("dialog", { name: "Delete No copyleft?" })
       .getByRole("button", { name: "Delete policy" })
       .click();
 

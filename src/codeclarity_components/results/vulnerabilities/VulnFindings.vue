@@ -52,7 +52,6 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  "show-blacklisted-changed": [show: boolean];
   "show-excepted-changed": [show: boolean];
   excepted: [];
 }>();
@@ -77,13 +76,6 @@ const filterState = ref<FilterState>(
         hide_correct_matching: { title: "Hide correct", value: false },
         hide_uncorroborated: { title: "Hide uncorroborated", value: false },
         hide_incorrect_matching: { title: "Hide incorrect", value: false },
-      },
-    },
-    BlacklistState: {
-      name: "Policy status",
-      type: FilterType.CHECKBOX,
-      data: {
-        show_blacklisted: { title: "Show policy excluded", value: false },
       },
     },
     HiddenState: {
@@ -181,12 +173,6 @@ const emptyText = computed(() =>
     : "No vulnerabilities found.",
 );
 
-const showBlacklisted = computed(
-  () =>
-    filterState.value.filterConfig.BlacklistState?.data.show_blacklisted
-      ?.value ?? false,
-);
-
 function hiddenShown(option: string): boolean {
   return (
     filterState.value.filterConfig.HiddenState?.data[option]?.value ?? false
@@ -223,7 +209,6 @@ function onExcepted(): void {
 }
 
 // The stats above the list follow the same toggle.
-watch(showBlacklisted, (show) => emit("show-blacklisted-changed", show));
 watch(showExcepted, (show) => emit("show-excepted-changed", show));
 
 // Counts requests so an answer for an earlier query is dropped.
@@ -254,7 +239,6 @@ async function load(): Promise<void> {
       active_filters: filterState.value.toString(),
       search_key: debouncedSearch.value,
       ecosystem_filter: props.ecosystemFilter ?? undefined,
-      show_blacklisted: showBlacklisted.value,
       show_contradicted: hiddenShown("show_contradicted"),
       show_retired: hiddenShown("show_retired"),
       show_excepted: showExcepted.value,

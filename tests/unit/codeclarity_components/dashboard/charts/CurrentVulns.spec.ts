@@ -74,7 +74,6 @@ const list = (
   hidden_counts: {
     contradicted: 0,
     retired_all: 0,
-    excluded_by_policy: 0,
     excepted: 0,
   },
   severity_counts: {
@@ -339,8 +338,7 @@ describe("CurrentVulns", () => {
       hidden_counts: {
         contradicted: 2,
         retired_all: 0,
-        excluded_by_policy: 1,
-        excepted: 0,
+        excepted: 1,
       },
     };
     getVulnerabilities.mockResolvedValue(hiding);
@@ -355,29 +353,21 @@ describe("CurrentVulns", () => {
       expect.stringMatching(
         /^2 hidden: contradicted by another source\s*Show$/,
       ),
-      expect.stringMatching(
-        /^1 hidden: excluded by a vulnerability policy\s*Show$/,
-      ),
+      expect.stringMatching(/^1 hidden: excepted\s*Show$/),
     ]);
 
     await wrapper
-      .find(
-        'button[aria-label="Show instances excluded by a vulnerability policy"]',
-      )
+      .find('button[aria-label="Show instances excepted"]')
       .trigger("click");
     await flushPromises();
 
     expect(getVulnerabilities).toHaveBeenLastCalledWith({
-      show: ["excluded_by_policy"],
+      show: ["excepted"],
     });
-    expect(hidden()[1]).toMatch(
-      /^1 shown: excluded by a vulnerability policy\s*Hide$/,
-    );
+    expect(hidden()[1]).toMatch(/^1 shown: excepted\s*Hide$/);
 
     await wrapper
-      .find(
-        'button[aria-label="Hide instances excluded by a vulnerability policy"]',
-      )
+      .find('button[aria-label="Hide instances excepted"]')
       .trigger("click");
     await flushPromises();
     expect(getVulnerabilities).toHaveBeenLastCalledWith({});

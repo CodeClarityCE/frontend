@@ -63,7 +63,7 @@
               - columnheader "Impact"
               - columnheader "Actions"
           - rowgroup:
-            - 'row /CVE-\d+-\d+ Exploit risk \d+\.\d+% Critical 9\.8 CVSS 3\.1 lodash@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS \d+\.\d+% Confidentiality: High Integrity: Low Create Ticket Add exception for lodash 1\.0\.0 Add to Policy/':
+            - 'row /CVE-\d+-\d+ Exploit risk \d+\.\d+% Critical 9\.8 CVSS 3\.1 lodash@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS \d+\.\d+% Confidentiality: High Integrity: Low Create Ticket Add exception for lodash 1\.0\.0/':
               - cell /CVE-\d+-\d+ Exploit risk \d+\.\d+%/:
                 - link /CVE-\d+-\d+/:
                   - /url: /results/vulnerabilities_details?analysis_id=2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f04&project_id=1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e03&finding_id=CVE-2024-0001&workspace=.&dependency=lodash&version=1.0.0
@@ -83,11 +83,10 @@
                 - list:
                   - listitem: "Confidentiality: High"
                   - listitem: "Integrity: Low"
-              - cell "Create Ticket Add exception for lodash 1.0.0 Add to Policy":
+              - cell "Create Ticket Add exception for lodash 1.0.0":
                 - button "Create Ticket"
                 - button "Add exception for lodash 1.0.0"
-                - button "Add to Policy"
-            - 'row /CVE-\d+-\d+ Uncorroborated High 7\.5 CVSS 3\.1 express@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS 2\.0% Confidentiality: High Integrity: Low Create Ticket Add exception for express 1\.0\.0 Add to Policy/':
+            - 'row /CVE-\d+-\d+ Uncorroborated High 7\.5 CVSS 3\.1 express@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS 2\.0% Confidentiality: High Integrity: Low Create Ticket Add exception for express 1\.0\.0/':
               - cell /CVE-\d+-\d+ Uncorroborated/:
                 - link /CVE-\d+-\d+/:
                   - /url: /results/vulnerabilities_details?analysis_id=2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f04&project_id=1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e03&finding_id=CVE-2024-0002&workspace=.&dependency=express&version=1.0.0
@@ -107,11 +106,10 @@
                 - list:
                   - listitem: "Confidentiality: High"
                   - listitem: "Integrity: Low"
-              - cell "Create Ticket Add exception for express 1.0.0 Add to Policy":
+              - cell "Create Ticket Add exception for express 1.0.0":
                 - button "Create Ticket"
                 - button "Add exception for express 1.0.0"
-                - button "Add to Policy"
-            - 'row /CVE-\d+-\d+ Medium 5\.3 CVSS 3\.1 axios@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS 2\.0% Confidentiality: High Integrity: Low Create Ticket Add exception for axios 1\.0\.0 Add to Policy/':
+            - 'row /CVE-\d+-\d+ Medium 5\.3 CVSS 3\.1 axios@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS 2\.0% Confidentiality: High Integrity: Low Create Ticket Add exception for axios 1\.0\.0/':
               - cell /CVE-\d+-\d+/:
                 - link /CVE-\d+-\d+/:
                   - /url: /results/vulnerabilities_details?analysis_id=2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f04&project_id=1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e03&finding_id=CVE-2024-0003&workspace=.&dependency=axios&version=1.0.0
@@ -130,11 +128,10 @@
                 - list:
                   - listitem: "Confidentiality: High"
                   - listitem: "Integrity: Low"
-              - cell "Create Ticket Add exception for axios 1.0.0 Add to Policy":
+              - cell "Create Ticket Add exception for axios 1.0.0":
                 - button "Create Ticket"
                 - button "Add exception for axios 1.0.0"
-                - button "Add to Policy"
-            - 'row /CVE-\d+-\d+ Low 2\.1 CVSS 3\.1 minimist@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS 2\.0% Confidentiality: High Create Ticket Add exception for minimist 1\.0\.0 Add to Policy/':
+            - 'row /CVE-\d+-\d+ Low 2\.1 CVSS 3\.1 minimist@1\.0\.0 CWE-\d+ OWASP A03 Injection 3\.9 EPSS 2\.0% Confidentiality: High Create Ticket Add exception for minimist 1\.0\.0/':
               - cell /CVE-\d+-\d+/:
                 - link /CVE-\d+-\d+/:
                   - /url: /results/vulnerabilities_details?analysis_id=2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f04&project_id=1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e03&finding_id=CVE-2024-0004&workspace=.&dependency=minimist&version=1.0.0
@@ -152,7 +149,6 @@
               - 'cell "Confidentiality: High"':
                 - list:
                   - listitem: "Confidentiality: High"
-              - cell "Create Ticket Add exception for minimist 1.0.0 Add to Policy":
+              - cell "Create Ticket Add exception for minimist 1.0.0":
                 - button "Create Ticket"
                 - button "Add exception for minimist 1.0.0"
-                - button "Add to Policy"

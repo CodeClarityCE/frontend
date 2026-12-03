@@ -457,7 +457,13 @@ const LINK =
                   packageUpdates.length === 1 ? "dependency" : "dependencies"
                 }}
               </Button>
-              <SbomExportMenu :exporting="exporting" @export="exportReport" />
+              <SbomExportMenu
+                :exporting="exporting"
+                :project-id="projectID"
+                :project-name="projectName"
+                :analysis-id="analysisID"
+                @export="exportReport"
+              />
             </div>
           </CardContent>
         </Card>

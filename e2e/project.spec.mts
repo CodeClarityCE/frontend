@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
+import vexContract from "./contracts/vex-openvex.json" with { type: "json" };
 import { expectNoAxeViolations } from "./helpers/a11y.mjs";
 import { expectPageSweep } from "./helpers/page-sweep.mjs";
 import { describeOnAPhone } from "./helpers/phone.mjs";
@@ -16,6 +18,63 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("Project page", () => {
+  test("the export menu downloads the current analysis's OpenVEX document", async ({
+    page,
+  }) => {
+    const project = new ProjectPage(page);
+    await project.signIn();
+    const requests: string[] = [];
+    await page.route(
+      "**/api/org/org-123/projects/proj-2/vex?**",
+      async (route) => {
+        requests.push(new URL(route.request().url()).search);
+        await route.fulfill({ json: vexContract.response });
+      },
+    );
+    await project.goto("proj-2");
+    await expect(project.heading).toHaveText("web-frontend");
+
+    await page.getByRole("button", { name: "Export" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: /OpenVEX/ }).click();
+    const file = await download;
+
+    expect(requests).toEqual(["?format=openvex"]);
+    expect(file.suggestedFilename()).toBe("web-frontend.openvex.json");
+    expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual(
+      vexContract.response,
+    );
+  });
+
+  test("the export menu says when the project has no analysis to state", async ({
+    page,
+  }) => {
+    const project = new ProjectPage(page);
+    await project.signIn();
+    await page.route("**/api/org/org-123/projects/proj-2/vex?**", (route) =>
+      route.fulfill({
+        status: 409,
+        json: {
+          status_code: 409,
+          status: "failure",
+          error_code: "VexAnalysisNotAvailable",
+          error_message:
+            "The project has no analysis with stored vulnerability results to state.",
+        },
+      }),
+    );
+    await project.goto("proj-2");
+
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("menuitem", { name: /OpenVEX/ }).click();
+
+    await expect(
+      page.getByText(
+        "No analysis with vulnerability results yet. Run one, then export the VEX.",
+      ),
+    ).toBeVisible();
+  });
+
   test("shows the project's own available updates", async ({ page }) => {
     const project = new ProjectPage(page);
     await project.signIn();

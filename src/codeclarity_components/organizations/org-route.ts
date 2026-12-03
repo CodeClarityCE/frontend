@@ -32,7 +32,6 @@ const formPages: Record<string, OrgView> = {
   analyzers: "analyzers",
   policies: "policies",
   policy: "policies",
-  "vulnerability-policy": "policies",
 };
 
 export function orgView(params: {
@@ -80,13 +79,10 @@ export function orgTitle(params: {
   orgId?: string;
 }): string {
   const view = orgView(params);
-  const { action, page } = params;
+  const { action } = params;
   if (action === "manage") return viewTitles[view];
   const verb = action === "edit" ? "Edit" : "New";
   if (view === "analyzers") return `${verb} analyzer`;
-  if (view === "policies") {
-    const kind = page?.includes("vulnerability") ? "vulnerability" : "license";
-    return `${verb} ${kind} policy`;
-  }
+  if (view === "policies") return `${verb} license policy`;
   return viewTitles[view];
 }

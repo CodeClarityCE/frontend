@@ -121,7 +121,6 @@ const vulnerabilities = {
   hidden_counts: {
     contradicted: 0,
     retired_all: 0,
-    excluded_by_policy: 0,
     excepted: 0,
   },
 };

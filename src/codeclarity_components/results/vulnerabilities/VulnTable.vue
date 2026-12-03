@@ -7,7 +7,6 @@ import ExceptedBadge from "@/codeclarity_components/exceptions/components/Except
 import CreateTicketButton from "@/codeclarity_components/tickets/components/CreateTicketButton.vue";
 
 import AddExceptionAction from "./components/AddExceptionAction.vue";
-import AddToPolicyButton from "./components/AddToPolicyButton.vue";
 import {
   aiAssessments,
   detailsRoute,
@@ -213,12 +212,6 @@ function rowKey(finding: VulnerabilityMerged): string {
         <AddExceptionAction
           :finding="row"
           @add="emit('add-exception', row, $event)"
-        />
-        <AddToPolicyButton
-          v-if="!row.is_blacklisted"
-          :vulnerability-id="row.Vulnerability"
-          size="sm"
-          variant="outline"
         />
       </div>
     </template>

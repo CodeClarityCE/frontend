@@ -166,23 +166,21 @@ test.describe("Vulnerability results", () => {
 
     await page.getByRole("button", { name: "Filters" }).click();
     await page
-      .getByRole("menuitemcheckbox", { name: "Show policy excluded" })
+      .getByRole("menuitemcheckbox", { name: "Hide uncorroborated" })
       .click();
     await page.keyboard.press("Escape");
 
     await expect
-      .poll(() => vulns.lastQuery().get("show_blacklisted"))
-      .toBe("true");
-    expect(vulns.lastQuery().get("active_filters")).toBe("show_blacklisted");
+      .poll(() => vulns.lastQuery().get("active_filters"))
+      .toBe("hide_uncorroborated");
+    expect(vulns.lastQuery().has("show_blacklisted")).toBe(false);
 
     await page
       .getByRole("button", {
-        name: "Remove filter Policy status: Show policy excluded",
+        name: "Remove filter Matching: Hide uncorroborated",
       })
       .click();
-    await expect
-      .poll(() => vulns.lastQuery().get("show_blacklisted"))
-      .toBe("false");
+    await expect.poll(() => vulns.lastQuery().get("active_filters")).toBe("");
   });
 
   test("the table sorts and pages on the server", async ({ page }) => {
@@ -413,7 +411,7 @@ test.describe("Vulnerability details", () => {
     await expectVisibleFocus(back);
     await page.keyboard.press("Tab");
     await expectVisibleFocus(
-      page.getByRole("button", { name: "Add to Policy" }),
+      page.getByRole("button", { name: "Add exception for lodash 4.17.20" }),
     );
     await page.keyboard.press("Tab");
     await expectVisibleFocus(

@@ -23,25 +23,6 @@ export function licensePolicy(
   };
 }
 
-/** A vulnerability policy as the API list returns it: no author. */
-function vulnerabilityPolicy(
-  id: string,
-  name: string,
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> {
-  return {
-    id,
-    name,
-    description: `${name} excluded from results`,
-    policy_type: "VULNERABILITY_POLICY",
-    default: false,
-    created_by: "",
-    created_on: "2026-10-02T09:00:00Z",
-    content: ["CVE-2024-0001", "CVE-2024-0002"],
-    ...overrides,
-  };
-}
-
 /** An SPDX license from the knowledge base. */
 export function license(id: string, name: string): Record<string, unknown> {
   return {
@@ -67,13 +48,6 @@ export function license(id: string, name: string): Record<string, unknown> {
 const sampleLicensePolicies = [
   licensePolicy("lp-1", "Permissive only", { default: true }),
   licensePolicy("lp-2", "No copyleft", { content: ["GPL-3.0-only"] }),
-];
-
-const sampleVulnerabilityPolicies = [
-  vulnerabilityPolicy("vp-1", "False positives", { default: true }),
-  vulnerabilityPolicy("vp-2", "Test fixtures only", {
-    content: ["CVE-2023-1234"],
-  }),
 ];
 
 const sampleLicenses = [
@@ -115,14 +89,11 @@ export class OrgPoliciesPage {
   async signIn(
     options: {
       licensePolicies?: unknown[];
-      vulnerabilityPolicies?: unknown[];
       licenses?: unknown[];
     } = {},
   ): Promise<void> {
     await this.shell.signIn();
     const licensePolicies = options.licensePolicies ?? sampleLicensePolicies;
-    const vulnerabilityPolicies =
-      options.vulnerabilityPolicies ?? sampleVulnerabilityPolicies;
 
     await this.page.route(`**/api/org/${ORG}/policies/**`, (route: Route) => {
       const request = route.request();
@@ -135,12 +106,8 @@ export class OrgPoliciesPage {
           status: "success",
         });
       }
-      const [, kind, id] =
-        /\/policies\/(license_policy|vulnerability_policy)\/?(.*)$/.exec(
-          path,
-        ) ?? [];
-      const list =
-        kind === "license_policy" ? licensePolicies : vulnerabilityPolicies;
+      const [, id] = /\/policies\/license_policy\/?(.*)$/.exec(path) ?? [];
+      const list = licensePolicies;
       if (id) {
         const found = (list as { id: string }[]).find((p) => p.id === id);
         if (!found) return route.fulfill({ status: 404, json: notFound });
@@ -167,14 +134,6 @@ export class OrgPoliciesPage {
 
   async gotoEditLicense(id = "lp-1"): Promise<void> {
     await this.shell.goto(`/orgs/edit/policy/${ORG}?policyId=${id}`);
-  }
-
-  async gotoCreateVulnerability(): Promise<void> {
-    await this.shell.goto(`/orgs/add/vulnerability-policy/${ORG}`);
-  }
-
-  tab(name: string): Locator {
-    return this.page.getByRole("tab", { name });
   }
 
   table(name: string): Locator {

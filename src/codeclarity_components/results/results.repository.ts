@@ -31,8 +31,6 @@ export interface GetSbomStatsRequestOptions extends AuthRepoMethodGetRequestOpti
 }
 
 export interface GetVulnerabilityStatsRequestOptions extends GetSbomStatsRequestOptions {
-  // Count vulnerabilities a policy excludes, like the list's toggle.
-  show_blacklisted?: boolean;
   // Count instances an exception matches, like the list's toggle.
   show_excepted?: boolean;
 }
@@ -78,7 +76,6 @@ export interface GetSbomRequestOptions
   search_key: string;
   ecosystem_filter?: string;
   runIndex?: number | null;
-  show_blacklisted?: boolean;
   // Show instances hidden by default because another source contradicts them or all retired them.
   show_contradicted?: boolean;
   show_retired?: boolean;
@@ -332,9 +329,6 @@ export class ResultsRepository extends BaseRepository {
       queryParams.ecosystem_filter = options.ecosystem_filter;
     }
 
-    if (options.show_blacklisted !== undefined) {
-      queryParams.show_blacklisted = options.show_blacklisted.toString();
-    }
     if (options.show_excepted !== undefined) {
       queryParams.show_excepted = options.show_excepted.toString();
     }
@@ -405,9 +399,6 @@ export class ResultsRepository extends BaseRepository {
       queryParams.ecosystem_filter = options.ecosystem_filter;
     }
 
-    if (options.show_blacklisted !== undefined) {
-      queryParams.show_blacklisted = options.show_blacklisted.toString();
-    }
     if (options.show_contradicted) queryParams.show_contradicted = "true";
     if (options.show_retired) queryParams.show_retired = "true";
     if (options.show_excepted !== undefined) {

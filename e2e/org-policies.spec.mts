@@ -60,26 +60,6 @@ test.describe("Organisation policies list", () => {
     await expect(main).not.toContainText(/\ballow\b|\bblock\b/i);
   });
 
-  test("deleting a license policy asks first, then removes it", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn();
-    await policies.gotoList();
-
-    await page.getByRole("button", { name: "Delete No copyleft" }).click();
-
-    const dialog = page.getByRole("dialog", { name: "Delete No copyleft?" });
-    await expect(dialog).toContainText("This cannot be undone.");
-    expect(policies.writes).toEqual([]);
-    await dialog.getByRole("button", { name: "Delete policy" }).click();
-
-    await expect(policies.rows("License policies")).toHaveCount(1);
-    expect(policies.writes).toEqual([
-      "DELETE /org/org-123/policies/license_policy/lp-2",
-    ]);
-  });
-
   test("the type and author columns appear once the server returns them", async ({
     page,
   }) => {
@@ -101,42 +81,6 @@ test.describe("Organisation policies list", () => {
     await expect(rows.nth(1)).toContainText("Block list");
   });
 
-  test("the vulnerability tab lists the vulnerability policies", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn();
-    await policies.gotoList();
-
-    await policies.tab("Vulnerability policies").click();
-
-    const rows = policies.rows("Vulnerability policies");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText("False positives");
-    await expect(rows.nth(1)).toContainText("Test fixtures only");
-  });
-
-  test("the selected tab is kept in the URL and restored on reload", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn();
-    await policies.gotoList();
-
-    await policies.tab("Vulnerability policies").click();
-    await expect(page).toHaveURL(/[?&]tab=vulnerability(&|$)/);
-
-    await page.reload();
-    await expect(policies.tab("Vulnerability policies")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(policies.rows("Vulnerability policies")).toHaveCount(2);
-
-    await policies.tab("License policies").click();
-    await expect(page).toHaveURL(/[?&]tab=license(&|$)/);
-  });
-
   test("an organisation with no license policies sees the owl and a first step", async ({
     page,
   }) => {
@@ -154,35 +98,17 @@ test.describe("Organisation policies list", () => {
     await expect(page).toHaveURL(/\/orgs\/add\/policy\/org-123\/?$/);
   });
 
-  test("an organisation with no vulnerability policies sees the owl", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn({ vulnerabilityPolicies: [] });
-    await policies.gotoList();
-    await policies.tab("Vulnerability policies").click();
-
-    await expect(
-      page.getByRole("heading", { name: "No vulnerability policies yet" }),
-    ).toBeVisible();
-    await expectPageSweep(page);
-    await expectMainSnapshot(page, "org-policies-vulnerability-empty");
-  });
-
-  test("deleting a vulnerability policy asks first, in red, and keeps focus in the dialog", async ({
+  test("deleting a policy asks first, in red, and keeps focus in the dialog", async ({
     page,
   }) => {
     const policies = new OrgPoliciesPage(page);
     await policies.signIn();
     await policies.gotoList();
-    await policies.tab("Vulnerability policies").click();
 
-    await page
-      .getByRole("button", { name: "Delete Test fixtures only" })
-      .click();
+    await page.getByRole("button", { name: "Delete No copyleft" }).click();
 
     const dialog = page.getByRole("dialog", {
-      name: "Delete Test fixtures only?",
+      name: "Delete No copyleft?",
     });
     await expect(dialog).toBeVisible();
     const confirm = dialog.getByRole("button", { name: "Delete policy" });
@@ -201,21 +127,19 @@ test.describe("Organisation policies list", () => {
     await expect(dialog).toHaveCount(0);
     expect(policies.writes).toEqual([]);
 
-    await page
-      .getByRole("button", { name: "Delete Test fixtures only" })
-      .click();
+    await page.getByRole("button", { name: "Delete No copyleft" }).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Delete policy" })
       .click();
 
-    await expect(policies.rows("Vulnerability policies")).toHaveCount(1);
+    await expect(policies.rows("License policies")).toHaveCount(1);
     expect(policies.writes).toEqual([
-      "DELETE /org/org-123/policies/vulnerability_policy/vp-2",
+      "DELETE /org/org-123/policies/license_policy/lp-2",
     ]);
   });
 
-  test("Tab reaches the tabs, actions, filter, sort buttons and row actions with visible focus", async ({
+  test("Tab reaches the actions, filter, sort buttons and row actions with visible focus", async ({
     page,
   }) => {
     const policies = new OrgPoliciesPage(page);
@@ -224,12 +148,10 @@ test.describe("Organisation policies list", () => {
     const table = policies.table("License policies");
     await expect(policies.rows("License policies")).toHaveCount(2);
 
-    const licenseTab = policies.tab("License policies");
-    await licenseTab.focus();
-    await expectVisibleFocus(licenseTab);
+    const create = page.getByRole("link", { name: "New license policy" });
+    await create.focus();
+    await expectVisibleFocus(create);
     for (const target of [
-      page.getByRole("tabpanel"),
-      page.getByRole("link", { name: "New license policy" }),
       page.getByRole("searchbox", { name: "Filter license policies" }),
       table.getByRole("button", { name: "Name" }),
       table.getByRole("button", { name: "Licenses" }),
@@ -250,13 +172,6 @@ test.describe("Organisation policies list", () => {
     await expectPageSweep(page);
     await expectMainSnapshot(page, "org-policies-license");
     await expectScreenshots(page, "org-policies-license");
-
-    await policies.tab("Vulnerability policies").click();
-    await expect(policies.rows("Vulnerability policies")).toHaveCount(2);
-    await expectNoAxeViolations(page);
-    await expectPageSweep(page);
-    await expectMainSnapshot(page, "org-policies-vulnerability");
-    await expectScreenshots(page, "org-policies-vulnerability");
   });
 });
 
@@ -438,33 +353,6 @@ test.describe("License policy form", () => {
   });
 });
 
-test.describe("Vulnerability policy form", () => {
-  test("submitting an empty form explains each missing field", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn();
-    await policies.gotoCreateVulnerability();
-    await expect(policies.heading).toHaveText("New vulnerability policy");
-
-    await page.getByRole("button", { name: "Create policy" }).click();
-
-    await expect(page.getByRole("textbox", { name: "Name" })).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
-    await expect(
-      page.getByText("Pick at least one vulnerability"),
-    ).toBeVisible();
-    expect(policies.writes).toEqual([]);
-
-    await expectNoAxeViolations(page);
-    await expectPageSweep(page);
-    await expectMainSnapshot(page, "org-policies-vulnerability-create-errors");
-    await expectScreenshots(page, "org-policies-vulnerability-create-errors");
-  });
-});
-
 describeOnAPhone("On a phone", () => {
   test("the policies list does not scroll sideways", async ({ page }) => {
     const policies = new OrgPoliciesPage(page);
@@ -486,17 +374,5 @@ describeOnAPhone("On a phone", () => {
 
     await expectPageSweep(page);
     await expectScreenshots(page, "license-policy-form");
-  });
-
-  test("the vulnerability policies tab fits without scrolling sideways", async ({
-    page,
-  }) => {
-    const policies = new OrgPoliciesPage(page);
-    await policies.signIn();
-    await policies.gotoList();
-    await policies.tab("Vulnerability policies").click();
-    await expect(policies.rows("Vulnerability policies")).toHaveCount(2);
-    await expectPageSweep(page);
-    await expectScreenshots(page, "org-policies-vulnerability");
   });
 });

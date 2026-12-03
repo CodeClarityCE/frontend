@@ -11,7 +11,6 @@ import { Button } from "@/shadcn/ui/button";
 import { Skeleton } from "@/shadcn/ui/skeleton";
 
 import AddExceptionAction from "./components/AddExceptionAction.vue";
-import AddToPolicyButton from "./components/AddToPolicyButton.vue";
 import {
   aiAssessments,
   detailsRoute,
@@ -172,12 +171,6 @@ function cweUrl(id: string): string {
               :finding="finding"
               @add="emit('add-exception', finding, $event)"
             />
-            <AddToPolicyButton
-              v-if="!finding.is_blacklisted"
-              :vulnerability-id="finding.Vulnerability"
-              size="sm"
-              variant="outline"
-            />
           </div>
         </div>
 
@@ -226,9 +219,8 @@ function cweUrl(id: string): string {
             class="flex flex-col gap-1 text-muted-foreground"
           >
             <li v-for="signal in findingSignals(finding)" :key="signal.label">
-              <span class="font-medium text-foreground">{{
-                signal.label
-              }}</span>: {{ signal.detail }}
+              <span class="font-medium text-foreground">{{ signal.label }}</span
+              >: {{ signal.detail }}
             </li>
           </ul>
 

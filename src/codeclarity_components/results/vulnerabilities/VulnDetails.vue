@@ -1,10 +1,14 @@
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
-import { ArrowLeft, ExternalLink, Globe } from "@lucide/vue";
+import { ArrowLeft, ExternalLink, Globe, ShieldCheck } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import { PageHeading, SeverityBadge, StatTile } from "@/base_components/page";
+import AddExceptionDialog, {
+  type ExceptionTarget,
+} from "@/codeclarity_components/exceptions/components/AddExceptionDialog.vue";
+import { ProjectRepository } from "@/codeclarity_components/projects/project.repository";
 import { ResultsRepository } from "@/codeclarity_components/results/results.repository";
 import { type VulnerabilityDetails } from "@/codeclarity_components/results/vulnerabilities/VulnDetails/VulnDetails";
 import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
@@ -28,7 +32,6 @@ import {
 import ResultsNotFound from "../components/ResultsNotFound.vue";
 import { isNotFound, resultsRoute } from "../result-errors";
 
-import AddToPolicyButton from "./components/AddToPolicyButton.vue";
 import { workspaceFromQuery } from "./vuln-format";
 import SourceVerdicts from "./VulnDetails/SourceVerdicts.vue";
 import VulnDetailsHeader from "./VulnDetails/VulnDetailsHeader.vue";
@@ -130,6 +133,36 @@ const isNpm = computed(
     finding.value?.other?.package_manager === "YARN",
 );
 
+// "Add exception" for this package version, in this analysis's project.
+const projectRepository = new ProjectRepository();
+const exceptionTarget = ref<ExceptionTarget>();
+const exceptionOpen = ref(false);
+
+async function addException(): Promise<void> {
+  const org = userStore.getDefaultOrg;
+  const dependency = finding.value?.dependency_info;
+  if (!org || !finding.value || !dependency) return;
+  let name = "this project";
+  try {
+    name = (
+      await projectRepository.getProjectById({
+        orgId: org.id,
+        projectId: props.projectID,
+        handleBusinessErrors: true,
+      })
+    ).data.name;
+  } catch {
+    // The dialog still works with a generic project name.
+  }
+  exceptionTarget.value = {
+    vulnerability_id: finding.value.vulnerability_info.vulnerability_id,
+    package: dependency.name,
+    installed_version: dependency.version || null,
+    projects: [{ id: props.projectID, name }],
+  };
+  exceptionOpen.value = true;
+}
+
 const linkClass =
   "inline-flex items-center gap-2 rounded-sm font-medium text-brand-subtle-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 </script>
@@ -175,11 +208,18 @@ const linkClass =
           >
         </template>
         <template #actions>
-          <AddToPolicyButton
-            :vulnerability-id="finding.vulnerability_info.vulnerability_id"
-            size="default"
+          <Button
+            v-if="finding.dependency_info"
             variant="outline"
-          />
+            class="gap-1"
+            @click="addException"
+          >
+            <ShieldCheck aria-hidden="true" class="size-4" />
+            Add exception<span class="sr-only">
+              for {{ finding.dependency_info.name }}
+              {{ finding.dependency_info.version }}</span
+            >
+          </Button>
         </template>
       </PageHeading>
 
@@ -408,5 +448,11 @@ const linkClass =
     </template>
 
     <VulnDetailsLoader v-else />
+    <AddExceptionDialog
+      v-if="exceptionTarget && userStore.getDefaultOrg"
+      v-model:open="exceptionOpen"
+      :org-id="userStore.getDefaultOrg.id"
+      :target="exceptionTarget"
+    />
   </div>
 </template>

@@ -28,7 +28,6 @@ const props = withDefaults(
     analysisID?: string;
     projectID?: string;
     executedSbomPlugins?: string[];
-    showBlacklisted?: boolean;
     showExcepted?: boolean;
     // Changes when the stats must be read again.
     reloadKey?: number;
@@ -37,7 +36,6 @@ const props = withDefaults(
     projectID: "",
     analysisID: "",
     executedSbomPlugins: () => [],
-    showBlacklisted: false,
     showExcepted: false,
     reloadKey: 0,
   },
@@ -75,7 +73,6 @@ async function loadStats(): Promise<void> {
       analysisId: props.analysisID,
       workspace: selected_workspace.value,
       ecosystem_filter: ecosystemFilter.value ?? undefined,
-      show_blacklisted: props.showBlacklisted,
       show_excepted: props.showExcepted,
       handleBusinessErrors: true,
     });
@@ -100,7 +97,6 @@ watch(
     () => props.analysisID,
     selected_workspace,
     ecosystemFilter,
-    () => props.showBlacklisted,
     () => props.showExcepted,
     () => props.reloadKey,
   ],

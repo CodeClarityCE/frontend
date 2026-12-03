@@ -118,7 +118,12 @@ const vulnerabilities = {
   matching_count: 4,
   filter_count: {},
   severity_counts: { CRITICAL: 2, HIGH: 5, MEDIUM: 9, LOW: 4, NONE: 0 },
-  hidden_counts: { contradicted: 0, retired_all: 0, excluded_by_policy: 0 },
+  hidden_counts: {
+    contradicted: 0,
+    retired_all: 0,
+    excluded_by_policy: 0,
+    excepted: 0,
+  },
 };
 
 /** One week of the trend as the API sends it, starting on Monday `start` (UTC). */
@@ -213,6 +218,8 @@ export class DashboardPage {
   readonly requests = new Map<string, number>();
   /** Query strings of the Update next card's requests */
   readonly updatesQueries: string[] = [];
+  /** Query strings of the vulnerability list's requests */
+  readonly vulnerabilityQueries: string[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -244,6 +251,8 @@ export class DashboardPage {
       licenseDist?: Record<string, number>;
       /** Rows of the Update next card */
       updates?: unknown[];
+      /** The vulnerability list's hidden instances per reason */
+      hiddenCounts?: Record<string, number>;
     } = {},
   ): Promise<() => void> {
     await this.shell.signIn();
@@ -304,7 +313,16 @@ export class DashboardPage {
         "/dashboard/overall_cia_impact": ciaImpact,
       };
       if (path in dashboard) return fulfil(route, { data: dashboard[path] });
-      if (path === "/vulnerabilities") return fulfil(route, vulnerabilities);
+      if (path === "/vulnerabilities") {
+        this.vulnerabilityQueries.push(new URL(route.request().url()).search);
+        return fulfil(route, {
+          ...vulnerabilities,
+          hidden_counts: {
+            ...vulnerabilities.hidden_counts,
+            ...options.hiddenCounts,
+          },
+        });
+      }
       if (path === "/remediations/fix-next") return fulfil(route, { data: [] });
       if (path === "/updates") {
         this.updatesQueries.push(new URL(route.request().url()).search);

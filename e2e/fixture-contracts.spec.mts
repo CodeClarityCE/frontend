@@ -235,6 +235,7 @@ const contracts = [
     rules: {
       nullable: [
         "$.data.projects[].instances[].ticket",
+        "$.data.projects[].instances[].exception",
         "$.data.details.known_exploited",
       ],
     },

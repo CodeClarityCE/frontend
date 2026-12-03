@@ -71,7 +71,12 @@ const list = (
   total_pages: 1,
   matching_count: data.length,
   filter_count: {},
-  hidden_counts: { contradicted: 0, retired_all: 0, excluded_by_policy: 0 },
+  hidden_counts: {
+    contradicted: 0,
+    retired_all: 0,
+    excluded_by_policy: 0,
+    excepted: 0,
+  },
   severity_counts: {
     CRITICAL: 0,
     HIGH: 0,
@@ -331,7 +336,12 @@ describe("CurrentVulns", () => {
   it("says how many instances it hid and why, and shows them on request", async () => {
     const hiding = {
       ...two,
-      hidden_counts: { contradicted: 2, retired_all: 0, excluded_by_policy: 1 },
+      hidden_counts: {
+        contradicted: 2,
+        retired_all: 0,
+        excluded_by_policy: 1,
+        excepted: 0,
+      },
     };
     getVulnerabilities.mockResolvedValue(hiding);
     const { wrapper } = await mountCard();

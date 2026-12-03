@@ -248,13 +248,42 @@ test.describe("Exceptions page", () => {
         body: {
           statement: "Replaced in Q2.",
           external_url: "https://issues.example.com/9",
-          expires_on: new Date("2027-03-01T00:00:00").toISOString(),
+          expires_on: "2027-03-01T00:00:00.000Z",
         },
       },
     ]);
     await expect(exceptions.row("GHSA-952p-6rrq-rcjv")).toContainText(
       "Replaced in Q2.",
     );
+  });
+
+  test.describe("west of UTC, late in the evening", () => {
+    test.use({ timezoneId: "America/Los_Angeles" });
+
+    test("the latest date an accepted risk allows is one the API accepts", async ({
+      page,
+    }) => {
+      // 18:00 in Los Angeles is already the next day in UTC.
+      const now = new Date("2026-11-14T02:00:00Z");
+      const exceptions = new OrgExceptionsPage(page);
+      await exceptions.signIn({ exceptions: all, now });
+      await exceptions.goto();
+      await exceptions
+        .row("GHSA-952p-6rrq-rcjv")
+        .getByRole("button", { name: "Edit" })
+        .click();
+      const expires = exceptions.editDialog.getByLabel("Expires on");
+      const latest = await expires.getAttribute("max");
+      await expires.fill(latest!);
+      await exceptions.editDialog.getByRole("button", { name: "Save" }).click();
+
+      await expect(exceptions.editDialog).toBeHidden();
+      const sent = String(exceptions.edits[0]?.body.expires_on);
+      expect(sent).toBe(`${latest}T00:00:00.000Z`);
+      expect(Date.parse(sent)).toBeLessThanOrEqual(
+        now.getTime() + 365 * 24 * 60 * 60 * 1000,
+      );
+    });
   });
 
   test("clearing the link and expiry of a not-affected exception sends nulls", async ({

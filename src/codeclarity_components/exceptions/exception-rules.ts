@@ -5,7 +5,7 @@ import {
 
 import { ExceptionKind } from "./exception.entity";
 
-/** How far ahead an accepted risk may expire, as the API allows. */
+/** How far ahead an accepted risk may expire; a copy of the API's exception-expiry.ts value. */
 export const ACCEPTED_RISK_MAX_DAYS = 365;
 
 /**

@@ -11,20 +11,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shadcn/ui/dialog";
-import { Input } from "@/shadcn/ui/input";
-import { Label } from "@/shadcn/ui/label";
 import { Spinner } from "@/shadcn/ui/spinner";
-import { Textarea } from "@/shadcn/ui/textarea";
 import { errorToast, successToast } from "@/utils/toasts";
 
+import {
+  expiryInstant,
+  useExceptionFields,
+} from "../composables/useExceptionFields";
 import {
   type ExceptionEdit,
   ExceptionKind,
   type ExceptionView,
   KIND_TEXT,
 } from "../exception.entity";
-import { ACCEPTED_RISK_MAX_DAYS } from "../exception-rules";
 import { ExceptionsRepository } from "../exceptions.repository";
+
+import ExceptionFields from "./ExceptionFields.vue";
 
 // Changes an exception's statement, link and expiry; kind, scope and vulnerability stay.
 const props = defineProps<{ orgId: string; exception: ExceptionView }>();
@@ -34,12 +36,19 @@ const emit = defineEmits<{ edited: [] }>();
 const repository = new ExceptionsRepository();
 const id = useId();
 
-const STATEMENT_MAX = 2000;
-const DAY = 24 * 60 * 60 * 1000;
-
-const statement = ref("");
-const link = ref("");
-const expires = ref("");
+const acceptedRisk = computed(
+  () => props.exception.kind === ExceptionKind.AcceptedRisk,
+);
+const {
+  statement,
+  link,
+  expires,
+  earliest,
+  latest,
+  statementError,
+  linkError,
+  expiryError,
+} = useExceptionFields(acceptedRisk);
 const { submitted, shown } = useSubmitErrors();
 const busy = ref(false);
 
@@ -58,52 +67,13 @@ watch(
   { immediate: true },
 );
 
-const acceptedRisk = computed(
-  () => props.exception.kind === ExceptionKind.AcceptedRisk,
-);
-const day = (offset: number): string =>
-  new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
-const tomorrow = computed(() => day(1));
-const latest = computed(() =>
-  acceptedRisk.value ? day(ACCEPTED_RISK_MAX_DAYS) : undefined,
-);
-
-const statementError = computed(() => {
-  const value = statement.value.trim();
-  if (!value) return "A statement is required";
-  return value.length > STATEMENT_MAX
-    ? `Keep the statement to ${STATEMENT_MAX} characters`
-    : undefined;
-});
-const linkError = computed(() => {
-  const value = link.value.trim();
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? undefined
-      : "Enter an http or https link";
-  } catch {
-    return "Enter an http or https link";
-  }
-});
-const expiryError = computed(() => {
-  if (!expires.value) {
-    return acceptedRisk.value ? "An accepted risk needs an expiry" : undefined;
-  }
-  if (expires.value < tomorrow.value) return "Pick a date after today";
-  return latest.value && expires.value > latest.value
-    ? `At most ${ACCEPTED_RISK_MAX_DAYS} days ahead for an accepted risk`
-    : undefined;
-});
-
 // The expiry to send: unchanged dates keep their exact instant.
 function expiryToSend(): string | null {
   if (!expires.value) return null;
   if (expires.value === dateOf(props.exception.expires_on)) {
     return props.exception.expires_on;
   }
-  return new Date(`${expires.value}T00:00:00`).toISOString();
+  return expiryInstant(expires.value);
 }
 
 async function submit(): Promise<void> {
@@ -162,72 +132,18 @@ async function submit(): Promise<void> {
         novalidate
         @submit.prevent="submit"
       >
-        <div class="flex flex-col gap-2">
-          <Label :for="`${id}-statement`">Statement</Label>
-          <Textarea
-            :id="`${id}-statement`"
-            v-model="statement"
-            rows="3"
-            :maxlength="STATEMENT_MAX"
-            :aria-invalid="shown(statementError) ? true : undefined"
-            :aria-describedby="
-              shown(statementError) ? `${id}-statement-error` : undefined
-            "
-          />
-          <p
-            v-if="shown(statementError)"
-            :id="`${id}-statement-error`"
-            class="text-sm text-destructive"
-          >
-            {{ statementError }}
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <Label :for="`${id}-link`">Issue link (optional)</Label>
-          <Input
-            :id="`${id}-link`"
-            v-model="link"
-            type="url"
-            autocomplete="off"
-            placeholder="https://"
-            :aria-invalid="shown(linkError) ? true : undefined"
-            :aria-describedby="
-              shown(linkError) ? `${id}-link-error` : undefined
-            "
-          />
-          <p
-            v-if="shown(linkError)"
-            :id="`${id}-link-error`"
-            class="text-sm text-destructive"
-          >
-            {{ linkError }}
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <Label :for="`${id}-expires`">
-            Expires on{{ acceptedRisk ? "" : " (optional)" }}
-          </Label>
-          <Input
-            :id="`${id}-expires`"
-            v-model="expires"
-            type="date"
-            :min="tomorrow"
-            :max="latest"
-            :aria-invalid="shown(expiryError) ? true : undefined"
-            :aria-describedby="
-              shown(expiryError) ? `${id}-expires-error` : undefined
-            "
-          />
-          <p
-            v-if="shown(expiryError)"
-            :id="`${id}-expires-error`"
-            class="text-sm text-destructive"
-          >
-            {{ expiryError }}
-          </p>
-        </div>
+        <ExceptionFields
+          :id="id"
+          v-model:statement="statement"
+          v-model:link="link"
+          v-model:expires="expires"
+          :expiry-required="acceptedRisk"
+          :earliest="earliest"
+          :latest="latest"
+          :statement-error="shown(statementError)"
+          :link-error="shown(linkError)"
+          :expiry-error="shown(expiryError)"
+        />
       </form>
       <DialogFooter class="gap-2">
         <Button variant="outline" @click="open = false">Cancel</Button>

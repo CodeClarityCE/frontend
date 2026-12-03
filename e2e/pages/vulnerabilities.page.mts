@@ -225,6 +225,7 @@ export const sampleDetails = {
   ],
   location: [],
   other: { package_manager: "NPM" },
+  ecosystem: "npm",
 };
 
 function paginated(

@@ -122,6 +122,18 @@ export function tokenAuditLog(
   });
 }
 
+/** An entry CodeClarity wrote on its own, with no member or token behind it. */
+export function systemAuditLog(
+  id: string,
+  action: string,
+  description: string,
+): Record<string, unknown> {
+  return auditLog(id, 0, action, description, {
+    blame_on: undefined,
+    blame_on_email: null,
+  });
+}
+
 /** An audit log entry as the audit logs endpoint returns it. */
 function auditLog(
   id: string,

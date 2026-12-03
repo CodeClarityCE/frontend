@@ -162,4 +162,6 @@ export class VulnerabilityDetails {
   source_verdicts?: SourceVerdict[];
   /** False for analyses stored before source verdicts were recorded. */
   source_verdicts_available?: boolean;
+  /** The finding's OSV ecosystem, like "npm"; null when it has none. */
+  ecosystem?: string | null;
 }

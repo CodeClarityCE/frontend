@@ -77,26 +77,6 @@ describe("ManageAuditLogs", () => {
     });
   });
 
-  it("names CodeClarity as the actor of an entry it wrote on its own", async () => {
-    await openLogs(
-      page([
-        {
-          ...entry("log-2", "CodeClarity ended the exception"),
-          action: "ExceptionExpired",
-          blame_on_email: null,
-          blame_on_token_id: null,
-          blame_on_token_name: null,
-        },
-      ]),
-    );
-
-    const row = (
-      await screen.findByText("CodeClarity ended the exception")
-    ).closest("tr") as HTMLElement;
-    expect(within(row).getByText("CodeClarity")).toBeInTheDocument();
-    expect(within(row).queryByText("No longer a member")).toBeNull();
-  });
-
   it("searches on the API", async () => {
     const app = await openLogs();
     await screen.findByText("The User invited bob@example.com");

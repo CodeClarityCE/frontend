@@ -55,6 +55,7 @@ export const APIErrors = {
   UpdateGroupOverlap: "UpdateGroupOverlap",
   UpdateGroupNameTaken: "UpdateGroupNameTaken",
   UpdateGroupMemberHold: "UpdateGroupMemberHold",
+  ExceptionEnded: "ExceptionEnded",
   EntityInUse: "EntityInUse",
   DatasetNotReady: "DatasetNotReady",
   AnalyzerMissingRequiredPlugins: "AnalyzerMissingRequiredPlugins",

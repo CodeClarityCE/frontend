@@ -41,6 +41,10 @@ const OrgManageInvites = defineAsyncComponent(
 const OrgManageIntegrations = defineAsyncComponent(
   (() => import("./integrations/IntegrationsView.vue")) as AsyncComponentLoader,
 ) as Component;
+const OrgExceptions = defineAsyncComponent(
+  (() =>
+    import("@/codeclarity_components/exceptions/ExceptionsPage.vue")) as AsyncComponentLoader,
+) as Component;
 const OrgAnalyzers = defineAsyncComponent(
   (() => import("./analyzers/AnalyzersView.vue")) as AsyncComponentLoader,
 ) as Component;
@@ -99,6 +103,11 @@ const view = computed(() => orgView(props));
       :page="props.page!"
       :org-id="props.orgId!"
       :action="props.action"
+    />
+    <OrgExceptions
+      v-else-if="view === 'exceptions'"
+      :page="props.page!"
+      :org-id="props.orgId!"
     />
     <OrgManageOverview
       v-else-if="view === 'overview'"

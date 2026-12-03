@@ -57,8 +57,7 @@ function addException(
     package: instance.package,
     ecosystem: instance.ecosystem,
     installed_version: instance.installed_version,
-    project_id: project.project_id,
-    project_name: project.project_name,
+    projects: [{ id: project.project_id, name: project.project_name }],
   };
   dialogOpen.value = true;
 }

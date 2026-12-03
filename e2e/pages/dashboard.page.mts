@@ -2,7 +2,7 @@ import { type Locator, type Page, type Route } from "@playwright/test";
 
 import { dataset } from "./datasets.page.mjs";
 import { experiment } from "./experiments.page.mjs";
-import { ShellPage } from "./shell.page.mjs";
+import { ShellPage, signInAs } from "./shell.page.mjs";
 
 const ORG = "org-123";
 
@@ -220,6 +220,8 @@ export class DashboardPage {
   readonly updatesQueries: string[] = [];
   /** Query strings of the vulnerability list's requests */
   readonly vulnerabilityQueries: string[] = [];
+  /** Bodies of the exceptions the page recorded. */
+  readonly exceptions: Record<string, unknown>[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -253,9 +255,14 @@ export class DashboardPage {
       updates?: unknown[];
       /** The vulnerability list's hidden instances per reason */
       hiddenCounts?: Record<string, number>;
+      /** Entries of the Fix next card */
+      fixNext?: unknown[];
+      /** The signed-in user's role in the organisation; the owner by default */
+      role?: number;
     } = {},
   ): Promise<() => void> {
     await this.shell.signIn();
+    if (options.role !== undefined) await signInAs(this.page, options.role);
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -323,7 +330,15 @@ export class DashboardPage {
           },
         });
       }
-      if (path === "/remediations/fix-next") return fulfil(route, { data: [] });
+      if (path === "/remediations/fix-next") {
+        return fulfil(route, { data: options.fixNext ?? [] });
+      }
+      if (path === "/exceptions" && route.request().method() === "POST") {
+        this.exceptions.push(
+          route.request().postDataJSON() as Record<string, unknown>,
+        );
+        return route.fulfill({ status: 201, json: { id: "e-new" } });
+      }
       if (path === "/updates") {
         this.updatesQueries.push(new URL(route.request().url()).search);
         return fulfil(route, {

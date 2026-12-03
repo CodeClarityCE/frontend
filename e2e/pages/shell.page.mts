@@ -16,6 +16,13 @@ export const org = {
   joined_on: "2024-01-01T00:00:00Z",
 };
 
+/** Answers the default organisation with the signed-in user in this role; call after ShellPage.signIn. */
+export async function signInAs(page: Page, role: number): Promise<void> {
+  await page.route(`**/api/org/${org.id}`, (route) =>
+    route.fulfill({ json: { data: { ...org, role } } }),
+  );
+}
+
 const otherOrg = { ...org, id: "org-456", name: "Research Lab" };
 
 function paginated(data: unknown[]): Record<string, unknown> {

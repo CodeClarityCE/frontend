@@ -2,6 +2,7 @@
 import { ShieldCheck } from "@lucide/vue";
 import { computed, ref, useId, watch } from "vue";
 
+import { isOrgAdmin } from "@/codeclarity_components/organizations/organization.entity";
 import { useSubmitErrors } from "@/codeclarity_components/updates/composables/useSubmitErrors";
 import { Button } from "@/shadcn/ui/button";
 import {
@@ -18,6 +19,9 @@ import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/shadcn/ui/radio-group";
 import { Spinner } from "@/shadcn/ui/spinner";
 import { Textarea } from "@/shadcn/ui/textarea";
+import { useUserStore } from "@/stores/user";
+import { APIErrors } from "@/utils/api/ApiErrors";
+import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
 import {
@@ -29,26 +33,57 @@ import {
 } from "../exception.entity";
 import { ExceptionsRepository } from "../exceptions.repository";
 
-/** The vulnerability instance an exception is recorded from. */
+/** What an exception is recorded from: a vulnerability instance, or a Fix next entry. */
 export interface ExceptionTarget {
   vulnerability_id: string;
   package: string;
-  ecosystem: string | null;
-  installed_version: string;
-  project_id: string;
-  project_name: string;
+  /** Left out of the exception when undefined */
+  ecosystem?: string | null;
+  /** Null when not known, as on a Fix next entry */
+  installed_version: string | null;
+  /** The projects it may apply in; the only one is preselected */
+  projects: { id: string; name: string }[];
 }
 
-// Records that a project is not affected by an instance's vulnerability, or that it is a false positive.
+// Records why a vulnerability needs no remediation; the kinds and scopes offered follow the user's role.
 const props = defineProps<{ orgId: string; target: ExceptionTarget }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ created: [] }>();
 
 const repository = new ExceptionsRepository();
+const userStore = useUserStore();
 const id = useId();
 
 const STATEMENT_MAX = 2000;
-const KINDS = [ExceptionKind.NotAffected, ExceptionKind.FalsePositive];
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ACCEPTED_RISK_DEFAULT_DAYS = 90;
+const ACCEPTED_RISK_MAX_DAYS = 365;
+// The scope value of an organization-wide exception.
+const EVERY_PROJECT = "every";
+
+// Admins also record accepted risks and organization-wide exceptions.
+const admin = computed(
+  () =>
+    userStore.getDefaultOrg?.id === props.orgId &&
+    isOrgAdmin(userStore.getDefaultOrg?.role),
+);
+const kinds = computed(() =>
+  admin.value
+    ? [
+        ExceptionKind.NotAffected,
+        ExceptionKind.FalsePositive,
+        ExceptionKind.AcceptedRisk,
+      ]
+    : [ExceptionKind.NotAffected, ExceptionKind.FalsePositive],
+);
+// A scope is picked when there is more than one to pick from.
+const pickScope = computed(
+  () => admin.value || props.target.projects.length > 1,
+);
+
+// A date this many days from today, as a date input holds it.
+const daysAhead = (days: number): string =>
+  new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 
 // How far the exception reaches within the project.
 enum Narrowing {
@@ -57,7 +92,13 @@ enum Narrowing {
   Vulnerability = "vulnerability",
 }
 
-const narrowing = ref<Narrowing>(Narrowing.Version);
+const defaultNarrowing = (): Narrowing =>
+  props.target.installed_version ? Narrowing.Version : Narrowing.Package;
+const defaultScope = (): string =>
+  props.target.projects.length === 1 ? props.target.projects[0]!.id : "";
+
+const narrowing = ref<Narrowing>(defaultNarrowing());
+const scope = ref(defaultScope());
 const kind = ref<ExceptionKind>(ExceptionKind.NotAffected);
 const justification = ref("");
 const statement = ref("");
@@ -70,7 +111,8 @@ watch(
   open,
   (isOpen) => {
     if (!isOpen) return;
-    narrowing.value = Narrowing.Version;
+    narrowing.value = defaultNarrowing();
+    scope.value = defaultScope();
     kind.value = ExceptionKind.NotAffected;
     justification.value = "";
     statement.value = "";
@@ -81,10 +123,50 @@ watch(
   { immediate: true },
 );
 
+// An accepted risk always expires: it starts 90 days ahead, and leaving the kind drops that default.
+watch(kind, (next, previous) => {
+  const defaultExpiry = daysAhead(ACCEPTED_RISK_DEFAULT_DAYS);
+  if (next === ExceptionKind.AcceptedRisk && !expires.value) {
+    expires.value = defaultExpiry;
+  } else if (
+    previous === ExceptionKind.AcceptedRisk &&
+    expires.value === defaultExpiry
+  ) {
+    expires.value = "";
+  }
+});
+
 // Tomorrow, the earliest expiry date.
-const tomorrow = computed(() =>
-  new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+const tomorrow = computed(() => daysAhead(1));
+const latestExpiry = computed(() =>
+  kind.value === ExceptionKind.AcceptedRisk
+    ? daysAhead(ACCEPTED_RISK_MAX_DAYS)
+    : undefined,
 );
+
+const expiresLabel = computed(() =>
+  kind.value === ExceptionKind.AcceptedRisk
+    ? "Expires on"
+    : "Expires on (optional)",
+);
+
+const scopeText = computed(() => {
+  if (scope.value === EVERY_PROJECT)
+    return "In every project of the organization.";
+  const project = props.target.projects.find((p) => p.id === scope.value);
+  return project ? `In ${project.name} only.` : "In the project you pick.";
+});
+
+const scopeError = computed(() =>
+  scope.value ? undefined : "Pick where the exception applies",
+);
+const expiresError = computed(() => {
+  if (kind.value !== ExceptionKind.AcceptedRisk) return undefined;
+  if (!expires.value) return "An accepted risk needs an expiry";
+  return latestExpiry.value && expires.value > latestExpiry.value
+    ? `An accepted risk expires at most ${ACCEPTED_RISK_MAX_DAYS} days ahead`
+    : undefined;
+});
 
 const justificationError = computed(() =>
   kind.value === ExceptionKind.NotAffected && !justification.value
@@ -114,21 +196,28 @@ const linkError = computed(() => {
 async function submit(): Promise<void> {
   submitted.value = true;
   if (
+    scopeError.value ||
     justificationError.value ||
     statementError.value ||
     linkError.value ||
+    expiresError.value ||
     busy.value
   )
     return;
   busy.value = true;
   const target = props.target;
   const data: NewException = {
-    project_id: target.project_id,
+    project_id: scope.value === EVERY_PROJECT ? null : scope.value,
     vulnerability_id: target.vulnerability_id,
     ...(narrowing.value === Narrowing.Vulnerability
       ? {}
-      : { package: target.package, ecosystem: target.ecosystem }),
-    ...(narrowing.value === Narrowing.Version
+      : {
+          package: target.package,
+          ...(target.ecosystem === undefined
+            ? {}
+            : { ecosystem: target.ecosystem }),
+        }),
+    ...(narrowing.value === Narrowing.Version && target.installed_version
       ? { version: target.installed_version }
       : {}),
     kind: kind.value,
@@ -151,8 +240,13 @@ async function submit(): Promise<void> {
     successToast(`Exception recorded for ${target.vulnerability_id}`);
     open.value = false;
     emit("created");
-  } catch {
-    errorToast("The exception could not be recorded");
+  } catch (err) {
+    errorToast(
+      err instanceof BusinessLogicError &&
+        err.error_code === APIErrors.ExceptionAlreadyExists
+        ? err.error_message
+        : "The exception could not be recorded",
+    );
   } finally {
     busy.value = false;
   }
@@ -171,9 +265,9 @@ const optionClass = "flex cursor-pointer items-start gap-3 text-sm";
           >Add an exception for {{ target.vulnerability_id }}</DialogTitle
         >
         <DialogDescription>
-          In {{ target.project_name }} only. Matching instances leave the
-          vulnerability lists, Fix next and the dashboard at once, and stay
-          visible under "Show excepted".
+          {{ scopeText }} Matching instances leave the vulnerability lists, Fix
+          next and the dashboard at once, and stay visible under "Show
+          excepted".
         </DialogDescription>
       </DialogHeader>
       <form
@@ -182,12 +276,49 @@ const optionClass = "flex cursor-pointer items-start gap-3 text-sm";
         novalidate
         @submit.prevent="submit"
       >
+        <div v-if="pickScope" class="flex flex-col gap-2">
+          <Label :for="`${id}-scope`">Scope</Label>
+          <NativeSelect
+            :id="`${id}-scope`"
+            v-model="scope"
+            :aria-invalid="shown(scopeError) ? true : undefined"
+            :aria-describedby="
+              shown(scopeError) ? `${id}-scope-error` : undefined
+            "
+          >
+            <NativeSelectOption
+              v-if="target.projects.length > 1"
+              value=""
+              disabled
+            >
+              Pick a project
+            </NativeSelectOption>
+            <NativeSelectOption
+              v-for="project in target.projects"
+              :key="project.id"
+              :value="project.id"
+            >
+              {{ project.name }}
+            </NativeSelectOption>
+            <NativeSelectOption v-if="admin" :value="EVERY_PROJECT">
+              Every project
+            </NativeSelectOption>
+          </NativeSelect>
+          <p
+            v-if="shown(scopeError)"
+            :id="`${id}-scope-error`"
+            class="text-sm text-destructive"
+          >
+            {{ scopeError }}
+          </p>
+        </div>
+
         <fieldset class="flex flex-col gap-2">
           <legend :id="`${id}-narrowing`" class="mb-2 text-sm font-medium">
             Applies to
           </legend>
           <RadioGroup v-model="narrowing" :aria-labelledby="`${id}-narrowing`">
-            <label :class="optionClass">
+            <label v-if="target.installed_version" :class="optionClass">
               <RadioGroupItem :value="Narrowing.Version" :class="itemClass" />
               {{ target.package }} {{ target.installed_version }} only
             </label>
@@ -210,7 +341,7 @@ const optionClass = "flex cursor-pointer items-start gap-3 text-sm";
             Decision
           </legend>
           <RadioGroup v-model="kind" :aria-labelledby="`${id}-kind`">
-            <label v-for="k in KINDS" :key="k" :class="optionClass">
+            <label v-for="k in kinds" :key="k" :class="optionClass">
               <RadioGroupItem :value="k" :class="itemClass" />
               {{ KIND_TEXT[k] }}
             </label>
@@ -297,13 +428,25 @@ const optionClass = "flex cursor-pointer items-start gap-3 text-sm";
         </div>
 
         <div class="flex flex-col gap-2">
-          <Label :for="`${id}-expires`">Expires on (optional)</Label>
+          <Label :for="`${id}-expires`">{{ expiresLabel }}</Label>
           <Input
             :id="`${id}-expires`"
             v-model="expires"
             type="date"
             :min="tomorrow"
+            :max="latestExpiry"
+            :aria-invalid="shown(expiresError) ? true : undefined"
+            :aria-describedby="
+              shown(expiresError) ? `${id}-expires-error` : undefined
+            "
           />
+          <p
+            v-if="shown(expiresError)"
+            :id="`${id}-expires-error`"
+            class="text-sm text-destructive"
+          >
+            {{ expiresError }}
+          </p>
         </div>
       </form>
       <DialogFooter class="gap-2">

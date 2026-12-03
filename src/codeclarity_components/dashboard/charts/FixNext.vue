@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+import AddExceptionDialog, {
+  type ExceptionTarget,
+} from "@/codeclarity_components/exceptions/components/AddExceptionDialog.vue";
 import { ticketRoute } from "@/codeclarity_components/tickets/ticket-route";
 import { TicketStatusLabels } from "@/codeclarity_components/tickets/tickets.entity";
 import type { FixNextEntry } from "@/codeclarity_components/vulnerabilities/fix_next.entity";
 import { OrganizationVulnerabilitiesRepository } from "@/codeclarity_components/vulnerabilities/organization_vulnerabilities.repository";
 import { RemediationKind } from "@/codeclarity_components/vulnerabilities/organization_vulnerability.entity";
 import { orgVulnerabilityRoute } from "@/codeclarity_components/vulnerabilities/organization-vulnerability-route";
+import { Button } from "@/shadcn/ui/button";
 import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
 
@@ -43,6 +47,24 @@ async function fetch(): Promise<void> {
   }
 }
 void fetch();
+
+// The entry an exception is being added for, if any.
+const exceptionTarget = ref<ExceptionTarget>();
+const dialogOpen = ref(false);
+
+// An entry has no installed version or ecosystem; its projects are those of its remediations.
+function addException(entry: FixNextEntry): void {
+  const projects = new Map<string, string>();
+  for (const r of entry.remediations)
+    projects.set(r.project_id, r.project_name);
+  exceptionTarget.value = {
+    vulnerability_id: entry.vulnerability_id,
+    package: entry.package,
+    installed_version: null,
+    projects: [...projects].map(([id, name]) => ({ id, name })),
+  };
+  dialogOpen.value = true;
+}
 
 const plural = (count: number, noun: string, many = `${noun}s`): string =>
   `${count} ${count === 1 ? noun : many}`;
@@ -109,20 +131,39 @@ function ticketState(entry: FixNextEntry): {
             </span>
           </div>
         </div>
-        <RouterLink
-          v-if="ticketState(entry).ticketId"
-          data-testid="fix-next-ticket"
-          :to="ticketRoute(ticketState(entry).ticketId ?? '')"
-          class="shrink-0 text-sm hover:underline"
-          >{{ ticketState(entry).text }}</RouterLink
-        >
-        <span
-          v-else
-          data-testid="fix-next-ticket"
-          class="shrink-0 text-sm text-muted-foreground"
-          >{{ ticketState(entry).text }}</span
-        >
+        <div class="flex shrink-0 items-center gap-3">
+          <Button
+            variant="link"
+            size="sm"
+            class="h-auto p-0"
+            @click="addException(entry)"
+          >
+            Add exception<span class="sr-only">
+              for {{ entry.vulnerability_id }} in {{ entry.package }}</span
+            >
+          </Button>
+          <RouterLink
+            v-if="ticketState(entry).ticketId"
+            data-testid="fix-next-ticket"
+            :to="ticketRoute(ticketState(entry).ticketId ?? '')"
+            class="text-sm hover:underline"
+            >{{ ticketState(entry).text }}</RouterLink
+          >
+          <span
+            v-else
+            data-testid="fix-next-ticket"
+            class="text-sm text-muted-foreground"
+            >{{ ticketState(entry).text }}</span
+          >
+        </div>
       </li>
     </ol>
+    <AddExceptionDialog
+      v-if="exceptionTarget"
+      v-model:open="dialogOpen"
+      :org-id="shownOrg"
+      :target="exceptionTarget"
+      @created="() => void fetch()"
+    />
   </CardState>
 </template>

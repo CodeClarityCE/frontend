@@ -143,6 +143,24 @@ export interface AiScan {
   // When the waiting checkpoint was shown; null unless the scan waits.
   waiting_since?: string | null;
   started_by_me?: boolean;
+  // A queued scan's place among all queued scans, 1 being next; null unless queued.
+  queue_position?: number | null;
+}
+
+/** An active scan a refused start names. */
+export interface ActiveAiScan {
+  id: string;
+  status: AiScanStatus;
+  project_id: string;
+  project_name: string;
+  created_on: string;
+}
+
+/** The latest finished scan of the commit a new scan would read. */
+export interface AiScanEarlierRun {
+  scan_id: string;
+  ended_on: string;
+  endpoint_name: string | null;
 }
 
 export interface AiScanDetail extends AiScan {

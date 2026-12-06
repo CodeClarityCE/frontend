@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/shadcn/ui/table";
+import { Textarea } from "@/shadcn/ui/textarea";
 import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { fromInteractive } from "@/utils/interactive-target";
@@ -27,10 +28,15 @@ import {
   answerRows,
   buildDecision,
   type Choices,
+  type HypothesisInput,
   startingChoices,
+  type Steering,
+  steeringProblem,
+  takesNote,
 } from "../checkpoint-answer";
 
 import AiScanProgressLine from "./AiScanProgressLine.vue";
+import CheckpointHypothesisForm from "./CheckpointHypothesisForm.vue";
 import CheckpointWhySheet from "./CheckpointWhySheet.vue";
 
 type Item = AiScanCheckpoint["view"]["items"][number];
@@ -52,7 +58,55 @@ const repository = new AiScansRepository();
 const view = computed(() => props.checkpoint.view);
 const rows = computed(() => answerRows(view.value));
 const choices = ref<Choices>(startingChoices(props.checkpoint.view));
-const decisionCount = computed(() => Object.keys(choices.value).length);
+
+// Free text: hypotheses added at triage, a redirect at iteration, guidance notes by item id.
+const blankHypothesis = (sliceId: string): HypothesisInput => ({
+  sliceId,
+  attackFocus: "",
+  reason: "",
+});
+const slices = computed(() => view.value.slices ?? []);
+const added = ref<HypothesisInput[]>([]);
+const draft = ref(blankHypothesis(slices.value[0]?.id ?? ""));
+const redirect = ref(blankHypothesis(""));
+const notes = ref<Record<string, string>>({});
+const openNotes = ref(new Set<string>());
+const steering = computed<Steering>(() => ({
+  added: added.value,
+  redirect: redirect.value,
+  notes: notes.value,
+}));
+const problem = computed(() =>
+  steeringProblem(view.value, choices.value, steering.value),
+);
+
+function addHypothesis(): void {
+  added.value = [...added.value, draft.value];
+  draft.value = blankHypothesis(draft.value.sliceId);
+}
+function removeAdded(index: number): void {
+  added.value = added.value.filter((_, i) => i !== index);
+}
+function openNote(id: string): void {
+  openNotes.value = new Set(openNotes.value).add(id);
+}
+const sliceTitle = (id: string): string =>
+  slices.value.find((s) => s.id === id)?.title ?? id;
+
+// The iterated hypothesis, when its select is set to redirect.
+const redirecting = computed(() => {
+  const v = view.value;
+  if (v.kind !== "iteration" || !v.hypothesis) return null;
+  if (choices.value[v.hypothesis] !== "redirect") return null;
+  return v.items.find((i) => i.id === v.hypothesis) ?? null;
+});
+
+const decisionCount = computed(
+  () =>
+    Object.keys(choices.value).length +
+    added.value.length +
+    Object.values(notes.value).filter((n) => n.trim() !== "").length,
+);
 
 // Decision time runs from first shown; each why sheet opened is counted.
 const shownAt = performance.now();
@@ -135,12 +189,12 @@ const header = computed(() => {
   const pass = v.pass
     ? `, pass ${v.pass}${v.passMax ? `/${v.passMax}` : ""}`
     : "";
-  return `Iteration checkpoint${pass} on ${v.hypothesis ?? ""}. Applying continues or stops this hypothesis.`;
+  return `Iteration checkpoint${pass} on ${v.hypothesis ?? ""}. Applying continues, stops or redirects this hypothesis.`;
 });
 
 const applying = ref(false);
 async function apply(): Promise<void> {
-  if (!props.canAnswer || applying.value) return;
+  if (!props.canAnswer || applying.value || problem.value) return;
   applying.value = true;
   try {
     await repository.answerCheckpoint({
@@ -149,7 +203,7 @@ async function apply(): Promise<void> {
       scanId: props.scan.id,
       checkpointId: props.checkpoint.id,
       data: {
-        decision: buildDecision(view.value, choices.value),
+        decision: buildDecision(view.value, choices.value, steering.value),
         decision_ms: Math.round(performance.now() - shownAt),
         why_count: whyCount.value,
       },
@@ -226,6 +280,20 @@ const rowKey = (r: AnswerRow): string => r.item.id;
           <TableCell class="min-w-64">
             <span>{{ row.item.summary || "(no summary)" }}</span>
             <Button
+              v-if="
+                props.canAnswer &&
+                takesNote(row.item) &&
+                !openNotes.has(row.item.id)
+              "
+              variant="link"
+              size="sm"
+              class="h-auto px-2 py-0"
+              :aria-label="`Add a note on ${row.item.id}`"
+              @click="openNote(row.item.id)"
+            >
+              note
+            </Button>
+            <Button
               v-if="row.duplicates.length > 0"
               variant="link"
               size="sm"
@@ -235,6 +303,14 @@ const rowKey = (r: AnswerRow): string => r.item.id;
             >
               +{{ row.duplicates.length }} duplicates
             </Button>
+            <Textarea
+              v-if="openNotes.has(row.item.id)"
+              v-model="notes[row.item.id]"
+              :aria-label="`Guidance note on ${row.item.id}`"
+              placeholder="Later probes on this item get the note"
+              rows="2"
+              class="mt-1 text-sm"
+            />
           </TableCell>
           <TableCell v-for="c in columns" :key="c" class="break-all">
             {{ cell(row.item, c) }}
@@ -302,6 +378,42 @@ const rowKey = (r: AnswerRow): string => r.item.id;
       </Button>
     </nav>
 
+    <template v-if="props.canAnswer">
+      <CheckpointHypothesisForm
+        v-if="redirecting"
+        v-model="redirect"
+        :legend="`Redirect ${redirecting.id}`"
+        :slices="slices"
+        :catalog="view.catalog"
+        :same-slice="`Same slice (${sliceTitle(redirecting.slice ?? '')})`"
+      />
+      <template v-if="view.kind === 'triage'">
+        <ul
+          v-if="added.length > 0"
+          aria-label="Added hypotheses"
+          class="flex flex-col gap-1 text-sm"
+        >
+          <li v-for="(a, i) in added" :key="i" class="flex items-center gap-2">
+            <span
+              >{{ a.attackFocus }} in {{ sliceTitle(a.sliceId) }}:
+              {{ a.reason.trim() }}</span
+            >
+            <Button variant="ghost" size="sm" @click="removeAdded(i)">
+              Remove
+            </Button>
+          </li>
+        </ul>
+        <CheckpointHypothesisForm
+          v-model="draft"
+          legend="Add a hypothesis"
+          :slices="slices"
+          :catalog="view.catalog"
+          submit="Add hypothesis"
+          @submit="addHypothesis"
+        />
+      </template>
+    </template>
+
     <div
       v-if="props.canAnswer"
       class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-card border bg-background p-3 shadow-card"
@@ -311,7 +423,10 @@ const rowKey = (r: AnswerRow): string => r.item.id;
         <span class="text-sm text-muted-foreground">
           <Kbd>Enter</Kbd> applies
         </span>
-        <Button :disabled="applying" @click="apply">
+        <span v-if="problem" class="text-sm text-destructive">
+          {{ problem }}
+        </span>
+        <Button :disabled="applying || problem !== null" @click="apply">
           Apply {{ decisionCount }}
           {{ decisionCount === 1 ? "decision" : "decisions" }}
         </Button>

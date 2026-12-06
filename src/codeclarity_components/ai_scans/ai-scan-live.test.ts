@@ -162,7 +162,7 @@ function checkpoint(
 }
 
 describe("timelineEntry", () => {
-  it("lists a companion checkpoint's decisions with their marks and who decided", () => {
+  it("lists a companion checkpoint's decisions with their marks and who decided, free text typed", () => {
     expect(timelineEntry(checkpoint(), AiScanMode.COMPANION)).toEqual({
       title: "Triage checkpoint",
       decider: "Mo Derator",
@@ -183,13 +183,13 @@ describe("timelineEntry", () => {
           id: null,
           summary: null,
           text: "Added a hypothesis: xss in HTTP server (The admin page echoes the name)",
-          mark: null,
+          mark: "typed",
         },
         {
           id: "H1",
           summary: "Admin route skips the role check",
           text: "Note: Check jobs too",
-          mark: null,
+          mark: "typed",
         },
       ],
     });

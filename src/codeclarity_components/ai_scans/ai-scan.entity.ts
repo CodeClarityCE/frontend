@@ -34,12 +34,12 @@ export interface AiScan {
   created_on: string;
   started_on: string | null;
   ended_on: string | null;
+  analysis_id: string | null;
   finding_count?: number;
   new_finding_count?: number;
 }
 
 export interface AiScanDetail extends AiScan {
-  analysis_id: string | null;
   latest_analysis_commit: string | null;
   link_base: string | null;
   endpoint?: Record<string, unknown> | null;

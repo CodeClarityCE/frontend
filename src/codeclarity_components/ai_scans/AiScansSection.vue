@@ -136,6 +136,19 @@ function findingsText(scan: AiScan): string {
             ({{ scan.new_finding_count }} new)
           </template>
         </span>
+        <RouterLink
+          v-if="scan.analysis_id"
+          :to="{
+            name: 'results',
+            query: {
+              analysis_id: scan.analysis_id,
+              project_id: props.projectId,
+            },
+          }"
+          class="text-sm underline underline-offset-4 hover:no-underline"
+        >
+          Analysis
+        </RouterLink>
       </li>
     </ul>
   </section>

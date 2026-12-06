@@ -23,6 +23,7 @@ export function aiScan(
     created_on: "2026-12-01T09:00:00.000Z",
     started_on: "2026-12-01T09:01:00.000Z",
     ended_on: "2026-12-01T13:30:00.000Z",
+    analysis_id: "analysis-7",
     finding_count: 2,
     new_finding_count: 1,
     ...overrides,
@@ -35,7 +36,6 @@ export function aiScanDetail(
 ): Record<string, unknown> {
   return {
     ...aiScan(),
-    analysis_id: "analysis-7",
     latest_analysis_commit: "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
     link_base:
       "https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/",

@@ -50,6 +50,9 @@ test.describe("AI scans on the project page", () => {
     await expect(
       rows.first().getByRole("link", { name: /AI scan of Dec 1, 2026/ }),
     ).toHaveAttribute("href", "/project/proj-2/ai-scans/scan-1");
+    await expect(
+      rows.first().getByRole("link", { name: "Analysis" }),
+    ).toHaveAttribute("href", /analysis_id=analysis-7/);
 
     await expectNoAxeViolations(page);
     await expectPageSweep(page);

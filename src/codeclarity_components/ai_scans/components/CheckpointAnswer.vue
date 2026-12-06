@@ -1,0 +1,327 @@
+<script setup lang="ts">
+import { useEventListener } from "@vueuse/core";
+import { computed, ref } from "vue";
+
+import { Button } from "@/shadcn/ui/button";
+import { Kbd } from "@/shadcn/ui/kbd";
+import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/shadcn/ui/table";
+import { APIErrors } from "@/utils/api/ApiErrors";
+import { BusinessLogicError } from "@/utils/api/BaseRepository";
+import { fromInteractive } from "@/utils/interactive-target";
+import { logger } from "@/utils/logger";
+import { errorToast } from "@/utils/toasts";
+
+import type { AiScanCheckpoint, AiScanDetail } from "../ai-scan.entity";
+import { AiScansRepository } from "../ai-scans.repository";
+import {
+  type AnswerRow,
+  answerRows,
+  buildDecision,
+  type Choices,
+  startingChoices,
+} from "../checkpoint-answer";
+
+import AiScanProgressLine from "./AiScanProgressLine.vue";
+import CheckpointWhySheet from "./CheckpointWhySheet.vue";
+
+type Item = AiScanCheckpoint["view"]["items"][number];
+
+// A waiting checkpoint as a table of items with a decision each, and the Apply bar.
+const props = defineProps<{
+  orgId: string;
+  projectId: string;
+  scan: AiScanDetail;
+  checkpoint: AiScanCheckpoint;
+  canAnswer: boolean;
+}>();
+const emit = defineEmits<{
+  // done: the answer was stored; taken: someone answered first; inactive: the scan stopped waiting.
+  settled: [outcome: "done" | "taken" | "inactive"];
+}>();
+
+const repository = new AiScansRepository();
+const view = computed(() => props.checkpoint.view);
+const rows = computed(() => answerRows(view.value));
+const choices = ref<Choices>(startingChoices(props.checkpoint.view));
+const decisionCount = computed(() => Object.keys(choices.value).length);
+
+// Decision time runs from first shown; each why sheet opened is counted.
+const shownAt = performance.now();
+const whyCount = ref(0);
+const whyItem = ref<Item | null>(null);
+function openWhy(item: Item): void {
+  whyCount.value++;
+  whyItem.value = item;
+}
+
+const PAGE_SIZE = 20;
+const page = ref(0);
+const pageCount = computed(() =>
+  Math.max(1, Math.ceil(rows.value.length / PAGE_SIZE)),
+);
+const pageRows = computed(() =>
+  rows.value.slice(page.value * PAGE_SIZE, (page.value + 1) * PAGE_SIZE),
+);
+const unfolded = ref(new Set<string>());
+function toggleFold(id: string): void {
+  const next = new Set(unfolded.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  unfolded.value = next;
+}
+// The page's rows with each unfolded row's duplicates beneath it.
+const shownRows = computed(() =>
+  pageRows.value.flatMap((row) => [
+    { row, duplicate: false },
+    ...(unfolded.value.has(row.item.id)
+      ? row.duplicates.map((d) => ({ row: d, duplicate: true }))
+      : []),
+  ]),
+);
+
+type Column = "exposure" | "entryPoints" | "severity" | "confidence";
+type MoreColumn = "verdict" | "overlap" | "location";
+const COLUMNS: Record<string, (Column | MoreColumn)[]> = {
+  recon: ["exposure", "entryPoints"],
+  triage: ["severity", "confidence", "overlap"],
+  iteration: ["severity", "confidence", "overlap", "location"],
+  findings: ["severity", "confidence", "verdict", "overlap", "location"],
+};
+const COLUMN_LABELS: Record<Column | MoreColumn, string> = {
+  exposure: "Exposure",
+  entryPoints: "Entry points",
+  severity: "Severity (estimated)",
+  confidence: "Confidence",
+  verdict: "Verifier",
+  overlap: "Overlap",
+  location: "Location",
+};
+const columns = computed(() => COLUMNS[view.value.kind] ?? []);
+
+function cell(item: Item, column: Column | MoreColumn): string {
+  if (column === "overlap") return (item.overlap ?? []).join(", ");
+  return item[column] ?? "";
+}
+
+const idText = (item: Item): string =>
+  item.also && item.also.length > 0
+    ? `${item.id}, also ${item.also.join(" ")}`
+    : item.id;
+
+const hasWhy = (item: Item): boolean =>
+  !!item.why && Object.keys(item.why).length > 0;
+
+// What applying does, per checkpoint kind.
+const HEADERS: Record<string, string> = {
+  recon:
+    "Recon checkpoint. Applying keeps the slices you keep, adds the slices you add, then triage starts.",
+  triage:
+    "Triage checkpoint. Applying sends the accepted hypotheses to iteration; the scan picks among the rest by its rules.",
+  findings:
+    "Findings checkpoint. Applying stores Confirmed and False positive reviews, then the scan finishes.",
+};
+const header = computed(() => {
+  const v = view.value;
+  if (v.kind !== "iteration") return HEADERS[v.kind] ?? `${v.kind} checkpoint.`;
+  const pass = v.pass
+    ? `, pass ${v.pass}${v.passMax ? `/${v.passMax}` : ""}`
+    : "";
+  return `Iteration checkpoint${pass} on ${v.hypothesis ?? ""}. Applying continues or stops this hypothesis.`;
+});
+
+const applying = ref(false);
+async function apply(): Promise<void> {
+  if (!props.canAnswer || applying.value) return;
+  applying.value = true;
+  try {
+    await repository.answerCheckpoint({
+      orgId: props.orgId,
+      projectId: props.projectId,
+      scanId: props.scan.id,
+      checkpointId: props.checkpoint.id,
+      data: {
+        decision: buildDecision(view.value, choices.value),
+        decision_ms: Math.round(performance.now() - shownAt),
+        why_count: whyCount.value,
+      },
+      handleBusinessErrors: true,
+    });
+    emit("settled", "done");
+  } catch (err) {
+    const code = err instanceof BusinessLogicError ? err.error_code : null;
+    if (code === APIErrors.CheckpointAlreadyAnswered) {
+      emit("settled", "taken");
+    } else if (code === APIErrors.AiScanNotActive) {
+      errorToast("This scan is no longer waiting for an answer");
+      emit("settled", "inactive");
+    } else {
+      logger.error("Could not answer the AI scan checkpoint", {
+        component: "CheckpointAnswer",
+        organizationId: props.orgId,
+        projectId: props.projectId,
+      });
+      errorToast("Could not apply the decisions");
+    }
+  } finally {
+    applying.value = false;
+  }
+}
+
+// Enter applies, unless focus is in a field, on a link or button, or in a dialog.
+useEventListener(document, "keydown", (event: KeyboardEvent) => {
+  if (event.key !== "Enter" || event.defaultPrevented) return;
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (!props.canAnswer || whyItem.value !== null) return;
+  if (fromInteractive(event, "controls")) return;
+  if ((event.target as HTMLElement | null)?.closest("[role='dialog']")) return;
+  event.preventDefault();
+  void apply();
+});
+
+const rowKey = (r: AnswerRow): string => r.item.id;
+</script>
+
+<template>
+  <div class="flex flex-col gap-3">
+    <p class="text-sm">{{ header }}</p>
+    <p v-if="!props.canAnswer" class="text-sm text-muted-foreground">
+      A moderator or admin of the organization can answer it.
+    </p>
+
+    <Table>
+      <TableCaption class="sr-only">
+        Items of the {{ view.kind }} checkpoint
+      </TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Id</TableHead>
+          <TableHead>Summary</TableHead>
+          <TableHead v-for="c in columns" :key="c">
+            {{ COLUMN_LABELS[c] }}
+          </TableHead>
+          <TableHead>Decision</TableHead>
+          <TableHead><span class="sr-only">Why</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow
+          v-for="{ row, duplicate } in shownRows"
+          :key="rowKey(row)"
+          :class="duplicate ? 'bg-muted/40' : undefined"
+        >
+          <TableCell class="whitespace-nowrap font-mono">
+            <span :class="duplicate ? 'pl-4' : undefined">{{
+              idText(row.item)
+            }}</span>
+          </TableCell>
+          <TableCell class="min-w-64">
+            <span>{{ row.item.summary || "(no summary)" }}</span>
+            <Button
+              v-if="row.duplicates.length > 0"
+              variant="link"
+              size="sm"
+              class="h-auto px-2 py-0"
+              :aria-expanded="unfolded.has(row.item.id)"
+              @click="toggleFold(row.item.id)"
+            >
+              +{{ row.duplicates.length }} duplicates
+            </Button>
+          </TableCell>
+          <TableCell v-for="c in columns" :key="c" class="break-all">
+            {{ cell(row.item, c) }}
+          </TableCell>
+          <TableCell>
+            <div v-if="row.options.length > 0" class="flex flex-col gap-1">
+              <NativeSelect
+                v-if="props.canAnswer"
+                v-model="choices[row.item.id]"
+                :aria-label="`Decision for ${row.item.id}`"
+                class="h-8 py-0 text-sm"
+              >
+                <NativeSelectOption
+                  v-for="o in row.options"
+                  :key="o.value"
+                  :value="o.value"
+                >
+                  {{ o.label }}
+                </NativeSelectOption>
+              </NativeSelect>
+              <span v-else>{{
+                row.options.find((o) => o.value === choices[row.item.id])?.label
+              }}</span>
+              <span v-if="row.caption" class="text-xs text-muted-foreground">
+                Suggested: {{ row.caption }}
+              </span>
+            </div>
+          </TableCell>
+          <TableCell>
+            <Button
+              v-if="hasWhy(row.item)"
+              variant="ghost"
+              size="sm"
+              :aria-label="`Why ${row.item.id}`"
+              @click="openWhy(row.item)"
+            >
+              why
+            </Button>
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+
+    <nav
+      v-if="pageCount > 1"
+      aria-label="Checkpoint pages"
+      class="flex items-center gap-2 text-sm"
+    >
+      <Button
+        variant="outline"
+        size="sm"
+        :disabled="page === 0"
+        @click="page--"
+      >
+        Previous
+      </Button>
+      <span>Page {{ page + 1 }} of {{ pageCount }}</span>
+      <Button
+        variant="outline"
+        size="sm"
+        :disabled="page + 1 >= pageCount"
+        @click="page++"
+      >
+        Next
+      </Button>
+    </nav>
+
+    <div
+      v-if="props.canAnswer"
+      class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-card border bg-background p-3 shadow-card"
+    >
+      <AiScanProgressLine :scan="props.scan" />
+      <div class="flex items-center gap-3">
+        <span class="text-sm text-muted-foreground">
+          <Kbd>Enter</Kbd> applies
+        </span>
+        <Button :disabled="applying" @click="apply">
+          Apply {{ decisionCount }}
+          {{ decisionCount === 1 ? "decision" : "decisions" }}
+        </Button>
+      </div>
+    </div>
+
+    <CheckpointWhySheet
+      :item="whyItem"
+      :link-base="props.scan.link_base"
+      @close="whyItem = null"
+    />
+  </div>
+</template>

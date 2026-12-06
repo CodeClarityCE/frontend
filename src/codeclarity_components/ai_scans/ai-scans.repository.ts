@@ -8,6 +8,7 @@ import type {
   AiScanCheckpoint,
   AiScanDetail,
   AiScanMode,
+  CheckpointAnswer,
   FindingDetail,
   FindingFilters,
   FindingList,
@@ -78,6 +79,23 @@ export class AiScansRepository extends BaseRepository {
       ...this.handlers(options),
     });
     return response.data;
+  }
+
+  /** Answers a waiting checkpoint; the first answer wins and a later one gets 409. */
+  async answerCheckpoint(
+    options: ScanOptions & {
+      scanId: string;
+      checkpointId: string;
+      data: CheckpointAnswer;
+    },
+  ): Promise<void> {
+    await this.postRequest<unknown, CheckpointAnswer>({
+      data: options.data,
+      url: this.buildUrl(
+        `${this.base(options)}/${options.scanId}/checkpoints/${options.checkpointId}/answer`,
+      ),
+      ...this.handlers(options),
+    });
   }
 
   /** The scan's findings the filters keep, with what each toggle would add. */

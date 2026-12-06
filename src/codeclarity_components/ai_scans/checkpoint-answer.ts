@@ -1,0 +1,264 @@
+import type {
+  AiScanCheckpoint,
+  CheckpointDecision,
+  CheckpointMark,
+  FindingDetail,
+} from "./ai-scan.entity";
+
+type View = AiScanCheckpoint["view"];
+type Item = View["items"][number];
+
+/** What a person picked for each item they can decide on, by item id. */
+export type Choices = Record<string, string>;
+
+// The choice that changes nothing, per item type.
+const UNCHANGED: Record<string, string> = {
+  slice: "keep",
+  gap: "none",
+  hypothesis: "none",
+  finding: "none",
+};
+
+// The value a row starts with: the suggestion, else the choice that changes nothing.
+function suggested(item: Item): string {
+  return item.suggestion?.action ?? UNCHANGED[item.type] ?? "none";
+}
+
+/** True when a person decides on this item; an iteration checkpoint asks only about its hypothesis. */
+function isDecidable(view: View, item: Item): boolean {
+  if (view.kind === "iteration") return item.id === view.hypothesis;
+  if (view.kind === "recon")
+    return item.type === "slice" || item.type === "gap";
+  if (view.kind === "triage") return item.type === "hypothesis";
+  return view.kind === "findings" && item.type === "finding";
+}
+
+function decidable(view: View): Item[] {
+  return view.items.filter((i) => isDecidable(view, i));
+}
+
+/** Each decidable item's starting choice. */
+export function startingChoices(view: View): Choices {
+  return Object.fromEntries(decidable(view).map((i) => [i.id, suggested(i)]));
+}
+
+// A slice for an entry point no slice starts from.
+function gapSlice(item: Item): NonNullable<CheckpointDecision["add"]>[number] {
+  const file = item.entryPoints ?? "";
+  const slice: NonNullable<CheckpointDecision["add"]>[number] = {
+    title: `Entry point ${file}`,
+    entryPoints: [file],
+  };
+  if (item.kind === "edge" || item.kind === "handler") slice.kind = item.kind;
+  return slice;
+}
+
+/** The decision to post: the kind's fields from the choices, with a mark per item. */
+export function buildDecision(
+  view: View,
+  choices: Choices,
+): CheckpointDecision {
+  const items = decidable(view);
+  const choice = (i: Item): string => choices[i.id] ?? suggested(i);
+  const picked = (action: string): Item[] =>
+    items.filter((i) => choice(i) === action);
+  const ids = (list: Item[]): string[] | undefined =>
+    list.length > 0 ? list.map((i) => i.id) : undefined;
+
+  const d: CheckpointDecision = { kind: view.kind };
+  if (view.kind === "recon") {
+    d.remove = ids(picked("remove"));
+    const add = picked("add").map(gapSlice);
+    if (add.length > 0) d.add = add;
+  } else if (view.kind === "triage") {
+    d.accept = ids(picked("accept"));
+    d.reject = ids(picked("reject"));
+  } else if (view.kind === "iteration") {
+    const current = items[0];
+    if (current) d.action = choice(current);
+  } else if (view.kind === "findings") {
+    d.accepted = ids(picked("accept"));
+    d.rejected = ids(picked("reject"));
+  }
+  const marks: Record<string, CheckpointMark> = {};
+  for (const i of items) {
+    marks[i.id] = choice(i) === suggested(i) ? "suggested" : "typed";
+  }
+  d.marks = marks;
+  // Leaves out the fields nothing was picked for.
+  for (const key of Object.keys(d) as (keyof CheckpointDecision)[]) {
+    if (d[key] === undefined) delete d[key];
+  }
+  return d;
+}
+
+interface AnswerOption {
+  value: string;
+  label: string;
+}
+
+/** One table row: an item, the actions offered on it, its suggestion's rule and folded duplicates. */
+export interface AnswerRow {
+  item: Item;
+  options: AnswerOption[];
+  caption: string | null;
+  duplicates: AnswerRow[];
+}
+
+const OPTIONS: Record<string, AnswerOption[]> = {
+  slice: [
+    { value: "keep", label: "Keep" },
+    { value: "remove", label: "Remove" },
+  ],
+  gap: [
+    { value: "none", label: "Leave out" },
+    { value: "add", label: "Add as a slice" },
+  ],
+  hypothesis: [
+    { value: "none", label: "Let the scan pick" },
+    { value: "accept", label: "Accept: iterate" },
+    { value: "reject", label: "Reject" },
+  ],
+  iteration: [
+    { value: "continue", label: "Continue" },
+    { value: "stop", label: "Stop this hypothesis" },
+    { value: "stop-all", label: "Stop all iteration" },
+  ],
+  finding: [
+    { value: "none", label: "Leave unreviewed" },
+    { value: "accept", label: "Accept: Confirmed" },
+    { value: "reject", label: "Reject: False positive" },
+  ],
+};
+
+const SEVERITY_RANK: Record<string, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
+const CONFIDENCE_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
+const rank = (table: Record<string, number>, value?: string): number =>
+  table[value?.toLowerCase() ?? ""] ?? 9;
+
+// Suggestions first, then by severity, then by confidence; ties keep the view's order.
+function byAttention(a: Item, b: Item): number {
+  return (
+    Number(!a.suggestion) - Number(!b.suggestion) ||
+    rank(SEVERITY_RANK, a.severity) - rank(SEVERITY_RANK, b.severity) ||
+    rank(CONFIDENCE_RANK, a.confidence) - rank(CONFIDENCE_RANK, b.confidence)
+  );
+}
+
+// The item a rule match ("= H4") makes this one a duplicate of, when it is on screen.
+function originalOf(item: Item, shown: Set<string>): string | null {
+  for (const o of item.overlap ?? []) {
+    const id = o.startsWith("= ") ? o.slice(2) : null;
+    if (id && id !== item.id && shown.has(id)) return id;
+  }
+  return null;
+}
+
+/** The checkpoint's rows, sorted, with rule duplicates folded under their original. */
+export function answerRows(view: View): AnswerRow[] {
+  const toRow = (item: Item): AnswerRow => {
+    const options = isDecidable(view, item)
+      ? (OPTIONS[view.kind === "iteration" ? "iteration" : item.type] ?? [])
+      : [];
+    return {
+      item,
+      options,
+      caption: options.length > 0 ? (item.suggestion?.rule ?? null) : null,
+      duplicates: [],
+    };
+  };
+  const sorted = [...view.items].sort(byAttention);
+  const shown = new Set(view.items.map((i) => i.id));
+  const originals = new Map<string, string>();
+  for (const item of sorted) {
+    const original = originalOf(item, shown);
+    // A duplicate of a duplicate stays a row of its own.
+    if (
+      original &&
+      !originalOf(
+        view.items.find((i) => i.id === original)!,
+        shown,
+      )
+    ) {
+      originals.set(item.id, original);
+    }
+  }
+  const rows = new Map<string, AnswerRow>();
+  for (const item of sorted) {
+    if (!originals.has(item.id)) rows.set(item.id, toRow(item));
+  }
+  for (const item of sorted) {
+    const original = originals.get(item.id);
+    if (original) rows.get(original)!.duplicates.push(toRow(item));
+  }
+  return [...rows.values()];
+}
+
+/** What the `why` sheet shows, in the finding page's shapes. */
+export interface WhyEvidence {
+  explanation: string | null;
+  description: string | null;
+  entryPoints: string[];
+  sourceToSink: FindingDetail["source_to_sink"];
+  citations: FindingDetail["citations"];
+}
+
+// What each citation check flag means to a reader, as on the finding page.
+const FLAG_WORDS: Record<string, string> = {
+  "quote-mismatch": "quoted lines not found",
+  "lines-out-of-range": "lines out of range",
+  "missing-file": "file not found",
+};
+
+interface ViewWhy {
+  explanation?: string;
+  description?: string;
+  entryPoints?: string[];
+  sourceToSink?: { file: string; line: number; description?: string }[];
+  citations?: {
+    file: string;
+    startLine: number;
+    endLine: number;
+    quote?: string;
+  }[];
+  citationFlags?: { citation: number; flag: string }[];
+}
+
+// The service leaves a field out or empty when it has nothing.
+const text = (s: string | undefined): string | null =>
+  s === undefined || s === "" ? null : s;
+
+/** Reads an item's stored `why` into the parts the finding page shows. */
+export function whyEvidence(
+  why: Record<string, unknown> | undefined,
+): WhyEvidence {
+  const w = (why ?? {}) as ViewWhy;
+  const flags = new Map<number, string[]>();
+  for (const f of w.citationFlags ?? []) {
+    const words = FLAG_WORDS[f.flag] ?? f.flag;
+    flags.set(f.citation, [...(flags.get(f.citation) ?? []), words]);
+  }
+  return {
+    explanation: text(w.explanation),
+    description: text(w.description),
+    entryPoints: w.entryPoints ?? [],
+    sourceToSink: (w.sourceToSink ?? []).map((s) => ({
+      file: s.file,
+      line: s.line,
+      note: text(s.description),
+    })),
+    citations: (w.citations ?? []).map((c, i) => ({
+      file: c.file,
+      start_line: c.startLine,
+      end_line: c.endLine,
+      lines: (c.quote ?? "").split("\n"),
+      flag: flags.get(i)?.join("; ") ?? null,
+    })),
+  };
+}

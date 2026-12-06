@@ -186,6 +186,8 @@ export class AiScansPage extends ProjectPage {
   readonly findingRequests: string[] = [];
   readonly reviews: Record<string, unknown>[] = [];
   readonly created: Record<string, unknown>[] = [];
+  /** Checkpoint answers posted, with the checkpoint id they were posted to. */
+  readonly answers: (Record<string, unknown> & { checkpoint: string })[] = [];
   /** How often the list, the scan and its checkpoints were read. */
   readonly reads = { list: 0, scan: 0, checkpoints: 0 };
 
@@ -204,6 +206,10 @@ export class AiScansPage extends ProjectPage {
       /** The scan page's reads in turn, the last one kept */
       scanReads?: Record<string, unknown>[];
       checkpoints?: Record<string, unknown>[];
+      /** The checkpoint list's reads in turn, the last one kept */
+      checkpointReads?: Record<string, unknown>[][];
+      /** Answers a checkpoint answer with this API error instead of 201 */
+      answerError?: Record<string, unknown>;
       findings?: Record<string, unknown>[];
       hidden?: { refuted_unverified: number; reviewed: number };
       finding?: Record<string, unknown>;
@@ -276,7 +282,25 @@ export class AiScansPage extends ProjectPage {
         }
         if (rest === `/${SCAN}/checkpoints`) {
           this.reads.checkpoints++;
-          return route.fulfill({ json: ok(options.checkpoints ?? []) });
+          const turns = options.checkpointReads;
+          const list = turns
+            ? turns[Math.min(this.reads.checkpoints, turns.length) - 1]
+            : options.checkpoints;
+          return route.fulfill({ json: ok(list ?? []) });
+        }
+        const answer = /^\/scan-1\/checkpoints\/([^/]+)\/answer$/.exec(rest);
+        if (answer && request.method() === "POST") {
+          this.answers.push({
+            checkpoint: answer[1]!,
+            ...(request.postDataJSON() as Record<string, unknown>),
+          });
+          if (options.answerError) {
+            return route.fulfill({
+              status: Number(options.answerError["status_code"] ?? 409),
+              json: options.answerError,
+            });
+          }
+          return route.fulfill({ status: 201, json: {} });
         }
         if (rest === `/${SCAN}/findings`) {
           this.findingRequests.push(url.search);
@@ -348,6 +372,13 @@ export class AiScansPage extends ProjectPage {
   /** The findings table on the scan page. */
   get findings(): Locator {
     return this.page.getByRole("table", { name: "Findings" });
+  }
+
+  /** The Live tab's table of a waiting checkpoint. */
+  get answerTable(): Locator {
+    return this.page
+      .getByRole("region", { name: "Waiting for an answer" })
+      .getByRole("table");
   }
 
   /** The Live tab's checkpoint timeline. */

@@ -1,0 +1,616 @@
+import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+import { expectNoAxeViolations } from "./helpers/a11y.mjs";
+import { expectMainSnapshot } from "./helpers/aria-snapshot.mjs";
+import { expectPageSweep } from "./helpers/page-sweep.mjs";
+import { describeOnAPhone } from "./helpers/phone.mjs";
+import {
+  aiScan,
+  aiScanDetail,
+  AiScansPage,
+  findingDetail,
+  findingRow,
+} from "./pages/ai-scans.page.mjs";
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1024 });
+});
+
+test.describe("AI scans on the project page", () => {
+  test("lists the project's scans with status and finding counts", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      scans: [
+        aiScan(),
+        aiScan({
+          id: "scan-0",
+          status: "running",
+          stage: "triage",
+          finding_count: 0,
+          new_finding_count: 0,
+          ended_on: null,
+          created_on: "2026-11-20T09:00:00.000Z",
+        }),
+      ],
+    });
+    await scans.goto("proj-2");
+
+    await expect(scans.section).toBeVisible();
+    await expect(scans.section.getByTitle(/Preview feature/)).toBeVisible();
+    const rows = scans.section.getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("Finished");
+    await expect(rows.first()).toContainText("2 findings");
+    await expect(rows.first()).toContainText("1 new");
+    await expect(rows.nth(1)).toContainText("Running");
+    await expect(rows.nth(1)).toContainText("triage");
+    await expect(
+      rows.first().getByRole("link", { name: /AI scan of Dec 1, 2026/ }),
+    ).toHaveAttribute("href", "/project/proj-2/ai-scans/scan-1");
+    await expect(
+      rows.first().getByRole("link", { name: "Analysis" }),
+    ).toHaveAttribute("href", /analysis_id=analysis-7/);
+
+    await expectNoAxeViolations(page);
+    await expectPageSweep(page);
+    await expectMainSnapshot(page, "project-ai-scans");
+  });
+
+  test("hides the section while AI scans are off", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ scans: null });
+    await scans.goto("proj-2");
+
+    await expect(scans.heading).toHaveText("web-frontend");
+    await expect(scans.updates.row("lodash")).toBeVisible();
+    await expect(scans.section).toHaveCount(0);
+  });
+
+  test("New AI scan queues a companion scan and opens it", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ scans: [] });
+    await scans.goto("proj-2");
+
+    await expect(scans.section).toContainText("No AI scans yet");
+    await scans.section.getByRole("button", { name: "New AI scan" }).click();
+
+    await expect(page).toHaveURL(/\/project\/proj-2\/ai-scans\/scan-new$/);
+    expect(scans.created).toEqual([{ mode: "companion" }]);
+  });
+});
+
+test.describe("AI scan page", () => {
+  test("shows the preview banner and the Findings, Live and Details tabs", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoScan();
+
+    await expect(scans.heading).toContainText("AI scan of Dec 1, 2026");
+    await expect(
+      page
+        .getByRole("main")
+        .getByTitle(/Preview feature/)
+        .first(),
+    ).toBeVisible();
+    const banner = page.getByRole("note", { name: "About AI scan findings" });
+    await expect(banner).toHaveText(
+      /AI scan findings are suggestions from a language model and need your review\. In our only test, it found 1 of 6 known vulnerabilities in one project\./,
+    );
+    await expect(banner.getByRole("link")).toHaveAttribute(
+      "href",
+      /^https:\/\//,
+    );
+    await expect(
+      banner.getByRole("button", { name: /dismiss|close/i }),
+    ).toHaveCount(0);
+
+    const tabs = page.getByRole("tablist", { name: "AI scan" });
+    await expect(tabs.getByRole("tab")).toHaveText([
+      "Findings",
+      "Live",
+      "Details",
+    ]);
+    await expect(tabs.getByRole("tab", { name: "Findings" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await expectNoAxeViolations(page);
+    await expectPageSweep(page);
+  });
+
+  test("the Details tab shows the configuration, commits and timings", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoScan("?tab=details");
+
+    const details = page.getByRole("tabpanel", { name: "Details" });
+    await expect(details).toContainText("Companion");
+    await expect(details).toContainText("Finished");
+    await expect(details).toContainText("4f2c1a9");
+    await expect(details).toContainText("9a8b7c6");
+    await expect(details).toContainText(
+      "The latest analysis is at a newer commit; findings are not re-checked.",
+    );
+    await expect(
+      details.getByRole("link", { name: "View the analysis" }),
+    ).toHaveAttribute("href", /analysis_id=analysis-7/);
+    await expect(details).toContainText("Dec 1, 2026");
+
+    await expectNoAxeViolations(page);
+    await expectPageSweep(page);
+    await expectMainSnapshot(page, "ai-scan-details");
+  });
+
+  test("the Live tab is a placeholder slot", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoScan();
+    await page.getByRole("tab", { name: "Live" }).click();
+
+    await expect(page).toHaveURL(/tab=live/);
+    await expect(page.getByRole("tabpanel", { name: "Live" })).toBeVisible();
+  });
+
+  test("shows a failed scan's reason", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      scan: aiScanDetail({
+        status: "failed",
+        failure_reason: "run an analysis first",
+        finding_count: 0,
+      }),
+    });
+    await scans.gotoScan("?tab=details");
+
+    await expect(page.getByRole("tabpanel", { name: "Details" })).toContainText(
+      "run an analysis first",
+    );
+  });
+
+  test("downloads the findings as SARIF", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoScan();
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export SARIF" }).click();
+    const file = await download;
+
+    expect(file.suggestedFilename()).toBe("web-frontend-ai-scan-scan-1.sarif");
+    expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual({
+      version: "2.1.0",
+      runs: [],
+    });
+  });
+});
+
+test.describe("AI scan findings", () => {
+  test("each row shows what decision 4 lists", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoScan();
+
+    await expect(scans.findings.getByRole("row")).toHaveCount(3);
+    const f3 = scans.findingRow("F3");
+    await expect(f3).toContainText("Estimated severity High");
+    await expect(f3).toContainText(
+      "Order search builds SQL from the query string",
+    );
+    await expect(f3).toContainText("SQL Injection (CWE-89)");
+    await expect(f3).toContainText("A03: Injection");
+    await expect(f3).toContainText("also F7, F9");
+    await expect(f3).toContainText("Confidence high");
+    await expect(f3).toContainText("Verifier accepted");
+    await expect(f3).toContainText("~ F11");
+    await expect(f3).toContainText("New");
+    await expect(f3.getByTitle(/Preview feature/)).toBeVisible();
+    await expect(
+      f3.getByRole("link", { name: "src/routes/orders.ts:42" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L42",
+    );
+    await expect(
+      f3.getByRole("link", { name: /Order search/ }),
+    ).toHaveAttribute("href", "/project/proj-2/ai-scans/scan-1/findings/F3");
+
+    const f5 = scans.findingRow("F5");
+    await expect(f5).toContainText("Confirmed");
+    await expect(f5).toContainText("Reviewed in the scan of Nov 20, 2026");
+    await expect(f5).toContainText("Citation 2: quoted lines not found");
+    await expect(f5).not.toContainText("New");
+
+    await expectNoAxeViolations(page);
+    await expectPageSweep(page);
+    await expectMainSnapshot(page, "ai-scan-findings");
+  });
+
+  test("marks unverified and refuted findings", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      findings: [
+        findingRow({ verdict: null, unverified: true }),
+        findingRow({
+          id: "finding-6",
+          key: "F6",
+          also: [],
+          verdict: "refuted",
+        }),
+      ],
+    });
+    await scans.gotoScan();
+
+    await expect(scans.findingRow("F3")).toContainText("Unverified");
+    await expect(scans.findingRow("F6")).toContainText("Verifier refuted");
+  });
+
+  test("the toggles and the New filter ask the API for more or fewer findings", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoScan();
+
+    await expect(scans.findings.getByRole("row")).toHaveCount(3);
+    expect(scans.findingRequests).toEqual([""]);
+
+    await page
+      .getByRole("checkbox", { name: "Show refuted and unverified (3)" })
+      .check();
+    await expect(page).toHaveURL(/show_refuted=true/);
+    await page.getByRole("checkbox", { name: "Show reviewed (1)" }).check();
+    await page.getByRole("checkbox", { name: "Only new (1)" }).check();
+
+    await expect(scans.findings.getByRole("row")).toHaveCount(2);
+    expect(scans.findingRequests.at(-1)).toBe(
+      "?show_refuted=true&show_reviewed=true&new_only=true",
+    );
+
+    await page.reload();
+    await expect(
+      page.getByRole("checkbox", { name: "Show reviewed (1)" }),
+    ).toBeChecked();
+  });
+
+  test("says when no finding is listed", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ findings: [] });
+    await scans.gotoScan();
+
+    await expect(
+      page.getByRole("tabpanel", { name: "Findings" }),
+    ).toContainText("No findings to show");
+  });
+});
+
+test.describe("AI scan finding page", () => {
+  test("shows the explanation, source to sink, citations and how it was found", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+
+    const main = page.getByRole("main");
+    await expect(scans.heading).toContainText(
+      "F3 Order search builds SQL from the query string",
+    );
+    await expect(main.getByTitle(/Preview feature/).first()).toBeVisible();
+    await expect(main).toContainText("also F7, F9");
+    await expect(main).toContainText(
+      "The q parameter reaches a raw query, so a crafted value changes the SQL.",
+    );
+
+    const steps = page.getByRole("list", { name: "Source to sink" });
+    await expect(steps.getByRole("listitem")).toHaveText([
+      /src\/routes\/orders\.ts:30.*req\.query\.q is read/,
+      /src\/db\/orders\.ts:12.*joined into the SQL text/,
+    ]);
+    await expect(
+      steps.getByRole("link", { name: "src/db/orders.ts:12" }),
+    ).toHaveAttribute("href", /\/blob\/4f2c1a9.*\/src\/db\/orders\.ts#L12$/);
+
+    const citations = page.getByRole("region", { name: "Citations" });
+    await expect(citations).toContainText("11");
+    await expect(citations).toContainText(
+      "export function search(q: string) {",
+    );
+    await expect(citations).toContainText("12");
+
+    const verifier = page.getByRole("region", { name: "Verifier" });
+    await expect(verifier).toContainText(
+      "The query string reaches the SQL text without escaping.",
+    );
+    await expect(verifier).not.toContainText("Tracing search()");
+    await verifier
+      .getByRole("button", { name: "Show the full reason" })
+      .click();
+    await expect(verifier).toContainText("Tracing search()");
+
+    const found = page.getByRole("region", { name: "How it was found" });
+    await expect(found).toContainText("S2 Orders API");
+    await expect(found).toContainText("H4 Search input reaches SQL");
+    await expect(found).toContainText("injection");
+    await expect(found).toContainText("Pass 1");
+    await expect(found).toContainText("V3");
+
+    await expectNoAxeViolations(page);
+    await expectPageSweep(page);
+    await expectMainSnapshot(page, "ai-scan-finding");
+  });
+
+  test("a merged member's key shows its root finding", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding("F7");
+
+    await expect(scans.heading).toContainText("F3");
+    await expect(page).toHaveURL(/\/findings\/F3$/);
+  });
+
+  test("flags a citation the check could not find", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      finding: findingDetail({
+        citation_flags: ["Citation 1: quoted lines not found"],
+        citations: [
+          {
+            file: "src/db/orders.ts",
+            start_line: 11,
+            end_line: 11,
+            lines: ["export function search(q: string) {"],
+            flag: "quoted lines not found",
+          },
+        ],
+      }),
+    });
+    await scans.gotoFinding();
+
+    await expect(page.getByRole("region", { name: "Citations" })).toContainText(
+      "quoted lines not found",
+    );
+  });
+
+  test("Copy as issue puts Markdown with a link to the finding on the clipboard", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+
+    await page.getByRole("button", { name: "Copy as issue" }).click();
+    await expect(
+      page.getByText("Copied the finding as an issue"),
+    ).toBeVisible();
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text).toContain(
+      "## AI scan finding F3: Order search builds SQL from the query string",
+    );
+    expect(text).toContain("1. `src/routes/orders.ts:30` req.query.q is read");
+    expect(text).toContain(
+      "The query string reaches the SQL text without escaping.",
+    );
+    expect(text).toContain("/project/proj-2/ai-scans/scan-1/findings/F3");
+  });
+});
+
+test.describe("Reviewing an AI scan finding", () => {
+  test("confirms a finding", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+
+    const review = page.getByRole("region", { name: "Review" });
+    await review.getByLabel("Review state").selectOption("confirmed");
+    await review.getByRole("button", { name: "Save review" }).click();
+
+    await expect(page.getByText("Review saved")).toBeVisible();
+    expect(scans.reviews).toEqual([{ state: "confirmed" }]);
+  });
+
+  test("a false positive needs a statement", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+
+    const review = page.getByRole("region", { name: "Review" });
+    await review.getByLabel("Review state").selectOption("false_positive");
+    await review.getByRole("button", { name: "Save review" }).click();
+    await expect(review).toContainText("Say why this is a false positive.");
+    expect(scans.reviews).toEqual([]);
+
+    await review.getByLabel("Statement").fill("q is a validated enum");
+    await review.getByRole("button", { name: "Save review" }).click();
+    await expect(page.getByText("Review saved")).toBeVisible();
+    expect(scans.reviews).toEqual([
+      { state: "false_positive", note: "q is a validated enum" },
+    ]);
+
+    await expectNoAxeViolations(page);
+    await expectPageSweep(page);
+  });
+
+  test("an accepted risk needs a statement and an expiry", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+
+    const review = page.getByRole("region", { name: "Review" });
+    await review.getByLabel("Review state").selectOption("accepted_risk");
+    await review.getByLabel("Statement").fill("Internal tool only");
+    await review.getByRole("button", { name: "Save review" }).click();
+    await expect(review).toContainText("Pick when the accepted risk ends.");
+    expect(scans.reviews).toEqual([]);
+
+    await review.getByLabel("Expires on").fill("2099-01-31");
+    await review.getByRole("button", { name: "Save review" }).click();
+    await expect(page.getByText("Review saved")).toBeVisible();
+    expect(scans.reviews).toEqual([
+      {
+        state: "accepted_risk",
+        note: "Internal tool only",
+        expires_on: "2099-01-31",
+      },
+    ]);
+  });
+
+  test("only admins may accept a risk", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ role: 3 });
+    await scans.gotoFinding();
+
+    const select = page
+      .getByRole("region", { name: "Review" })
+      .getByLabel("Review state");
+    await expect(select.locator("option[value=accepted_risk]")).toBeDisabled();
+    await expect(page.getByRole("region", { name: "Review" })).toContainText(
+      "Accepted risk needs an organisation admin.",
+    );
+  });
+
+  test("shows the API's refusal", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      reviewError: {
+        status_code: 403,
+        status: "failure",
+        error_code: "NotAuthorized",
+        error_message: "You are not allowed to do this.",
+      },
+    });
+    await scans.gotoFinding();
+
+    const review = page.getByRole("region", { name: "Review" });
+    await review.getByLabel("Review state").selectOption("confirmed");
+    await review.getByRole("button", { name: "Save review" }).click();
+    await expect(review).toContainText("You are not allowed to do this.");
+  });
+
+  test("lists the review history, carried-over reviews included", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      finding: findingDetail({
+        review_state: "false_positive",
+        carried_from_scan_on: "2026-11-20T09:00:00.000Z",
+        reviews: [
+          {
+            id: "r-2",
+            state: "false_positive",
+            note: "q is a validated enum",
+            expires_on: null,
+            author: null,
+            source: "carry_over",
+            carried_from_scan_on: "2026-11-20T09:00:00.000Z",
+            created_on: "2026-12-01T13:31:00.000Z",
+          },
+          {
+            id: "r-1",
+            state: "confirmed",
+            note: null,
+            expires_on: null,
+            author: { id: "user-1", name: "John Doe" },
+            source: "user",
+            carried_from_scan_on: null,
+            created_on: "2026-11-20T15:00:00.000Z",
+          },
+        ],
+      }),
+    });
+    await scans.gotoFinding();
+
+    const history = page.getByRole("list", { name: "Review history" });
+    await expect(history.getByRole("listitem")).toHaveCount(2);
+    await expect(history.getByRole("listitem").first()).toContainText(
+      "False positive",
+    );
+    await expect(history.getByRole("listitem").first()).toContainText(
+      "Reviewed in the scan of Nov 20, 2026",
+    );
+    await expect(history.getByRole("listitem").first()).toContainText(
+      "q is a validated enum",
+    );
+    await expect(history.getByRole("listitem").nth(1)).toContainText(
+      "Confirmed by John Doe",
+    );
+  });
+});
+
+test.describe("AI scan finished notification", () => {
+  test("links to the scan page", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await page.route(/\/api\/notifications(\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "n-ai",
+              title: "AI scan finished",
+              description:
+                "The AI scan of web-frontend finished with 2 findings.",
+              type: "info",
+              content_type: "ai_scan_finished",
+              content: {
+                organization_id: "org-123",
+                project_id: "proj-2",
+                ai_scan_id: "scan-1",
+                status: "finished",
+                finding_count: 2,
+              },
+            },
+          ],
+          page: 0,
+          entry_count: 1,
+          entries_per_page: 100,
+          total_entries: 1,
+          total_pages: 1,
+          matching_count: 1,
+          filter_count: {},
+          status: "success",
+        },
+      }),
+    );
+    await scans.goto("proj-2");
+    await page.getByRole("button", { name: "Notifications" }).click();
+
+    const item = page
+      .getByRole("dialog", { name: "Notifications" })
+      .getByRole("listitem")
+      .filter({ hasText: "AI scan finished" });
+    await expect(item).toContainText(
+      "The AI scan of web-frontend finished with 2 findings.",
+    );
+    await item.getByRole("link", { name: "Open the AI scan" }).click();
+    await expect(page).toHaveURL(/\/project\/proj-2\/ai-scans\/scan-1$/);
+  });
+});
+
+describeOnAPhone("On a phone", () => {
+  test("the scan page fits", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoScan();
+    await expect(scans.findingRow("F3")).toBeVisible();
+    await expectPageSweep(page);
+  });
+
+  test("the finding page fits", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+    await expect(page.getByRole("region", { name: "Review" })).toBeVisible();
+    await expectPageSweep(page);
+  });
+});

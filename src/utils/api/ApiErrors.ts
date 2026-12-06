@@ -76,6 +76,12 @@ export const APIErrors = {
   ExperimentAlreadyPublished: "ExperimentAlreadyPublished",
   InvalidFigureDefinition: "InvalidFigureDefinition",
   FigureVersionNotCurrent: "FigureVersionNotCurrent",
+  AiScansNotEnabled: "AiScansNotEnabled",
+  AiScanNotActive: "AiScanNotActive",
+  NoFinishedAnalysis: "NoFinishedAnalysis",
+  NotJavaScriptProject: "NotJavaScriptProject",
+  ReviewStatementRequired: "ReviewStatementRequired",
+  InvalidReviewExpiry: "InvalidReviewExpiry",
 } as const;
 
 export class MalformedResponse extends Error {

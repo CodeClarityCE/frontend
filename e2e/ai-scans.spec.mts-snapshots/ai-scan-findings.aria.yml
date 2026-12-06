@@ -1,0 +1,60 @@
+- main:
+  - link "web-frontend":
+    - /url: /project/proj-2
+  - heading /AI scan of Dec 1, \d+ Preview Finished/ [level=1]
+  - button "Export SARIF"
+  - note "About AI scan findings":
+    - paragraph:
+      - text: AI scan findings are suggestions from a language model and need your review. In our only test, it found 1 of 6 known vulnerabilities in one project.
+      - link "How AI scans work":
+        - /url: https://doc.codeclarity.io/docs/ai-scans
+  - tablist "AI scan":
+    - tab "Findings" [selected]
+    - tab "Live"
+    - tab "Details"
+  - tabpanel "Findings":
+    - checkbox "Show refuted and unverified (3)"
+    - text: Show refuted and unverified (3)
+    - checkbox "Show reviewed (1)"
+    - text: Show reviewed (1)
+    - checkbox "Only new (1)"
+    - text: Only new (1)
+    - table "Findings":
+      - rowgroup:
+        - row "Finding Severity Location Verifier Review":
+          - columnheader "Finding"
+          - columnheader "Severity"
+          - columnheader "Location"
+          - columnheader "Verifier"
+          - columnheader "Review"
+      - rowgroup:
+        - 'row /F3 New Preview Order search builds SQL from the query string SQL Injection \(CWE-\d+\) · A03: Injection also F7, F9 ~ F11 Estimated severity High Confidence high src\/routes\/orders\.ts:\d+ Verifier accepted Unreviewed/':
+          - 'cell /F3 New Preview Order search builds SQL from the query string SQL Injection \(CWE-\d+\) · A03: Injection also F7, F9 ~ F11/':
+            - text: ""
+            - link "Order search builds SQL from the query string":
+              - /url: /project/proj-2/ai-scans/scan-1/findings/F3
+            - paragraph: "/SQL Injection \\(CWE-\\d+\\) · A03: Injection/"
+            - paragraph: also F7, F9
+            - paragraph: ~ F11
+          - cell "Estimated severity High Confidence high"
+          - cell /src\/routes\/orders\.ts:\d+/:
+            - link /src\/routes\/orders\.ts:\d+/:
+              - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L42
+          - cell "Verifier accepted"
+          - cell "Unreviewed"
+        - 'row /F5 Preview Download path joins a user file name without a check Path Traversal \(CWE-\d+\) · A01: Broken Access Control Estimated severity Medium Confidence medium src\/routes\/files\.ts:\d+ Verifier accepted Citation 2: quoted lines not found Confirmed Reviewed in the scan of Nov \d+, \d+/':
+          - 'cell /F5 Preview Download path joins a user file name without a check Path Traversal \(CWE-\d+\) · A01: Broken Access Control/':
+            - text: ""
+            - link "Download path joins a user file name without a check":
+              - /url: /project/proj-2/ai-scans/scan-1/findings/F5
+            - paragraph: "/Path Traversal \\(CWE-\\d+\\) · A01: Broken Access Control/"
+          - cell "Estimated severity Medium Confidence medium"
+          - cell /src\/routes\/files\.ts:\d+/:
+            - link /src\/routes\/files\.ts:\d+/:
+              - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/files.ts#L18
+          - 'cell "Verifier accepted Citation 2: quoted lines not found"':
+            - text: ""
+            - paragraph: "Citation 2: quoted lines not found"
+          - cell /Confirmed Reviewed in the scan of Nov \d+, \d+/:
+            - text: ""
+            - paragraph: /Reviewed in the scan of Nov \d+, \d+/

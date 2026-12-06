@@ -1,0 +1,155 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+
+import { PreviewBadge, StatusBadge } from "@/base_components/page";
+import { MemberRole } from "@/codeclarity_components/organizations/organization.entity";
+import { Button } from "@/shadcn/ui/button";
+import { useUserStore } from "@/stores/user";
+import { BusinessLogicError } from "@/utils/api/BaseRepository";
+import { formatShortDate } from "@/utils/dateUtils";
+import { errorToast } from "@/utils/toasts";
+
+import {
+  AI_SCAN_STATUS_LABELS,
+  type AiScan,
+  AiScanMode,
+  isActiveScan,
+} from "./ai-scan.entity";
+import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
+import { AiScansRepository } from "./ai-scans.repository";
+
+// The project's AI scans; hidden unless the list loads, so a switched-off preview shows nothing.
+const props = defineProps<{ orgId: string; projectId: string }>();
+
+const repository = new AiScansRepository();
+const router = useRouter();
+const userStore = useUserStore();
+const scans = ref<AiScan[] | null>(null);
+const starting = ref(false);
+
+// MODERATOR and up start scans.
+const canStart = computed(() => {
+  const role = userStore.getDefaultOrg?.role;
+  return role !== undefined && role <= MemberRole.MODERATOR;
+});
+
+async function load(): Promise<void> {
+  try {
+    scans.value = await repository.listScans({
+      orgId: props.orgId,
+      projectId: props.projectId,
+      handleBusinessErrors: true,
+    });
+  } catch {
+    scans.value = null;
+  }
+}
+watch(() => [props.orgId, props.projectId], load, { immediate: true });
+
+async function start(): Promise<void> {
+  if (starting.value) return;
+  starting.value = true;
+  try {
+    const scanId = await repository.createScan({
+      orgId: props.orgId,
+      projectId: props.projectId,
+      mode: AiScanMode.COMPANION,
+      handleBusinessErrors: true,
+    });
+    await router.push({
+      name: "aiScan",
+      params: { projectId: props.projectId, scanId },
+    });
+  } catch (err) {
+    errorToast(
+      err instanceof BusinessLogicError
+        ? err.error_message
+        : "Could not start the AI scan",
+    );
+  } finally {
+    starting.value = false;
+  }
+}
+
+function findingsText(scan: AiScan): string {
+  const count = scan.finding_count ?? 0;
+  return `${count} ${count === 1 ? "finding" : "findings"}`;
+}
+</script>
+
+<template>
+  <section
+    v-if="scans"
+    aria-labelledby="project-ai-scans-heading"
+    class="flex flex-col gap-4"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2
+        id="project-ai-scans-heading"
+        class="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground-strong"
+      >
+        AI scans
+        <PreviewBadge />
+      </h2>
+      <Button
+        v-if="canStart"
+        variant="outline"
+        size="sm"
+        :disabled="starting"
+        @click="start"
+      >
+        New AI scan
+      </Button>
+    </div>
+    <p v-if="scans.length === 0" class="text-sm text-muted-foreground">
+      No AI scans yet.
+    </p>
+    <ul v-else class="flex flex-col divide-y rounded-card border">
+      <li
+        v-for="scan in scans"
+        :key="scan.id"
+        class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+      >
+        <RouterLink
+          :to="{
+            name: 'aiScan',
+            params: { projectId: props.projectId, scanId: scan.id },
+          }"
+          class="font-medium text-foreground underline underline-offset-4 hover:no-underline"
+        >
+          AI scan of {{ formatShortDate(scan.created_on) }}
+        </RouterLink>
+        <StatusBadge
+          :tone="AI_SCAN_STATUS_TONES[scan.status]"
+          :label="AI_SCAN_STATUS_LABELS[scan.status]"
+          :busy="
+            isActiveScan(scan.status) && scan.status !== 'waiting_for_user'
+          "
+        />
+        <span v-if="scan.stage" class="text-sm text-muted-foreground">
+          Step: {{ scan.stage }}
+        </span>
+        <span class="text-sm text-muted-foreground">
+          {{ findingsText(scan) }}
+          <template v-if="scan.new_finding_count">
+            ({{ scan.new_finding_count }} new)
+          </template>
+        </span>
+        <RouterLink
+          v-if="scan.analysis_id"
+          :to="{
+            name: 'results',
+            query: {
+              analysis_id: scan.analysis_id,
+              project_id: props.projectId,
+            },
+          }"
+          class="text-sm underline underline-offset-4 hover:no-underline"
+        >
+          Analysis
+        </RouterLink>
+      </li>
+    </ul>
+  </section>
+</template>

@@ -15,6 +15,7 @@ export enum NotificationContentType {
   VulnerabilitySummary = "vulnerability_summary",
   PackageUpdate = "package_update",
   AiScanFinished = "ai_scan_finished",
+  AiScanCheckpoint = "ai_scan_checkpoint",
 }
 
 export interface NotificationContent {
@@ -35,6 +36,9 @@ export interface NotificationContent {
   project_id?: string;
   release_notes_url?: string;
   ai_scan_id?: string;
+  checkpoint_id?: string;
+  kind?: string;
+  waiting_since?: string;
   package?: string;
   version?: string;
   fixed_version?: string;

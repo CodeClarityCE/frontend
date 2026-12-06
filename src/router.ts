@@ -44,6 +44,7 @@ import { BusinessLogicError, gotNoAnswer } from "@/utils/api/BaseRepository";
 import { ensureFreshAccessToken } from "@/utils/api/session";
 import { logger } from "@/utils/logger";
 import { pageTitle } from "@/utils/page-title";
+import { withWaiting } from "@/utils/waiting-title";
 
 // Helper functions to reduce complexity in beforeEach guard
 // "no_answer": the request got no response, as when the page unloads mid-navigation.
@@ -434,7 +435,7 @@ router.beforeEach(async (to) => {
 });
 
 router.afterEach((to) => {
-  document.title = pageTitle(to);
+  document.title = withWaiting(pageTitle(to));
 });
 
 export default router;

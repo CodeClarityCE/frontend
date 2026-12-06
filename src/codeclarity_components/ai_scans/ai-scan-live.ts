@@ -117,7 +117,12 @@ export function timelineEntry(
 }
 
 function decider(cp: AiScanCheckpoint, mode: AiScanMode): string {
-  if (cp.status === AiScanCheckpointStatus.WAITING) return "Not answered";
+  if (
+    cp.status === AiScanCheckpointStatus.WAITING ||
+    cp.status === AiScanCheckpointStatus.UNANSWERED
+  ) {
+    return "Not answered";
+  }
   if (cp.answered_by) return cp.answered_by.name;
   // The service answers an unattended scan's checkpoints itself; otherwise the person's account is gone.
   return mode === AiScanMode.UNATTENDED

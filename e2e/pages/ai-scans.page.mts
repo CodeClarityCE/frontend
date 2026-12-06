@@ -26,6 +26,8 @@ export function aiScan(
     analysis_id: "analysis-7",
     finding_count: 2,
     new_finding_count: 1,
+    waiting_since: null,
+    started_by_me: true,
     ...overrides,
   };
 }

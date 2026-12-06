@@ -84,6 +84,8 @@ export const APIErrors = {
   AiScanPriceTableRequired: "AiScanPriceTableRequired",
   AiScanEndpointIncomplete: "AiScanEndpointIncomplete",
   AiScanSecretsUnavailable: "AiScanSecretsUnavailable",
+  AiScanProjectBusy: "AiScanProjectBusy",
+  AiScanOrgLimitReached: "AiScanOrgLimitReached",
   AiScanRecordDeleted: "AiScanRecordDeleted",
   AiScanRecordsUnavailable: "AiScanRecordsUnavailable",
   NoFinishedAnalysis: "NoFinishedAnalysis",

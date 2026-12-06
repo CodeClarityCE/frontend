@@ -188,6 +188,8 @@ export class AiScansPage extends ProjectPage {
   readonly findingRequests: string[] = [];
   readonly reviews: Record<string, unknown>[] = [];
   readonly created: Record<string, unknown>[] = [];
+  /** Scans a stop or cancel was posted for. */
+  readonly stops: string[] = [];
   /** Checkpoint answers posted, with the checkpoint id they were posted to. */
   readonly answers: (Record<string, unknown> & { checkpoint: string })[] = [];
   /** How often the list, the scan and its checkpoints were read. */
@@ -225,6 +227,8 @@ export class AiScansPage extends ProjectPage {
       endpoints?: Record<string, unknown>[];
       /** The refusal a start gets */
       startError?: Record<string, unknown>;
+      /** The latest finished scan of the commit a new scan would read; none unless given */
+      earlierRun?: Record<string, unknown> | null;
     } = {},
   ): Promise<void> {
     await this.signIn();
@@ -273,6 +277,14 @@ export class AiScansPage extends ProjectPage {
                 },
               })
             : route.fulfill({ json: ok(scans) });
+        }
+        if (rest === "/earlier_run") {
+          return route.fulfill({ json: ok(options.earlierRun ?? null) });
+        }
+        const stop = /^\/([^/]+)\/stop$/.exec(rest);
+        if (stop && request.method() === "POST") {
+          this.stops.push(stop[1]!);
+          return route.fulfill({ status: 201, json: {} });
         }
         if (rest === `/${SCAN}`) {
           this.reads.scan++;

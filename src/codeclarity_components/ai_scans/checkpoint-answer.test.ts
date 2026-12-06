@@ -4,7 +4,9 @@ import type { AiScanCheckpoint } from "./ai-scan.entity";
 import {
   answerRows,
   buildDecision,
+  NO_STEERING,
   startingChoices,
+  steeringProblem,
   whyEvidence,
 } from "./checkpoint-answer";
 
@@ -153,6 +155,119 @@ describe("buildDecision overrides", () => {
   });
 });
 
+const iteration = view(
+  "iteration",
+  [
+    {
+      id: "H1",
+      type: "hypothesis",
+      summary: "Admin route skips the role check",
+      suggestion: { action: "continue", rule: "first pass" },
+    },
+    { id: "F1", type: "finding", summary: "Role check missing" },
+  ],
+  { hypothesis: "H1", pass: 1, passMax: 3 },
+);
+
+describe("buildDecision steering", () => {
+  it("sends added hypotheses with the triage decision", () => {
+    const added = [
+      { sliceId: "S1", attackFocus: "injection", reason: " Name reaches SQL " },
+    ];
+    expect(
+      buildDecision(triage, startingChoices(triage), {
+        ...NO_STEERING,
+        added,
+      }),
+    ).toEqual({
+      kind: "triage",
+      reject: ["H2"],
+      add: [
+        { sliceId: "S1", attackFocus: "injection", reason: "Name reaches SQL" },
+      ],
+      marks: { H1: "suggested", H2: "suggested" },
+    });
+  });
+
+  it("redirects the iterated hypothesis, marked typed, on its slice unless another is picked", () => {
+    const redirect = { sliceId: "", attackFocus: "injection", reason: "SQL" };
+    expect(
+      buildDecision(
+        iteration,
+        { H1: "redirect" },
+        { ...NO_STEERING, redirect },
+      ),
+    ).toEqual({
+      kind: "iteration",
+      action: "redirect",
+      redirect: { attackFocus: "injection", reason: "SQL" },
+      marks: { H1: "typed" },
+    });
+    expect(
+      buildDecision(
+        iteration,
+        { H1: "redirect" },
+        { ...NO_STEERING, redirect: { ...redirect, sliceId: "S1" } },
+      ).redirect,
+    ).toEqual({ sliceId: "S1", attackFocus: "injection", reason: "SQL" });
+  });
+
+  it("leaves the redirect out when another action is picked", () => {
+    const redirect = { sliceId: "", attackFocus: "injection", reason: "SQL" };
+    expect(
+      buildDecision(iteration, { H1: "stop" }, { ...NO_STEERING, redirect }),
+    ).toEqual({ kind: "iteration", action: "stop", marks: { H1: "typed" } });
+  });
+
+  it("sends a guidance note per item that has one, aimed at the item's type", () => {
+    const notes = { F1: " Also logged unescaped ", H1: "  " };
+    expect(
+      buildDecision(iteration, startingChoices(iteration), {
+        ...NO_STEERING,
+        notes,
+      }).guidance,
+    ).toEqual([
+      { target: { kind: "finding", id: "F1" }, text: "Also logged unescaped" },
+    ]);
+  });
+});
+
+describe("steeringProblem", () => {
+  it("asks for an attack focus and a reason before a redirect applies", () => {
+    const empty = { sliceId: "", attackFocus: "", reason: "" };
+    expect(
+      steeringProblem(
+        iteration,
+        { H1: "redirect" },
+        {
+          ...NO_STEERING,
+          redirect: empty,
+        },
+      ),
+    ).toBe("Pick an attack focus and write a reason for the redirect");
+    expect(
+      steeringProblem(
+        iteration,
+        { H1: "redirect" },
+        {
+          ...NO_STEERING,
+          redirect: { ...empty, attackFocus: "injection", reason: "SQL" },
+        },
+      ),
+    ).toBeNull();
+    expect(
+      steeringProblem(
+        iteration,
+        { H1: "continue" },
+        {
+          ...NO_STEERING,
+          redirect: empty,
+        },
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("answerRows", () => {
   it("puts suggestions first, then severity and confidence", () => {
     const rows = answerRows(
@@ -235,7 +350,7 @@ describe("answerRows", () => {
       ),
     );
     expect(rows.map((r) => r.options.map((o) => o.value))).toEqual([
-      ["continue", "stop", "stop-all"],
+      ["continue", "stop", "stop-all", "redirect"],
       [],
     ]);
   });

@@ -146,6 +146,24 @@ export interface AiScan {
   // Running cost and cap in USD on a hosted endpoint; null on Ollama.
   cost_usd?: number | null;
   cost_cap_usd?: number | null;
+  // A queued scan's place among all queued scans, 1 being next; null unless queued.
+  queue_position?: number | null;
+}
+
+/** An active scan a refused start names. */
+export interface ActiveAiScan {
+  id: string;
+  status: AiScanStatus;
+  project_id: string;
+  project_name: string;
+  created_on: string;
+}
+
+/** The latest finished scan of the commit a new scan would read. */
+export interface AiScanEarlierRun {
+  scan_id: string;
+  ended_on: string;
+  endpoint_name: string | null;
 }
 
 export interface AiScanDetail extends AiScan {

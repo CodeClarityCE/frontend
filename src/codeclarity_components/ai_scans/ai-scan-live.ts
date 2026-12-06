@@ -164,13 +164,19 @@ class DecisionList {
     this.slices = new Map((cp.view.slices ?? []).map((s) => [s.id, s.title]));
   }
 
-  about(id: string, text: string, marked = true): void {
+  about(id: string, text: string): void {
     this.out.push({
       id,
       summary: this.summaries.get(id) ?? null,
       text,
-      mark: marked ? (this.d.marks?.[id] ?? null) : null,
+      mark: this.d.marks?.[id] ?? null,
     });
+  }
+
+  // Free text a person wrote: a guidance note on an item, or an added hypothesis.
+  typed(id: string | null, text: string): void {
+    const summary = id === null ? null : (this.summaries.get(id) ?? null);
+    this.out.push({ id, summary, text, mark: "typed" });
   }
 
   note(text: string): void {
@@ -206,7 +212,7 @@ function triage(list: DecisionList, d: CheckpointDecision): void {
   ]);
   for (const a of d.add ?? []) {
     const where = list.where(a.attackFocus ?? "", a.sliceId);
-    list.note(`Added a hypothesis: ${where} (${a.reason ?? ""})`);
+    list.typed(null, `Added a hypothesis: ${where} (${a.reason ?? ""})`);
   }
   if (list.out.length === 0) list.note("Went on with the suggested picks");
 }
@@ -239,7 +245,6 @@ function decisions(cp: AiScanCheckpoint): TimelineDecision[] {
       "No findings reviewed",
     );
   }
-  for (const g of d.guidance ?? [])
-    list.about(g.target.id, `Note: ${g.text}`, false);
+  for (const g of d.guidance ?? []) list.typed(g.target.id, `Note: ${g.text}`);
   return list.out;
 }

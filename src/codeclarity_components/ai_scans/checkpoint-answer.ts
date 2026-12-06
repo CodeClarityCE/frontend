@@ -53,10 +53,67 @@ function gapSlice(item: Item): NonNullable<CheckpointDecision["add"]>[number] {
   return slice;
 }
 
-/** The decision to post: the kind's fields from the choices, with a mark per item. */
+/** A hypothesis typed into the add or redirect form; an empty sliceId keeps the current slice. */
+export interface HypothesisInput {
+  sliceId: string;
+  attackFocus: string;
+  reason: string;
+}
+
+/** Free text a person adds: hypotheses (triage), a redirect (iteration) and notes by item id. */
+export interface Steering {
+  added: HypothesisInput[];
+  redirect: HypothesisInput | null;
+  notes: Record<string, string>;
+}
+
+export const NO_STEERING: Steering = { added: [], redirect: null, notes: {} };
+
+// Items a guidance note may target; the service refuses notes on coverage gaps.
+export const takesNote = (item: Item): boolean => item.type !== "gap";
+
+function guidanceOf(
+  view: View,
+  notes: Record<string, string>,
+): CheckpointDecision["guidance"] {
+  const out = view.items
+    .filter((i) => takesNote(i) && (notes[i.id] ?? "").trim() !== "")
+    .map((i) => ({
+      target: { kind: i.type, id: i.id },
+      text: notes[i.id]!.trim(),
+    }));
+  return out.length > 0 ? out : undefined;
+}
+
+function redirectOf(r: HypothesisInput): CheckpointDecision["redirect"] {
+  const out: NonNullable<CheckpointDecision["redirect"]> = {
+    attackFocus: r.attackFocus,
+    reason: r.reason.trim(),
+  };
+  if (r.sliceId) out.sliceId = r.sliceId;
+  return out;
+}
+
+/** Why Apply cannot send the decision yet, or null when it can. */
+export function steeringProblem(
+  view: View,
+  choices: Choices,
+  steering: Steering,
+): string | null {
+  if (view.kind !== "iteration" || !view.hypothesis) return null;
+  if (choices[view.hypothesis] !== "redirect") return null;
+  const r = steering.redirect;
+  if (!r?.attackFocus || r.reason.trim() === "") {
+    return "Pick an attack focus and write a reason for the redirect";
+  }
+  return null;
+}
+
+/** The decision to post: the kind's fields from the choices and free text, with a mark per item. */
 export function buildDecision(
   view: View,
   choices: Choices,
+  steering: Steering = NO_STEERING,
 ): CheckpointDecision {
   const items = decidable(view);
   const choice = (i: Item): string => choices[i.id] ?? suggested(i);
@@ -73,9 +130,19 @@ export function buildDecision(
   } else if (view.kind === "triage") {
     d.accept = ids(picked("accept"));
     d.reject = ids(picked("reject"));
+    if (steering.added.length > 0) {
+      d.add = steering.added.map((a) => ({
+        sliceId: a.sliceId,
+        attackFocus: a.attackFocus,
+        reason: a.reason.trim(),
+      }));
+    }
   } else if (view.kind === "iteration") {
     const current = items[0];
     if (current) d.action = choice(current);
+    if (d.action === "redirect" && steering.redirect) {
+      d.redirect = redirectOf(steering.redirect);
+    }
   } else if (view.kind === "findings") {
     d.accepted = ids(picked("accept"));
     d.rejected = ids(picked("reject"));
@@ -85,6 +152,7 @@ export function buildDecision(
     marks[i.id] = choice(i) === suggested(i) ? "suggested" : "typed";
   }
   d.marks = marks;
+  d.guidance = guidanceOf(view, steering.notes);
   // Leaves out the fields nothing was picked for.
   for (const key of Object.keys(d) as (keyof CheckpointDecision)[]) {
     if (d[key] === undefined) delete d[key];
@@ -123,6 +191,7 @@ const OPTIONS: Record<string, AnswerOption[]> = {
     { value: "continue", label: "Continue" },
     { value: "stop", label: "Stop this hypothesis" },
     { value: "stop-all", label: "Stop all iteration" },
+    { value: "redirect", label: "Redirect" },
   ],
   finding: [
     { value: "none", label: "Leave unreviewed" },

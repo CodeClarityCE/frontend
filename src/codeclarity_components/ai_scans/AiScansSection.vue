@@ -17,8 +17,10 @@ import { errorToast } from "@/utils/toasts";
 import { useWaitingTitle } from "@/utils/waiting-title";
 
 import {
+  type ActiveAiScan,
   AI_SCAN_STATUS_LABELS,
   type AiScan,
+  type AiScanEarlierRun,
   AiScanMode,
   AiScanStatus,
   isActiveScan,
@@ -26,6 +28,7 @@ import {
 import type { AiScanEndpoint } from "./ai-scan-endpoint.entity";
 import { AiScanEndpointsRepository } from "./ai-scan-endpoints.repository";
 import { currentStep } from "./ai-scan-live";
+import { activeScansOf, queuePlace } from "./ai-scan-queue";
 import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
 import { AiScansRepository } from "./ai-scans.repository";
 import AiScanStartDialog from "./AiScanStartDialog.vue";
@@ -44,6 +47,9 @@ const scans = ref<AiScan[] | null>(null);
 const endpoints = ref<AiScanEndpoint[]>([]);
 const starting = ref(false);
 const dialogOpen = ref(false);
+const earlierRun = ref<AiScanEarlierRun | null>(null);
+const refusal = ref<{ message: string; scans: ActiveAiScan[] } | null>(null);
+const cancelling = ref<string | null>(null);
 
 const enabled = computed(
   () => userStore.getDefaultOrg?.ai_scans_enabled === true,
@@ -55,6 +61,12 @@ const usable = computed(() => enabled.value && endpoints.value.length > 0);
 const canStart = computed(() => {
   const role = userStore.getDefaultOrg?.role;
   return usable.value && role !== undefined && role <= MemberRole.MODERATOR;
+});
+
+// MODERATOR and up cancel queued scans, also while AI scans are off.
+const canCancel = computed(() => {
+  const role = userStore.getDefaultOrg?.role;
+  return role !== undefined && role <= MemberRole.MODERATOR;
 });
 
 const showSection = computed(
@@ -118,6 +130,46 @@ function waitingText(scan: AiScan): string | null {
     : `Waiting for an answer since ${since}`;
 }
 
+// Opening the dialog clears an earlier refusal and looks for a finished scan of the commit.
+watch(dialogOpen, async (isOpen) => {
+  if (!isOpen) return;
+  refusal.value = null;
+  earlierRun.value = null;
+  try {
+    earlierRun.value = await repository.earlierRun({
+      orgId: props.orgId,
+      projectId: props.projectId,
+      handleBusinessErrors: true,
+    });
+  } catch {
+    earlierRun.value = null;
+  }
+});
+
+async function cancel(scan: AiScan): Promise<void> {
+  if (cancelling.value) return;
+  cancelling.value = scan.id;
+  try {
+    await repository.stopScan({
+      orgId: props.orgId,
+      projectId: props.projectId,
+      scanId: scan.id,
+      handleBusinessErrors: true,
+    });
+  } catch (err) {
+    // A scan that started or ended meanwhile shows its new state after the refresh.
+    if (
+      !(err instanceof BusinessLogicError) ||
+      err.error_code !== APIErrors.AiScanNotActive
+    ) {
+      errorToast("Could not cancel the AI scan");
+    }
+  } finally {
+    cancelling.value = null;
+  }
+  await refresh().catch(() => undefined);
+}
+
 async function start(endpointId: string): Promise<void> {
   if (starting.value) return;
   starting.value = true;
@@ -134,7 +186,10 @@ async function start(endpointId: string): Promise<void> {
       params: { projectId: props.projectId, scanId },
     });
   } catch (err) {
-    if (
+    const active = activeScansOf(err);
+    if (err instanceof BusinessLogicError && active.length > 0) {
+      refusal.value = { message: err.error_message, scans: active };
+    } else if (
       err instanceof BusinessLogicError &&
       err.error_code === APIErrors.AiScanEndpointUnavailable
     ) {
@@ -199,6 +254,8 @@ function findingsText(scan: AiScan): string {
         v-model:open="dialogOpen"
         :endpoints="endpoints"
         :starting="starting"
+        :earlier-run="earlierRun"
+        :refusal="refusal"
         @start="(id) => void start(id)"
       />
     </div>
@@ -227,6 +284,22 @@ function findingsText(scan: AiScan): string {
             isActiveScan(scan.status) && scan.status !== 'waiting_for_user'
           "
         />
+        <span
+          v-if="scan.status === 'queued' && scan.queue_position"
+          class="text-sm text-muted-foreground"
+        >
+          {{ queuePlace(scan.queue_position) }}
+        </span>
+        <Button
+          v-if="scan.status === 'queued' && canCancel"
+          variant="outline"
+          size="sm"
+          :disabled="cancelling === scan.id"
+          :aria-label="`Cancel the AI scan of ${formatShortDate(scan.created_on)}`"
+          @click="void cancel(scan)"
+        >
+          Cancel
+        </Button>
         <Badge v-if="waitingText(scan)" variant="outline">
           {{ waitingText(scan) }}
         </Badge>

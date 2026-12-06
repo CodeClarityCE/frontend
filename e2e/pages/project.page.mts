@@ -20,16 +20,10 @@ export class ProjectPage {
     options: Parameters<UpdatesPage["signIn"]>[0] = {},
   ): Promise<void> {
     await this.updates.signIn(options);
-    // AI scans are a preview the instance leaves off by default.
+    // The project has no AI scans; the organization leaves them off by default.
     await this.page.route("**/api/org/*/projects/*/ai_scans**", (route) =>
       route.fulfill({
-        status: 403,
-        json: {
-          status_code: 403,
-          status: "failure",
-          error_code: "AiScansNotEnabled",
-          error_message: "AI scans are not enabled on this instance.",
-        },
+        json: { status_code: 200, status: "success", data: [] },
       }),
     );
   }

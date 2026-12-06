@@ -17,9 +17,13 @@ export const org = {
 };
 
 /** Answers the default organisation with the signed-in user in this role; call after ShellPage.signIn. */
-export async function signInAs(page: Page, role: number): Promise<void> {
+export async function signInAs(
+  page: Page,
+  role: number,
+  settings: Record<string, unknown> = {},
+): Promise<void> {
   await page.route(`**/api/org/${org.id}`, (route) =>
-    route.fulfill({ json: { data: { ...org, role } } }),
+    route.fulfill({ json: { data: { ...org, ...settings, role } } }),
   );
 }
 

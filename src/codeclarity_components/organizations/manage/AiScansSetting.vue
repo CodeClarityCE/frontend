@@ -9,6 +9,8 @@ import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast, successToast } from "@/utils/toasts";
 
+import AiScanEndpoints from "./AiScanEndpoints.vue";
+
 // The organization's AI scans switch; switching off cancels queued scans.
 const props = defineProps<{ orgId: string; enabled: boolean }>();
 
@@ -58,23 +60,26 @@ async function toggle(enabled: boolean): Promise<void> {
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-6">
-    <div class="flex flex-col gap-1">
-      <label for="org-ai-scans" class="font-medium text-foreground-strong">
-        Turn on AI scans
-      </label>
-      <p id="org-ai-scans-hint" class="text-sm text-muted-foreground">
-        A model reads a project's source and reports suspected flaws. Moderators
-        and up start scans. Switching off cancels queued scans; running ones
-        finish or can be stopped.
-      </p>
+  <div class="flex flex-col gap-6">
+    <div class="flex items-center justify-between gap-6">
+      <div class="flex flex-col gap-1">
+        <label for="org-ai-scans" class="font-medium text-foreground-strong">
+          Turn on AI scans
+        </label>
+        <p id="org-ai-scans-hint" class="text-sm text-muted-foreground">
+          A model reads a project's source and reports suspected flaws.
+          Moderators and up start scans. Switching off cancels queued scans;
+          running ones finish or can be stopped.
+        </p>
+      </div>
+      <Switch
+        id="org-ai-scans"
+        :model-value="on"
+        :disabled="saving"
+        aria-describedby="org-ai-scans-hint"
+        @update:model-value="toggle($event)"
+      />
     </div>
-    <Switch
-      id="org-ai-scans"
-      :model-value="on"
-      :disabled="saving"
-      aria-describedby="org-ai-scans-hint"
-      @update:model-value="toggle($event)"
-    />
+    <AiScanEndpoints :org-id="props.orgId" />
   </div>
 </template>

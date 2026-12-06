@@ -5,6 +5,7 @@ import { expectNoAxeViolations } from "./helpers/a11y.mjs";
 import { expectMainSnapshot } from "./helpers/aria-snapshot.mjs";
 import { expectPageSweep } from "./helpers/page-sweep.mjs";
 import { describeOnAPhone } from "./helpers/phone.mjs";
+import { aiScanEndpoint } from "./pages/ai-scan-endpoints.page.mjs";
 import {
   aiScan,
   aiScanDetail,
@@ -115,16 +116,116 @@ test.describe("AI scans on the project page", () => {
     ).toHaveCount(0);
   });
 
-  test("New AI scan queues a companion scan and opens it", async ({ page }) => {
+  test("New AI scan queues a companion scan on the chosen endpoint and opens it", async ({
+    page,
+  }) => {
     const scans = new AiScansPage(page);
-    await scans.signInWithScans({ scans: [] });
+    await scans.signInWithScans({
+      scans: [],
+      endpoints: [
+        aiScanEndpoint(),
+        aiScanEndpoint({
+          id: "endpoint-2",
+          name: "Other box",
+          model: "llama-scan:128k",
+          measured: false,
+        }),
+      ],
+    });
     await scans.goto("proj-2");
 
     await expect(scans.section).toContainText("No AI scans yet");
     await scans.section.getByRole("button", { name: "New AI scan" }).click();
+    const dialog = page.getByRole("dialog", { name: "Start an AI scan" });
+    const endpoint = dialog.getByLabel("Model endpoint");
+    await expect(endpoint.getByRole("option")).toHaveText([
+      "Lab Ollama (qwen4-35b-a3b-scan:128k), measured",
+      "Other box (llama-scan:128k), unmeasured",
+    ]);
+    await endpoint.selectOption("endpoint-2");
+    await dialog.getByRole("button", { name: "Start" }).click();
 
     await expect(page).toHaveURL(/\/project\/proj-2\/ai-scans\/scan-new$/);
-    expect(scans.created).toEqual([{ mode: "companion" }]);
+    expect(scans.created).toEqual([
+      { mode: "companion", endpoint_id: "endpoint-2" },
+    ]);
+  });
+
+  test("a failing endpoint cannot be chosen and shows its error", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      scans: [],
+      endpoints: [
+        aiScanEndpoint({
+          status: "failing",
+          status_error: "Ollama /api/tags is unreachable",
+        }),
+        aiScanEndpoint({ id: "endpoint-2", name: "Other box" }),
+      ],
+    });
+    await scans.goto("proj-2");
+    await scans.section.getByRole("button", { name: "New AI scan" }).click();
+    const dialog = page.getByRole("dialog", { name: "Start an AI scan" });
+    const failing = dialog
+      .getByLabel("Model endpoint")
+      .getByRole("option", { name: /Lab Ollama/ });
+    await expect(failing).toBeDisabled();
+    await expect(failing).toContainText("Ollama /api/tags is unreachable");
+    await expect(dialog.getByLabel("Model endpoint")).toHaveValue("endpoint-2");
+  });
+
+  test("a refused start says the endpoint is unavailable", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      scans: [],
+      startError: {
+        status_code: 409,
+        status: "failure",
+        error_code: "AiScanEndpointUnavailable",
+        error_message: "AiScanEndpointUnavailable",
+      },
+    });
+    await scans.goto("proj-2");
+    await scans.section.getByRole("button", { name: "New AI scan" }).click();
+    await page
+      .getByRole("dialog", { name: "Start an AI scan" })
+      .getByRole("button", { name: "Start" })
+      .click();
+    await expect(
+      page.getByText(
+        "This endpoint was removed or fails its check. Choose another one",
+      ),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/project\/proj-2$/);
+  });
+
+  test("with no endpoint an admin is pointed to organization settings", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ scans: [], endpoints: [], role: 1 });
+    await scans.goto("proj-2");
+
+    await expect(scans.updates.row("lodash")).toBeVisible();
+    await expect(scans.section).toHaveCount(0);
+    await expect(
+      page.getByText("Add a model endpoint in organization settings"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "organization settings" }),
+    ).toHaveAttribute("href", /\/orgs\/manage\/main\/org-123\/?$/);
+  });
+
+  test("with no endpoint a moderator sees nothing", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ scans: [], endpoints: [], role: 2 });
+    await scans.goto("proj-2");
+
+    await expect(scans.updates.row("lodash")).toBeVisible();
+    await expect(scans.section).toHaveCount(0);
+    await expect(page.getByText(/AI scans|model endpoint/)).toHaveCount(0);
   });
 });
 

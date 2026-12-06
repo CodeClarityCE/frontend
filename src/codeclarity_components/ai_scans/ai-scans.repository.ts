@@ -45,10 +45,13 @@ export class AiScansRepository extends BaseRepository {
 
   /** Queues a scan; returns its id. */
   async createScan(
-    options: ScanOptions & { mode: AiScanMode },
+    options: ScanOptions & { mode: AiScanMode; endpointId: string },
   ): Promise<string> {
-    const response = await this.postRequest<{ id: string }, { mode: string }>({
-      data: { mode: options.mode },
+    const response = await this.postRequest<
+      { id: string },
+      { mode: string; endpoint_id: string }
+    >({
+      data: { mode: options.mode, endpoint_id: options.endpointId },
       url: this.buildUrl(this.base(options)),
       ...this.handlers(options),
     });

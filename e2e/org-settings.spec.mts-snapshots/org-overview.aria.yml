@@ -64,6 +64,9 @@
     - text: Turn on AI scans
     - paragraph: A model reads a project's source and reports suspected flaws. Moderators and up start scans. Switching off cancels queued scans; running ones finish or can be stopped.
     - switch "Turn on AI scans"
+    - heading "Model endpoints" [level=3]
+    - button "Add endpoint"
+    - paragraph: No model endpoint yet. Add a local Ollama to start AI scans.
   - heading "Update groups" [level=2]
   - paragraph: Packages updated together, such as eslint and its plugins, appear as one row on the Updates page and become eligible only once every member is.
   - button "New group"

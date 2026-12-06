@@ -29,7 +29,8 @@ import AiScanStartDialog from "./AiScanStartDialog.vue";
 import { useActivePolling } from "./use-active-polling";
 
 // The project's AI scans. While the organization has them off or has no endpoint, earlier scans
-// stay listed with no start button; with none, only ADMINs see a pointer to organization settings.
+// stay listed with no start button; with none, only ADMINs see a pointer to organization settings
+// (an endpoint first, then the switch).
 const props = defineProps<{ orgId: string; projectId: string }>();
 
 const repository = new AiScansRepository();
@@ -139,7 +140,7 @@ function findingsText(scan: AiScan): string {
 
 <template>
   <p v-if="showPointer" class="text-sm text-muted-foreground">
-    <template v-if="enabled">Add a model endpoint in </template>
+    <template v-if="endpoints.length === 0">Add a model endpoint in </template>
     <template v-else>AI scans are available in preview. Turn on in </template>
     <RouterLink
       :to="{

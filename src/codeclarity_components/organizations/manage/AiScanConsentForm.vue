@@ -33,6 +33,7 @@ async function load(): Promise<void> {
   } catch (err) {
     failed.value = true;
     logger.warn("Could not load the consent text", {
+      component: "AiScanConsentForm",
       organizationId: props.orgId,
       stack: err instanceof Error ? err.stack : undefined,
     });

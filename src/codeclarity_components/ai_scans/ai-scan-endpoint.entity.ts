@@ -1,3 +1,5 @@
+import { formatShortDate } from "@/utils/dateUtils";
+
 // Copies of the API's AI scan endpoint enums; the umbrella type-sync check fails CI when a value is missing.
 /** @public type-sync copy of an API enum: every API value stays */
 export enum AiScanEndpointKind {
@@ -20,12 +22,27 @@ export enum AiScanConsentState {
   MISSING = "missing",
 }
 
+/** Where Anthropic endpoints send requests unless another base URL was saved. */
+export const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
+
+/** True for an endpoint on a hosted provider, which needs consent. */
+export const isHosted = (e: { kind: AiScanEndpointKind }): boolean =>
+  e.kind === AiScanEndpointKind.ANTHROPIC;
+
+/** "Consent by <admin> on <date>", as the card, start dialog and Details tab say it. */
+export function consentBy(c: {
+  given_by: string | null;
+  given_on: string;
+}): string {
+  return `Consent by ${c.given_by ?? "a former member"} on ${formatShortDate(c.given_on)}`;
+}
+
 /** One ADMIN's consent to send code to a hosted endpoint. */
 interface AiScanConsent {
   id: string;
   given_by: string | null;
   given_on: string;
-  provider: string;
+  provider: AiScanEndpointKind;
   model: string;
   base_url: string;
   text_version: number;
@@ -88,8 +105,8 @@ export interface AiScanEndpointFields {
   kind: AiScanEndpointKind;
   model: string;
   max_concurrent_scans: number;
-  // Ollama
   base_url?: string;
+  // Ollama
   context_length?: number;
   // Anthropic; api_key is left out to keep the stored key
   api_key?: string;

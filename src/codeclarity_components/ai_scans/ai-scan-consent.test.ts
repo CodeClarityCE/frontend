@@ -17,7 +17,7 @@ const consent = {
   id: "c1",
   given_by: "Ada Admin",
   given_on: "2026-11-02T10:00:00.000Z",
-  provider: "anthropic",
+  provider: AiScanEndpointKind.ANTHROPIC,
   model: "claude-opus-5-5",
   base_url: "https://api.anthropic.com",
   text_version: 1,
@@ -53,7 +53,7 @@ const local = (over: Partial<AiScanEndpoint> = {}): AiScanEndpoint => ({
 describe("destinationNotice", () => {
   it("names the provider, model and who consented for a hosted endpoint", () => {
     expect(destinationNotice(hosted())).toBe(
-      "Code from this project will be sent to Anthropic (claude-opus-5-5). Consent given by Ada Admin on Nov 2, 2026.",
+      "Code from this project will be sent to Anthropic (claude-opus-5-5). Consent by Ada Admin on Nov 2, 2026.",
     );
   });
 

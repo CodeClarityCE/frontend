@@ -4,9 +4,10 @@ import {
   AiScanCheckpointStatus,
   AiScanMode,
   AiScanStatus,
-  type CheckpointDecision,
+  type CheckpointKind,
   type CheckpointMark,
   isActiveScan,
+  type StoredDecision,
 } from "./ai-scan.entity";
 
 // What each service step does, in a few words.
@@ -25,9 +26,13 @@ const STEP_LABELS: Record<string, string> = {
 
 /** The step a scan is on, in words; null once it ended. */
 export function currentStep(
-  scan: Pick<AiScan, "status" | "stage" | "progress">,
+  scan: Pick<AiScan, "status" | "stage" | "progress"> &
+    Partial<Pick<AiScan, "started_on">>,
 ): string | null {
   if (!isActiveScan(scan.status)) return null;
+  if (isResuming(scan)) {
+    return "Answer saved, waiting for a free scan slot to go on";
+  }
   if (scan.status === AiScanStatus.QUEUED) return "Queued for a free scan slot";
   const stage = scan.stage ?? "";
   if (stage.startsWith("checkpoint:")) {
@@ -44,6 +49,13 @@ export function currentStep(
   return STEP_LABELS[stage] ?? (stage || "Starting");
 }
 
+/** True for a scan that started, was answered and queues again for a free slot. */
+export function isResuming(
+  scan: Pick<AiScan, "status"> & Partial<Pick<AiScan, "started_on">>,
+): boolean {
+  return scan.status === AiScanStatus.QUEUED && !!scan.started_on;
+}
+
 /** A duration as "1 h 12 min", "4 min" or "45 s". */
 function duration(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -55,6 +67,9 @@ function duration(ms: number): string {
 }
 
 const usd = (n: number): string => `$${n.toFixed(2)}`;
+
+const count = (n: number | undefined): string =>
+  (n ?? 0).toLocaleString("en-US");
 
 /** A hosted scan's running cost against its cap, like "$3.46 of $25.00"; null on Ollama. */
 export function costText(
@@ -99,6 +114,11 @@ export function progressLine(
   }
   const cost = costText(scan);
   if (cost) parts.push(`Cost ${cost}`);
+  else if (p.inputTokens !== undefined || p.outputTokens !== undefined) {
+    parts.push(
+      `Tokens ${count(p.inputTokens)} in, ${count(p.outputTokens)} out`,
+    );
+  }
   return parts;
 }
 
@@ -158,7 +178,7 @@ class DecisionList {
 
   constructor(
     cp: AiScanCheckpoint,
-    private readonly d: CheckpointDecision,
+    private readonly d: StoredDecision,
   ) {
     this.summaries = new Map(cp.view.items.map((i) => [i.id, i.summary]));
     this.slices = new Map((cp.view.slices ?? []).map((s) => [s.id, s.title]));
@@ -198,14 +218,14 @@ class DecisionList {
   }
 }
 
-function recon(list: DecisionList, d: CheckpointDecision): void {
+function recon(list: DecisionList, d: StoredDecision): void {
   list.each([[d.remove, "Removed"]]);
   for (const c of d.change ?? []) list.about(c.id ?? "", "Changed");
   for (const a of d.add ?? []) list.note(`Added a slice: ${a.title ?? ""}`);
   if (list.out.length === 0) list.note("Kept every slice");
 }
 
-function triage(list: DecisionList, d: CheckpointDecision): void {
+function triage(list: DecisionList, d: StoredDecision): void {
   list.each([
     [d.accept, "Accepted"],
     [d.reject, "Rejected"],
@@ -219,9 +239,10 @@ function triage(list: DecisionList, d: CheckpointDecision): void {
 
 function iteration(
   list: DecisionList,
-  d: CheckpointDecision,
-  hypothesis: string,
+  d: StoredDecision,
+  cp: AiScanCheckpoint,
 ): void {
+  const hypothesis = cp.view.hypothesis ?? "";
   const text =
     d.action === "redirect" && d.redirect
       ? `Redirected to ${list.where(d.redirect.attackFocus, d.redirect.sliceId)} (${d.redirect.reason})`
@@ -229,22 +250,26 @@ function iteration(
   list.about(hypothesis, text);
 }
 
+function findings(list: DecisionList, d: StoredDecision): void {
+  list.each(
+    [
+      [d.accepted, "Accepted as Confirmed"],
+      [d.rejected, "Rejected as False positive"],
+    ],
+    "No findings reviewed",
+  );
+}
+
+const BY_KIND: Record<
+  CheckpointKind,
+  (list: DecisionList, d: StoredDecision, cp: AiScanCheckpoint) => void
+> = { recon, triage, iteration, findings };
+
 function decisions(cp: AiScanCheckpoint): TimelineDecision[] {
   const d = cp.decision;
   if (!d) return [];
   const list = new DecisionList(cp, d);
-  if (d.kind === "recon") recon(list, d);
-  else if (d.kind === "triage") triage(list, d);
-  else if (d.kind === "iteration") iteration(list, d, cp.view.hypothesis ?? "");
-  else if (d.kind === "findings") {
-    list.each(
-      [
-        [d.accepted, "Accepted as Confirmed"],
-        [d.rejected, "Rejected as False positive"],
-      ],
-      "No findings reviewed",
-    );
-  }
+  BY_KIND[d.kind](list, d, cp);
   for (const g of d.guidance ?? []) list.typed(g.target.id, `Note: ${g.text}`);
   return list.out;
 }

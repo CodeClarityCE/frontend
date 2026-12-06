@@ -21,7 +21,11 @@ import { fromInteractive } from "@/utils/interactive-target";
 import { logger } from "@/utils/logger";
 import { errorToast } from "@/utils/toasts";
 
-import type { AiScanCheckpoint, AiScanDetail } from "../ai-scan.entity";
+import type {
+  AiScanCheckpoint,
+  AiScanDetail,
+  CheckpointKind,
+} from "../ai-scan.entity";
 import { AiScansRepository } from "../ai-scans.repository";
 import {
   type AnswerRow,
@@ -144,7 +148,7 @@ const shownRows = computed(() =>
 
 type Column = "exposure" | "entryPoints" | "severity" | "confidence";
 type MoreColumn = "verdict" | "overlap" | "location";
-const COLUMNS: Record<string, (Column | MoreColumn)[]> = {
+const COLUMNS: Record<CheckpointKind, (Column | MoreColumn)[]> = {
   recon: ["exposure", "entryPoints"],
   triage: ["severity", "confidence", "overlap"],
   iteration: ["severity", "confidence", "overlap", "location"],
@@ -159,7 +163,7 @@ const COLUMN_LABELS: Record<Column | MoreColumn, string> = {
   overlap: "Overlap",
   location: "Location",
 };
-const columns = computed(() => COLUMNS[view.value.kind] ?? []);
+const columns = computed(() => COLUMNS[view.value.kind]);
 
 function cell(item: Item, column: Column | MoreColumn): string {
   if (column === "overlap") return (item.overlap ?? []).join(", ");
@@ -175,9 +179,9 @@ const hasWhy = (item: Item): boolean =>
   !!item.why && Object.keys(item.why).length > 0;
 
 // What applying does, per checkpoint kind.
-const HEADERS: Record<string, string> = {
+const HEADERS: Record<Exclude<CheckpointKind, "iteration">, string> = {
   recon:
-    "Recon checkpoint. Applying keeps the slices you keep, adds the slices you add, then triage starts.",
+    "Recon checkpoint. Applying keeps the slices you keep, then triage starts.",
   triage:
     "Triage checkpoint. Applying sends the accepted hypotheses to iteration; the scan picks among the rest by its rules.",
   findings:
@@ -185,7 +189,7 @@ const HEADERS: Record<string, string> = {
 };
 const header = computed(() => {
   const v = view.value;
-  if (v.kind !== "iteration") return HEADERS[v.kind] ?? `${v.kind} checkpoint.`;
+  if (v.kind !== "iteration") return HEADERS[v.kind];
   const pass = v.pass
     ? `, pass ${v.pass}${v.passMax ? `/${v.passMax}` : ""}`
     : "";

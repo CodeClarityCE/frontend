@@ -143,12 +143,8 @@ test.describe("Answering a checkpoint", () => {
     expect(answer["decision"]).toEqual({
       kind: "triage",
       reject: ["H2", "H3"],
-      marks: {
-        H1: "suggested",
-        H2: "suggested",
-        H3: "suggested",
-        H4: "suggested",
-      },
+      // Rows with no suggestion that nobody changed carry no mark.
+      marks: { H2: "suggested", H3: "suggested" },
     });
     expect(answer["why_count"]).toBe(0);
     expect(answer["decision_ms"]).toEqual(expect.any(Number));
@@ -176,7 +172,7 @@ test.describe("Answering a checkpoint", () => {
       kind: "triage",
       accept: ["H4"],
       reject: ["H2", "H3"],
-      marks: { H1: "suggested", H2: "suggested", H3: "suggested", H4: "typed" },
+      marks: { H2: "suggested", H3: "suggested", H4: "typed" },
     });
     expect(scans.answers[0]!["why_count"]).toBe(1);
   });
@@ -330,11 +326,16 @@ test.describe("Answering a checkpoint", () => {
       .click();
     await expect(rows).toHaveCount(6);
     await expect(rows.nth(5)).toContainText("F25");
+    await scans.answerTable
+      .getByRole("combobox", { name: "Decision for F25" })
+      .selectOption("reject");
     await page.getByRole("button", { name: "Apply 25 decisions" }).click();
     await expect.poll(() => scans.answers.length).toBe(1);
-    expect(
-      Object.keys((scans.answers[0]!["decision"] as { marks: object }).marks),
-    ).toHaveLength(25);
+    expect(scans.answers[0]!["decision"]).toEqual({
+      kind: "findings",
+      rejected: ["F25"],
+      marks: { F25: "typed" },
+    });
   });
 
   test("a USER sees the waiting checkpoint but cannot answer it", async ({

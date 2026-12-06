@@ -27,11 +27,24 @@ describe("endpointFields for Anthropic", () => {
         name: "Hosted Claude",
         kind: "anthropic",
         model: "claude-opus-5-5",
+        base_url: "https://api.anthropic.com",
         api_key: "sk-ant-typed",
         price_table: { input: 4, output: 20, cache_write: 8, cache_read: 0.2 },
         max_cost_per_scan_usd: 25,
         max_concurrent_scans: 4,
       },
+    });
+  });
+
+  it("sends a typed base URL, such as an egress proxy, else Anthropic's", () => {
+    expect(
+      endpointFields(
+        hosted({ baseUrl: " https://proxy.corp/anthropic " }),
+        false,
+      ),
+    ).toMatchObject({ data: { base_url: "https://proxy.corp/anthropic" } });
+    expect(endpointFields(hosted({ baseUrl: "  " }), true)).toMatchObject({
+      data: { base_url: "https://api.anthropic.com" },
     });
   });
 

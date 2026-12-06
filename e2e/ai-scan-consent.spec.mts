@@ -94,6 +94,37 @@ test.describe("Consent for hosted AI scan endpoints", () => {
     ]);
   });
 
+  test("an Anthropic endpoint takes an egress proxy base URL, and consent names it", async ({
+    page,
+  }) => {
+    const routes = await openCard(page, { endpoints: [] });
+    await card(page).getByRole("button", { name: "Add endpoint" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add a model endpoint" });
+    await dialog.getByLabel("Kind").selectOption("anthropic");
+    await dialog.getByLabel("Name").fill("Proxied Claude");
+    await dialog
+      .getByLabel("Base URL (optional)")
+      .fill("https://egress.corp.example/anthropic");
+    await dialog.getByLabel("API key").fill(KEY);
+    await dialog.getByLabel("Maximum cost per scan (USD)").fill("25");
+    await dialog.getByRole("button", { name: "Save" }).click();
+
+    const consent = dialog.getByRole("region", {
+      name: "Consent to send source code to Anthropic",
+    });
+    await expect(consent).toContainText("Who receives the code");
+    expect(routes.consentBaseUrls.at(-1)).toBe(
+      "https://egress.corp.example/anthropic",
+    );
+    await consent.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Consent and save" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(routes.writes[0]!.body).toMatchObject({
+      kind: "anthropic",
+      base_url: "https://egress.corp.example/anthropic",
+    });
+  });
+
   test("a cap edit saves without consent; a new model asks for it", async ({
     page,
   }) => {

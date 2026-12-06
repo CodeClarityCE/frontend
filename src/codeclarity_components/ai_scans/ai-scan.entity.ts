@@ -42,6 +42,9 @@ interface AiScanProgress {
   maxPasses?: number;
   estimateMs?: number;
   hypothesis?: { key: string; summary: string };
+  // Tokens used so far; shown for Ollama scans, which have no cost.
+  inputTokens?: number;
+  outputTokens?: number;
 }
 
 /** One row of a checkpoint: a slice, hypothesis, finding or coverage gap, with its suggestion. */
@@ -65,10 +68,13 @@ interface CheckpointItem {
   why?: Record<string, unknown>;
 }
 
+/** The four checkpoint kinds the service stops at. */
+export type CheckpointKind = "recon" | "triage" | "iteration" | "findings";
+
 /** What a checkpoint showed, as the service stored it. */
 interface CheckpointView {
   seq: number;
-  kind: string;
+  kind: CheckpointKind;
   items: CheckpointItem[];
   slices: { id: string; title: string }[] | null;
   catalog: string[];
@@ -80,9 +86,9 @@ interface CheckpointView {
 
 export type CheckpointMark = "suggested" | "typed";
 
-/** A checkpoint decision (the service's #499 kinds) with a mark per item. */
+/** A checkpoint decision with a mark per decided item. */
 export interface CheckpointDecision {
-  kind: string;
+  kind: CheckpointKind;
   remove?: string[];
   change?: { id?: string; title: string }[];
   // recon: slices (title); triage: hypotheses (slice, focus, reason).
@@ -101,8 +107,13 @@ export interface CheckpointDecision {
   accepted?: string[];
   rejected?: string[];
   guidance?: { target: { kind: string; id: string }; text: string }[];
-  marks?: Record<string, CheckpointMark>;
+  marks: Record<string, CheckpointMark>;
 }
+
+/** A stored decision; the service's own unattended answers carry no marks. */
+export type StoredDecision = Omit<CheckpointDecision, "marks"> & {
+  marks?: Record<string, CheckpointMark>;
+};
 
 /** The answer body: the decision, milliseconds since the checkpoint was shown and why sheets opened. */
 export interface CheckpointAnswer {
@@ -115,10 +126,10 @@ export interface CheckpointAnswer {
 export interface AiScanCheckpoint {
   id: string;
   seq: number;
-  kind: string;
+  kind: CheckpointKind;
   status: AiScanCheckpointStatus;
   view: CheckpointView;
-  decision: CheckpointDecision | null;
+  decision: StoredDecision | null;
   answered_by: { id: string; name: string } | null;
   answered_on: string | null;
   created_on: string;

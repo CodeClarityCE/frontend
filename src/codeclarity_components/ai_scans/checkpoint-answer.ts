@@ -1,6 +1,7 @@
 import type {
   AiScanCheckpoint,
   CheckpointDecision,
+  CheckpointKind,
   CheckpointMark,
   FindingDetail,
 } from "./ai-scan.entity";
@@ -14,23 +15,33 @@ export type Choices = Record<string, string>;
 // The choice that changes nothing, per item type.
 const UNCHANGED: Record<string, string> = {
   slice: "keep",
-  gap: "none",
   hypothesis: "none",
   finding: "none",
 };
 
-// The value a row starts with: the suggestion, else the choice that changes nothing.
-function suggested(item: Item): string {
-  return item.suggestion?.action ?? UNCHANGED[item.type] ?? "none";
+// The choice that changes nothing; an iteration goes on.
+function unchanged(view: View, item: Item): string {
+  if (view.kind === "iteration") return "continue";
+  return UNCHANGED[item.type] ?? "none";
 }
+
+// The value a row starts with: the suggestion, else the choice that changes nothing.
+function suggested(view: View, item: Item): string {
+  return item.suggestion?.action ?? unchanged(view, item);
+}
+
+// The item type a person decides on at each checkpoint kind; coverage gaps are shown only.
+const DECIDES: Record<CheckpointKind, string> = {
+  recon: "slice",
+  triage: "hypothesis",
+  iteration: "hypothesis",
+  findings: "finding",
+};
 
 /** True when a person decides on this item; an iteration checkpoint asks only about its hypothesis. */
 function isDecidable(view: View, item: Item): boolean {
   if (view.kind === "iteration") return item.id === view.hypothesis;
-  if (view.kind === "recon")
-    return item.type === "slice" || item.type === "gap";
-  if (view.kind === "triage") return item.type === "hypothesis";
-  return view.kind === "findings" && item.type === "finding";
+  return item.type === DECIDES[view.kind];
 }
 
 function decidable(view: View): Item[] {
@@ -39,18 +50,9 @@ function decidable(view: View): Item[] {
 
 /** Each decidable item's starting choice. */
 export function startingChoices(view: View): Choices {
-  return Object.fromEntries(decidable(view).map((i) => [i.id, suggested(i)]));
-}
-
-// A slice for an entry point no slice starts from.
-function gapSlice(item: Item): NonNullable<CheckpointDecision["add"]>[number] {
-  const file = item.entryPoints ?? "";
-  const slice: NonNullable<CheckpointDecision["add"]>[number] = {
-    title: `Entry point ${file}`,
-    entryPoints: [file],
-  };
-  if (item.kind === "edge" || item.kind === "handler") slice.kind = item.kind;
-  return slice;
+  return Object.fromEntries(
+    decidable(view).map((i) => [i.id, suggested(view, i)]),
+  );
 }
 
 /** A hypothesis typed into the add or redirect form; an empty sliceId keeps the current slice. */
@@ -109,6 +111,34 @@ export function steeringProblem(
   return null;
 }
 
+// An item's mark: suggested only when it kept its suggestion; none for an untouched row
+// without one, except the iterated hypothesis, whose action is always sent.
+function markOf(view: View, item: Item, chosen: string): CheckpointMark | null {
+  if (item.suggestion) {
+    return chosen === item.suggestion.action ? "suggested" : "typed";
+  }
+  const untouched = chosen === unchanged(view, item);
+  return untouched && view.kind !== "iteration" ? null : "typed";
+}
+
+// A mark per decided item, and "typed" on everything a person wrote (add:<i>, guidance:<i>, redirect).
+function marksOf(
+  view: View,
+  items: Item[],
+  choice: (i: Item) => string,
+  d: CheckpointDecision,
+): Record<string, CheckpointMark> {
+  const marks: Record<string, CheckpointMark> = {};
+  for (const i of items) {
+    const m = markOf(view, i, choice(i));
+    if (m) marks[i.id] = m;
+  }
+  (d.add ?? []).forEach((_, n) => (marks[`add:${n}`] = "typed"));
+  (d.guidance ?? []).forEach((_, n) => (marks[`guidance:${n}`] = "typed"));
+  if (d.redirect) marks.redirect = "typed";
+  return marks;
+}
+
 /** The decision to post: the kind's fields from the choices and free text, with a mark per item. */
 export function buildDecision(
   view: View,
@@ -116,17 +146,15 @@ export function buildDecision(
   steering: Steering = NO_STEERING,
 ): CheckpointDecision {
   const items = decidable(view);
-  const choice = (i: Item): string => choices[i.id] ?? suggested(i);
+  const choice = (i: Item): string => choices[i.id] ?? suggested(view, i);
   const picked = (action: string): Item[] =>
     items.filter((i) => choice(i) === action);
   const ids = (list: Item[]): string[] | undefined =>
     list.length > 0 ? list.map((i) => i.id) : undefined;
 
-  const d: CheckpointDecision = { kind: view.kind };
+  const d: CheckpointDecision = { kind: view.kind, marks: {} };
   if (view.kind === "recon") {
     d.remove = ids(picked("remove"));
-    const add = picked("add").map(gapSlice);
-    if (add.length > 0) d.add = add;
   } else if (view.kind === "triage") {
     d.accept = ids(picked("accept"));
     d.reject = ids(picked("reject"));
@@ -147,12 +175,8 @@ export function buildDecision(
     d.accepted = ids(picked("accept"));
     d.rejected = ids(picked("reject"));
   }
-  const marks: Record<string, CheckpointMark> = {};
-  for (const i of items) {
-    marks[i.id] = choice(i) === suggested(i) ? "suggested" : "typed";
-  }
-  d.marks = marks;
   d.guidance = guidanceOf(view, steering.notes);
+  d.marks = marksOf(view, items, choice, d);
   // Leaves out the fields nothing was picked for.
   for (const key of Object.keys(d) as (keyof CheckpointDecision)[]) {
     if (d[key] === undefined) delete d[key];
@@ -177,10 +201,6 @@ const OPTIONS: Record<string, AnswerOption[]> = {
   slice: [
     { value: "keep", label: "Keep" },
     { value: "remove", label: "Remove" },
-  ],
-  gap: [
-    { value: "none", label: "Leave out" },
-    { value: "add", label: "Add as a slice" },
   ],
   hypothesis: [
     { value: "none", label: "Let the scan pick" },

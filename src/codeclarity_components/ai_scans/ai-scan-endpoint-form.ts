@@ -1,6 +1,7 @@
 import {
   type AiScanEndpointFields,
   AiScanEndpointKind,
+  ANTHROPIC_BASE_URL,
   MIN_CONTEXT_LENGTH,
   type PriceTable,
 } from "./ai-scan-endpoint.entity";
@@ -73,6 +74,8 @@ export function endpointFields(
         name,
         kind: AiScanEndpointKind.ANTHROPIC,
         model,
+        // Empty means Anthropic's own; an egress proxy goes here.
+        base_url: form.baseUrl.trim() || ANTHROPIC_BASE_URL,
         ...(key ? { api_key: key } : {}),
         price_table: prices,
         max_cost_per_scan_usd: cap,

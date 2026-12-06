@@ -5,6 +5,7 @@ import {
   AiScanCheckpointStatus,
   AiScanMode,
   AiScanStatus,
+  type CheckpointKind,
 } from "./ai-scan.entity";
 import {
   costText,
@@ -56,8 +57,24 @@ describe("currentStep", () => {
       }),
     ).toBeNull();
     expect(
-      currentStep({ status: AiScanStatus.QUEUED, stage: null, progress: null }),
+      currentStep({
+        status: AiScanStatus.QUEUED,
+        stage: null,
+        progress: null,
+        started_on: null,
+      }),
     ).toBe("Queued for a free scan slot");
+  });
+
+  it("says an answered scan waits for a free slot to go on", () => {
+    expect(
+      currentStep({
+        status: AiScanStatus.QUEUED,
+        stage: "apply",
+        progress: null,
+        started_on: "2026-12-01T09:00:00.000Z",
+      }),
+    ).toBe("Answer saved, waiting for a free scan slot to go on");
   });
 });
 
@@ -125,6 +142,31 @@ describe("progressLine", () => {
       new Date("2026-12-01T10:12:30.000Z"),
     );
     expect(parts.at(-1)).toBe("Cost $3.46 of $25.00");
+  });
+
+  it("ends with the tokens used on an Ollama endpoint", () => {
+    const parts = progressLine(
+      {
+        ...scan,
+        cost_cap_usd: null,
+        progress: { ...scan.progress, inputTokens: 12345, outputTokens: 678 },
+      },
+      new Date("2026-12-01T10:12:30.000Z"),
+    );
+    expect(parts.at(-1)).toBe("Tokens 12,345 in, 678 out");
+  });
+
+  it("shows no tokens on a hosted endpoint, which shows its cost", () => {
+    const parts = progressLine(
+      {
+        ...scan,
+        cost_usd: 1,
+        cost_cap_usd: 25,
+        progress: { ...scan.progress, inputTokens: 12345, outputTokens: 678 },
+      },
+      new Date("2026-12-01T10:12:30.000Z"),
+    );
+    expect(parts.join(" ")).not.toContain("Tokens");
   });
 });
 
@@ -264,7 +306,10 @@ describe("timelineEntry", () => {
   });
 
   it("names a redirect, removed slices and reviewed findings", () => {
-    const text = (kind: string, decision: Record<string, unknown>): string[] =>
+    const text = (
+      kind: CheckpointKind,
+      decision: Record<string, unknown>,
+    ): string[] =>
       timelineEntry(
         checkpoint({
           kind,

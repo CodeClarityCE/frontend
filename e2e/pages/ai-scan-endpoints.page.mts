@@ -112,6 +112,8 @@ function refusal(status: number, code: string): Record<string, unknown> {
 interface EndpointRoutes {
   /** Writes sent, as "METHOD path" with the body */
   writes: { request: string; body: unknown }[];
+  /** The base URL each consent text read asked for */
+  consentBaseUrls: string[];
 }
 
 /**
@@ -128,7 +130,7 @@ export async function routeEndpoints(
   } = {},
 ): Promise<EndpointRoutes> {
   const endpoints = [...(options.endpoints ?? [aiScanEndpoint()])];
-  const routes: EndpointRoutes = { writes: [] };
+  const routes: EndpointRoutes = { writes: [], consentBaseUrls: [] };
   await page.route(
     (url) => url.pathname.startsWith(BASE),
     (route: Route) => {
@@ -157,6 +159,9 @@ export async function routeEndpoints(
         });
       }
       if (method === "GET" && rest === "/consent_text") {
+        routes.consentBaseUrls.push(
+          new URL(request.url()).searchParams.get("base_url") ?? "",
+        );
         return route.fulfill({ json: { data: consentText() } });
       }
       const body: unknown =

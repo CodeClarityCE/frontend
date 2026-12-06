@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { PageHeading, PreviewBadge, StatusBadge } from "@/base_components/page";
+import { MemberRole } from "@/codeclarity_components/organizations/organization.entity";
 import type { Project } from "@/codeclarity_components/projects/project.entity";
 import { ProjectRepository } from "@/codeclarity_components/projects/project.repository";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
@@ -30,6 +31,7 @@ import AiScanBanner from "./components/AiScanBanner.vue";
 import AiScanDetails from "./components/AiScanDetails.vue";
 import AiScanFindings from "./components/AiScanFindings.vue";
 import AiScanLive from "./components/AiScanLive.vue";
+import AiScanStopButton from "./components/AiScanStopButton.vue";
 import { useActivePolling } from "./use-active-polling";
 
 // One AI scan: its findings, live view and details.
@@ -47,6 +49,11 @@ const repository = new AiScansRepository();
 const projects = new ProjectRepository();
 
 const orgId = computed(() => userStore.getDefaultOrg?.id);
+// MODERATOR and up stop any active scan of the organization.
+const canStop = computed(() => {
+  const role = userStore.getDefaultOrg?.role;
+  return role !== undefined && role <= MemberRole.MODERATOR;
+});
 const scan = ref<AiScanDetail | null>(null);
 const project = ref<Project | null>(null);
 const error = ref(false);
@@ -168,6 +175,14 @@ async function exportSarif(): Promise<void> {
           />
         </span>
         <template #actions>
+          <AiScanStopButton
+            v-if="canStop && isActiveScan(scan.status)"
+            :org-id="orgId"
+            :project-id="props.projectId"
+            :scan="scan"
+            size="sm"
+            @stopped="() => void refresh().catch(() => undefined)"
+          />
           <Button
             variant="outline"
             size="sm"

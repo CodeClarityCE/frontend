@@ -21,22 +21,21 @@ import {
   AI_SCAN_STATUS_LABELS,
   type AiScan,
   type AiScanEarlierRun,
-  AiScanMode,
+  type AiScanMode,
   AiScanStatus,
   isActiveScan,
 } from "./ai-scan.entity";
 import type { AiScanEndpoint } from "./ai-scan-endpoint.entity";
 import { AiScanEndpointsRepository } from "./ai-scan-endpoints.repository";
-import { currentStep } from "./ai-scan-live";
+import { currentStep, isResuming } from "./ai-scan-live";
 import { activeScansOf, queuePlace } from "./ai-scan-queue";
 import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
 import { AiScansRepository } from "./ai-scans.repository";
 import AiScanStartDialog from "./AiScanStartDialog.vue";
+import AiScanStopButton from "./components/AiScanStopButton.vue";
 import { useActivePolling } from "./use-active-polling";
 
-// The project's AI scans. While the organization has them off or has no endpoint, earlier scans
-// stay listed with no start button; with none, only ADMINs see a pointer to organization settings
-// (an endpoint first, then the switch).
+// The project's AI scans; while they cannot start, ADMINs see a pointer to organization settings.
 const props = withDefaults(
   defineProps<{ orgId: string; projectId: string; hostedAllowed?: boolean }>(),
   { hostedAllowed: true },
@@ -66,7 +65,7 @@ const canStart = computed(() => {
   return usable.value && role !== undefined && role <= MemberRole.MODERATOR;
 });
 
-// MODERATOR and up cancel queued scans, also while AI scans are off.
+// MODERATOR and up cancel queued scans and stop the others, also while AI scans are off.
 const canCancel = computed(() => {
   const role = userStore.getDefaultOrg?.role;
   return role !== undefined && role <= MemberRole.MODERATOR;
@@ -75,10 +74,11 @@ const canCancel = computed(() => {
 const showSection = computed(
   () => scans.value !== null && (usable.value || scans.value.length > 0),
 );
+// ADMINs see it whenever scans cannot start, also above earlier scans.
 const showPointer = computed(
   () =>
     scans.value !== null &&
-    !showSection.value &&
+    !usable.value &&
     isOrgAdmin(userStore.getDefaultOrg?.role),
 );
 
@@ -173,14 +173,14 @@ async function cancel(scan: AiScan): Promise<void> {
   await refresh().catch(() => undefined);
 }
 
-async function start(endpointId: string): Promise<void> {
+async function start(endpointId: string, mode: AiScanMode): Promise<void> {
   if (starting.value) return;
   starting.value = true;
   try {
     const scanId = await repository.createScan({
       orgId: props.orgId,
       projectId: props.projectId,
-      mode: AiScanMode.COMPANION,
+      mode,
       endpointId,
       handleBusinessErrors: true,
     });
@@ -240,7 +240,7 @@ function findingsText(scan: AiScan): string {
     >
   </p>
   <section
-    v-else-if="scans && showSection"
+    v-if="scans && showSection"
     aria-labelledby="project-ai-scans-heading"
     class="flex flex-col gap-4"
   >
@@ -268,7 +268,7 @@ function findingsText(scan: AiScan): string {
         :starting="starting"
         :earlier-run="earlierRun"
         :refusal="refusal"
-        @start="(id) => void start(id)"
+        @start="(id, mode) => void start(id, mode)"
       />
     </div>
     <p v-if="scans.length === 0" class="text-sm text-muted-foreground">
@@ -297,13 +297,15 @@ function findingsText(scan: AiScan): string {
           "
         />
         <span
-          v-if="scan.status === 'queued' && scan.queue_position"
+          v-if="
+            scan.status === 'queued' && !isResuming(scan) && scan.queue_position
+          "
           class="text-sm text-muted-foreground"
         >
           {{ queuePlace(scan.queue_position) }}
         </span>
         <Button
-          v-if="scan.status === 'queued' && canCancel"
+          v-if="scan.status === 'queued' && !isResuming(scan) && canCancel"
           variant="outline"
           size="sm"
           :disabled="cancelling === scan.id"
@@ -312,6 +314,14 @@ function findingsText(scan: AiScan): string {
         >
           Cancel
         </Button>
+        <AiScanStopButton
+          v-else-if="isActiveScan(scan.status) && canCancel"
+          :org-id="props.orgId"
+          :project-id="props.projectId"
+          :scan="scan"
+          size="sm"
+          @stopped="() => void refresh().catch(() => undefined)"
+        />
         <Badge v-if="waitingText(scan)" variant="outline">
           {{ waitingText(scan) }}
         </Badge>

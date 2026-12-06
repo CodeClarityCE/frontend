@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import {
-  ANTHROPIC_BASE_URL,
-  consentLine,
-} from "@/codeclarity_components/ai_scans/ai-scan-consent";
+import { consentLine } from "@/codeclarity_components/ai_scans/ai-scan-consent";
 import {
   AI_SCAN_ENDPOINT_STATUS_LABELS,
   AiScanConsentState,
   type AiScanEndpoint,
-  AiScanEndpointKind,
   AiScanEndpointStatus,
+  ANTHROPIC_BASE_URL,
+  isHosted,
 } from "@/codeclarity_components/ai_scans/ai-scan-endpoint.entity";
 import { AiScanEndpointsRepository } from "@/codeclarity_components/ai_scans/ai-scan-endpoints.repository";
 import {
@@ -118,8 +116,6 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
-const isHosted = (e: AiScanEndpoint): boolean =>
-  e.kind === AiScanEndpointKind.ANTHROPIC;
 const consentGiven = (e: AiScanEndpoint): boolean =>
   e.consent_state === AiScanConsentState.GIVEN;
 
@@ -194,7 +190,7 @@ async function test(endpoint: AiScanEndpoint): Promise<void> {
 
 // Kind and where it runs; for Anthropic the key's last 4 characters and the cost cap.
 function endpointLine(endpoint: AiScanEndpoint): string {
-  if (endpoint.kind !== AiScanEndpointKind.ANTHROPIC) {
+  if (!isHosted(endpoint)) {
     return `Ollama. Code is sent to ${endpoint.base_url ?? ""}`;
   }
   const parts = ["Anthropic"];

@@ -35,6 +35,25 @@ describe("endpointFields for Anthropic", () => {
     });
   });
 
+  it("takes the numbers a number input gives once typed in", () => {
+    // Vue's v-model turns a typed number input's value into a number.
+    const typed = hosted({
+      maxCost: 40 as unknown as string,
+      prices: {
+        input: 3,
+        output: 15,
+        cache_write: 6,
+        cache_read: 0.3,
+      } as unknown as EndpointForm["prices"],
+    });
+    expect(endpointFields(typed, true)).toMatchObject({
+      data: {
+        max_cost_per_scan_usd: 40,
+        price_table: { input: 3, output: 15, cache_write: 6, cache_read: 0.3 },
+      },
+    });
+  });
+
   it("needs a key when adding, and keeps the stored one when editing with none typed", () => {
     expect(endpointFields(hosted({ apiKey: "" }), false)).toEqual({
       error: "Name, model, API key and maximum cost per scan are required.",

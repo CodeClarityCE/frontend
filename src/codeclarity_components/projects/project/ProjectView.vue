@@ -142,7 +142,12 @@ watch([orgId, () => props.projectId], load, { immediate: true });
         <UpdatesList :project-id="project.id" />
       </section>
 
-      <AiScansSection v-if="orgId" :org-id="orgId" :project-id="project.id" />
+      <AiScansSection
+        v-if="orgId"
+        :org-id="orgId"
+        :project-id="project.id"
+        :hosted-allowed="project.allow_hosted_ai_scans !== false"
+      />
 
       <ProjectSettingsDialog
         v-if="settingsOpen && orgId"

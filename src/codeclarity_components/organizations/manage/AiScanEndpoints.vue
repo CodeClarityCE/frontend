@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import {
+  ANTHROPIC_BASE_URL,
+  consentLine,
+} from "@/codeclarity_components/ai_scans/ai-scan-consent";
+import {
   AI_SCAN_ENDPOINT_STATUS_LABELS,
+  AiScanConsentState,
   type AiScanEndpoint,
   AiScanEndpointKind,
   AiScanEndpointStatus,
@@ -19,6 +24,14 @@ import {
 } from "@/shadcn/ui/alert-dialog";
 import { Button } from "@/shadcn/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/shadcn/ui/dialog";
+import {
   Table,
   TableBody,
   TableCaption,
@@ -30,9 +43,11 @@ import {
 import { formatShortDate } from "@/utils/dateUtils";
 import { errorToast, successToast } from "@/utils/toasts";
 
+import AiScanConsentForm from "./AiScanConsentForm.vue";
 import AiScanEndpointDialog from "./AiScanEndpointDialog.vue";
 
-// The organization's model endpoints on the AI scans card: add, edit, test and delete.
+// The organization's model endpoints on the AI scans card: add, edit, test and delete;
+// for hosted ones, withdraw consent or give it again.
 const props = defineProps<{ orgId: string }>();
 
 const repository = new AiScanEndpointsRepository();
@@ -43,6 +58,17 @@ const toDelete = ref<AiScanEndpoint | null>(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const testing = ref<string | null>(null);
+const toWithdraw = ref<AiScanEndpoint | null>(null);
+const withdrawOpen = ref(false);
+const toConsent = ref<AiScanEndpoint | null>(null);
+const consentOpen = ref(false);
+const consent = ref<{ authorized: boolean; text_version: number } | null>(null);
+const consenting = ref(false);
+const consentTitle = computed(() =>
+  toConsent.value?.consent_state === AiScanConsentState.NEEDS_RENEWAL
+    ? `Renew consent for ${toConsent.value.name}`
+    : `Give consent for ${toConsent.value?.name ?? ""}`,
+);
 
 async function load(): Promise<void> {
   try {
@@ -92,6 +118,63 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
+const isHosted = (e: AiScanEndpoint): boolean =>
+  e.kind === AiScanEndpointKind.ANTHROPIC;
+const consentGiven = (e: AiScanEndpoint): boolean =>
+  e.consent_state === AiScanConsentState.GIVEN;
+
+function askWithdraw(endpoint: AiScanEndpoint): void {
+  toWithdraw.value = endpoint;
+  withdrawOpen.value = true;
+}
+
+async function confirmWithdraw(): Promise<void> {
+  const endpoint = toWithdraw.value;
+  if (!endpoint || consenting.value) return;
+  consenting.value = true;
+  try {
+    await repository.withdrawConsent({
+      orgId: props.orgId,
+      endpointId: endpoint.id,
+      handleBusinessErrors: true,
+    });
+    successToast(`Consent for ${endpoint.name} withdrawn`);
+    withdrawOpen.value = false;
+    await load();
+  } catch {
+    errorToast("Consent could not be withdrawn");
+  } finally {
+    consenting.value = false;
+  }
+}
+
+function askConsent(endpoint: AiScanEndpoint): void {
+  toConsent.value = endpoint;
+  consent.value = null;
+  consentOpen.value = true;
+}
+
+async function confirmConsent(): Promise<void> {
+  const endpoint = toConsent.value;
+  if (!endpoint || !consent.value || consenting.value) return;
+  consenting.value = true;
+  try {
+    await repository.giveConsent({
+      orgId: props.orgId,
+      endpointId: endpoint.id,
+      textVersion: consent.value.text_version,
+      handleBusinessErrors: true,
+    });
+    successToast(`Consent for ${endpoint.name} recorded`);
+    consentOpen.value = false;
+    await load();
+  } catch {
+    errorToast("Consent could not be recorded");
+  } finally {
+    consenting.value = false;
+  }
+}
+
 async function test(endpoint: AiScanEndpoint): Promise<void> {
   if (testing.value) return;
   testing.value = endpoint.id;
@@ -112,7 +195,7 @@ async function test(endpoint: AiScanEndpoint): Promise<void> {
 // Kind and where it runs; for Anthropic the key's last 4 characters and the cost cap.
 function endpointLine(endpoint: AiScanEndpoint): string {
   if (endpoint.kind !== AiScanEndpointKind.ANTHROPIC) {
-    return `Ollama, ${endpoint.base_url ?? ""}`;
+    return `Ollama. Code is sent to ${endpoint.base_url ?? ""}`;
   }
   const parts = ["Anthropic"];
   if (endpoint.api_key_last4)
@@ -163,6 +246,17 @@ function statusLabel(endpoint: AiScanEndpoint): string {
             <div class="text-xs text-muted-foreground">
               {{ endpointLine(endpoint) }}
             </div>
+            <div
+              v-if="consentLine(endpoint)"
+              class="text-xs"
+              :class="
+                consentGiven(endpoint)
+                  ? 'text-muted-foreground'
+                  : 'font-medium text-destructive'
+              "
+            >
+              {{ consentLine(endpoint) }}
+            </div>
           </TableCell>
           <TableCell>
             <div>{{ endpoint.model }}</div>
@@ -203,6 +297,28 @@ function statusLabel(endpoint: AiScanEndpoint): string {
                 {{ testing === endpoint.id ? "Testing" : "Test connection" }}
               </Button>
               <Button
+                v-if="isHosted(endpoint) && consentGiven(endpoint)"
+                variant="ghost"
+                size="sm"
+                :aria-label="`Withdraw consent for ${endpoint.name}`"
+                @click="askWithdraw(endpoint)"
+              >
+                Withdraw consent
+              </Button>
+              <Button
+                v-else-if="isHosted(endpoint)"
+                variant="outline"
+                size="sm"
+                :aria-label="`Give consent for ${endpoint.name}`"
+                @click="askConsent(endpoint)"
+              >
+                {{
+                  endpoint.consent_state === AiScanConsentState.NEEDS_RENEWAL
+                    ? "Renew consent"
+                    : "Give consent"
+                }}
+              </Button>
+              <Button
                 variant="ghost"
                 size="sm"
                 :aria-label="`Edit ${endpoint.name}`"
@@ -230,6 +346,67 @@ function statusLabel(endpoint: AiScanEndpoint): string {
       :endpoint="editing"
       @saved="() => void load()"
     />
+
+    <AlertDialog v-model:open="withdrawOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            Withdraw consent for {{ toWithdraw?.name }}?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            The endpoint is disabled and nothing more is sent to Anthropic.
+            Active scans on it stop with "consent withdrawn" and keep their
+            findings so far. Code already sent cannot be recalled: it stays
+            under Anthropic's terms. Giving consent again re-enables the
+            endpoint.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <Button
+            variant="destructive"
+            :disabled="consenting"
+            @click="() => void confirmWithdraw()"
+          >
+            Withdraw consent
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <Dialog v-model:open="consentOpen">
+      <DialogContent class="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{{ consentTitle }}</DialogTitle>
+          <DialogDescription>
+            Scans on this endpoint start again once you consent.
+          </DialogDescription>
+        </DialogHeader>
+        <AiScanConsentForm
+          v-if="toConsent && consentOpen"
+          v-model:consent="consent"
+          :org-id="props.orgId"
+          :model="toConsent.model"
+          :base-url="toConsent.base_url ?? ANTHROPIC_BASE_URL"
+        />
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            :disabled="consenting"
+            @click="consentOpen = false"
+          >
+            Cancel
+          </Button>
+          <Button
+            :disabled="!consent || consenting"
+            @click="() => void confirmConsent()"
+          >
+            Consent
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
     <AlertDialog v-model:open="deleteOpen">
       <AlertDialogContent>

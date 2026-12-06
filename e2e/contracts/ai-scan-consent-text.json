@@ -1,0 +1,18 @@
+{
+  "endpoint": "GET /org/:org/ai_scan_endpoints/consent_text",
+  "note": "Hand-written from the API DTO; recapture once capture.mts covers it.",
+  "response": {
+    "data": {
+      "version": 1,
+      "hash": "abababababababababababababababababababababababababababababababab",
+      "sections": [
+        {
+          "heading": "Who receives the code",
+          "body": "Anthropic, through the model claude-opus-5-5 at https://api.anthropic.com."
+        }
+      ],
+      "checkbox": "I am authorized to send this organization's source code to Anthropic under our agreement with them.",
+      "terms_url": "https://www.anthropic.com/legal/commercial-terms"
+    }
+  }
+}

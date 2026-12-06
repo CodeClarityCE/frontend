@@ -148,6 +148,8 @@ export interface AiScan {
   cost_cap_usd?: number | null;
   // A queued scan's place among all queued scans, 1 being next; null unless queued.
   queue_position?: number | null;
+  // The consent a hosted scan runs under; null on local endpoints.
+  consent?: { id: string; given_by: string | null; given_on: string } | null;
 }
 
 /** An active scan a refused start names. */

@@ -18,16 +18,16 @@ import {
   AI_SCAN_STATUS_LABELS,
   type AiScanEarlierRun,
 } from "./ai-scan.entity";
-import {
-  type AiScanEndpoint,
-  AiScanEndpointStatus,
-} from "./ai-scan-endpoint.entity";
+import { blockedReason, destinationNotice } from "./ai-scan-consent";
+import type { AiScanEndpoint } from "./ai-scan-endpoint.entity";
 import { repeatWarning } from "./ai-scan-queue";
 
-// Chooses the endpoint a new companion scan runs on; failing endpoints show their error and are disabled.
+// Chooses the endpoint a new companion scan runs on; failing endpoints, and hosted ones without
+// consent or on a project that keeps them off, are disabled with the reason. A notice says where code goes.
 // Warns when the commit was scanned before, and shows a refused start with links to the active scans.
 const props = defineProps<{
   endpoints: AiScanEndpoint[];
+  hostedAllowed: boolean;
   starting: boolean;
   earlierRun: AiScanEarlierRun | null;
   refusal: { message: string; scans: ActiveAiScan[] } | null;
@@ -35,11 +35,14 @@ const props = defineProps<{
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<(e: "start", endpointId: string) => void>();
 
-const isFailing = (e: AiScanEndpoint): boolean =>
-  e.status === AiScanEndpointStatus.FAILING;
+const blocked = (e: AiScanEndpoint): string | null =>
+  blockedReason(e, props.hostedAllowed);
 const chosen = ref("");
 const firstUsable = computed(
-  () => props.endpoints.find((e) => !isFailing(e))?.id ?? "",
+  () => props.endpoints.find((e) => blocked(e) === null)?.id ?? "",
+);
+const chosenEndpoint = computed(() =>
+  props.endpoints.find((e) => e.id === chosen.value),
 );
 watch(open, (isOpen) => isOpen && (chosen.value = firstUsable.value), {
   immediate: true,
@@ -47,9 +50,8 @@ watch(open, (isOpen) => isOpen && (chosen.value = firstUsable.value), {
 
 function label(e: AiScanEndpoint): string {
   const base = `${e.name} (${e.model}), ${e.measured ? "measured" : "unmeasured"}`;
-  return isFailing(e)
-    ? `${base}: failing, ${e.status_error ?? "check failed"}`
-    : base;
+  const reason = blocked(e);
+  return reason === null ? base : `${base}: ${reason}`;
 }
 </script>
 
@@ -81,12 +83,19 @@ function label(e: AiScanEndpoint): string {
               v-for="e in props.endpoints"
               :key="e.id"
               :value="e.id"
-              :disabled="isFailing(e)"
+              :disabled="blocked(e) !== null"
             >
               {{ label(e) }}
             </NativeSelectOption>
           </NativeSelect>
         </div>
+        <p
+          v-if="chosenEndpoint"
+          role="note"
+          class="text-sm text-muted-foreground"
+        >
+          {{ destinationNotice(chosenEndpoint) }}
+        </p>
         <p
           v-if="props.earlierRun"
           class="rounded-md border border-warning bg-warning-subtle px-3 py-2 text-sm"

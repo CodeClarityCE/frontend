@@ -17,10 +17,12 @@ import {
   DialogTitle,
 } from "@/shadcn/ui/dialog";
 import { Input } from "@/shadcn/ui/input";
+import { Switch } from "@/shadcn/ui/switch";
 import { useAuthStore } from "@/stores/auth";
 import { errorToast, successToast } from "@/utils/toasts";
 
-// A project's settings: its own minimum release age, or the organization's when empty.
+// A project's settings: its own minimum release age, or the organization's when empty, and
+// whether its AI scans may run on hosted endpoints.
 const props = defineProps<{
   project: Project;
   orgId: string;
@@ -37,12 +39,18 @@ const initial = (): string =>
   props.project.minimum_release_age_days == null
     ? ""
     : String(props.project.minimum_release_age_days);
+const allowsHosted = (): boolean =>
+  props.project.allow_hosted_ai_scans !== false;
 const value = ref(initial());
+const allowHosted = ref(allowsHosted());
 const invalid = ref(false);
 const saving = ref(false);
 watch(
   () => props.project,
-  () => (value.value = initial()),
+  () => {
+    value.value = initial();
+    allowHosted.value = allowsHosted();
+  },
 );
 
 async function save(): Promise<void> {
@@ -50,18 +58,30 @@ async function save(): Promise<void> {
   invalid.value = Number.isNaN(days);
   if (invalid.value || !authStore.getAuthenticated || saving.value) return;
   saving.value = true;
+  const hostedChanged = allowHosted.value !== allowsHosted();
   try {
     await repository.updateSettings({
       orgId: props.orgId,
       projectId: props.project.id,
-      data: { minimum_release_age_days: days },
+      data: {
+        minimum_release_age_days: days,
+        ...(hostedChanged ? { allow_hosted_ai_scans: allowHosted.value } : {}),
+      },
       handleBusinessErrors: true,
     });
-    successToast(
-      days === null
-        ? `${props.project.name} now uses the organization's minimum release age`
-        : `${props.project.name} now waits ${days} days for new versions`,
-    );
+    if (hostedChanged) {
+      successToast(
+        allowHosted.value
+          ? `AI scans of ${props.project.name} may run on hosted endpoints`
+          : `AI scans of ${props.project.name} stay on local endpoints`,
+      );
+    } else {
+      successToast(
+        days === null
+          ? `${props.project.name} now uses the organization's minimum release age`
+          : `${props.project.name} now waits ${days} days for new versions`,
+      );
+    }
     emit("changed");
     open.value = false;
   } catch (err) {
@@ -114,6 +134,29 @@ async function save(): Promise<void> {
           </p>
           <p v-if="invalid" role="alert" class="text-sm text-destructive">
             Enter a whole number of days from 0 to 365, or leave it empty.
+          </p>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center gap-3">
+            <Switch
+              id="project-allow-hosted-ai-scans"
+              v-model="allowHosted"
+              :disabled="saving"
+              aria-describedby="project-allow-hosted-ai-scans-hint"
+            />
+            <label
+              for="project-allow-hosted-ai-scans"
+              class="font-medium text-foreground-strong"
+            >
+              Allow AI scans on hosted endpoints
+            </label>
+          </div>
+          <p
+            id="project-allow-hosted-ai-scans-hint"
+            class="text-sm text-muted-foreground"
+          >
+            Off keeps this project's AI scans on local endpoints and stops its
+            active scans on hosted ones.
           </p>
         </div>
         <DialogFooter>

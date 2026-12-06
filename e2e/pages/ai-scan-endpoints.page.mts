@@ -24,6 +24,63 @@ export function aiScanEndpoint(
   };
 }
 
+/** A hosted endpoint as an ADMIN reads it, consented to by Ada Admin. */
+export function anthropicEndpoint(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return aiScanEndpoint({
+    id: "endpoint-hosted",
+    name: "Hosted Claude",
+    kind: "anthropic",
+    model: "claude-opus-5-5",
+    measured: false,
+    base_url: "https://api.anthropic.com",
+    context_length: null,
+    max_concurrent_scans: 4,
+    api_key_last4: "WXYZ",
+    price_table: { input: 4, output: 20, cache_write: 8, cache_read: 0.2 },
+    max_cost_per_scan_usd: 25,
+    consent_state: "given",
+    consent: {
+      id: "consent-1",
+      given_by: "Ada Admin",
+      given_on: "2026-11-02T10:00:00.000Z",
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+      base_url: "https://api.anthropic.com",
+      text_version: 1,
+      text_hash: "ab".repeat(32),
+      withdrawn_on: null,
+      withdrawn_by: null,
+    },
+    ...overrides,
+  });
+}
+
+/** The consent screen's text as GET .../consent_text returns it. */
+export function consentText(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    version: 1,
+    hash: "ab".repeat(32),
+    sections: [
+      {
+        heading: "Who receives the code",
+        body: "Anthropic, through the model claude-opus-5-5 at https://api.anthropic.com.",
+      },
+      {
+        heading: "Withdrawing",
+        body: "You can withdraw consent on the endpoint at any time. That stops future sending but cannot recall code already sent, which stays under the provider's terms.",
+      },
+    ],
+    checkbox:
+      "I am authorized to send this organization's source code to Anthropic under our agreement with them.",
+    terms_url: "https://www.anthropic.com/legal/commercial-terms",
+    ...overrides,
+  };
+}
+
 /** A preflight result as verify and test return it. */
 export function preflightResult(
   overrides: Record<string, unknown> = {},
@@ -82,6 +139,26 @@ export async function routeEndpoints(
       if (method === "GET" && rest === "") {
         return route.fulfill({ json: endpointList(endpoints) });
       }
+      if (method === "GET" && rest === "/anthropic_prices") {
+        return route.fulfill({
+          json: {
+            data: {
+              default_model: "claude-opus-5-5",
+              models: {
+                "claude-opus-5-5": {
+                  input: 4,
+                  output: 20,
+                  cache_write: 8,
+                  cache_read: 0.2,
+                },
+              },
+            },
+          },
+        });
+      }
+      if (method === "GET" && rest === "/consent_text") {
+        return route.fulfill({ json: { data: consentText() } });
+      }
       const body: unknown =
         method === "DELETE" ? null : (request.postDataJSON() ?? null);
       routes.writes.push({ request: `${method} ${path}`, body });
@@ -104,6 +181,18 @@ export async function routeEndpoints(
           };
         }
         return route.fulfill({ json: { data: { ...result, checked_at } } });
+      }
+      if (rest.endsWith("/consent")) {
+        const at = endpoints.findIndex((e) => e["id"] === rest.split("/")[1]);
+        if (at >= 0) {
+          endpoints[at] = {
+            ...endpoints[at],
+            consent_state: method === "DELETE" ? "withdrawn" : "given",
+          };
+        }
+        return method === "DELETE"
+          ? route.fulfill({ json: {} })
+          : route.fulfill({ status: 201, json: { id: "consent-new" } });
       }
       if (options.refuseSave && (method === "POST" || method === "PATCH")) {
         const { status, error_code } = options.refuseSave;

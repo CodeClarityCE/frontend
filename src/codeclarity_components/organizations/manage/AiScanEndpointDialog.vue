@@ -2,6 +2,10 @@
 import { computed, ref, watch } from "vue";
 
 import {
+  ANTHROPIC_BASE_URL,
+  needsConsent,
+} from "@/codeclarity_components/ai_scans/ai-scan-consent";
+import {
   type AiScanEndpoint,
   type AiScanEndpointFields,
   AiScanEndpointKind,
@@ -32,7 +36,10 @@ import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { logger } from "@/utils/logger";
 import { successToast } from "@/utils/toasts";
 
+import AiScanConsentForm from "./AiScanConsentForm.vue";
+
 // Adds an Ollama or Anthropic endpoint, or edits a saved one; Verify checks the values before saving.
+// Saving a new hosted endpoint, or re-pointing one, first shows the consent screen.
 const props = defineProps<{ orgId: string; endpoint: AiScanEndpoint | null }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<(e: "saved") => void>();
@@ -51,6 +58,9 @@ const shipped = ref<AnthropicPrices | null>(null);
 const result = ref<PreflightResult | null>(null);
 const formError = ref<string | null>(null);
 const busy = ref(false);
+// Shown once a save needs consent; holds the consent once its checkbox is ticked.
+const consentStep = ref(false);
+const consent = ref<{ authorized: boolean; text_version: number } | null>(null);
 
 const hosted = computed(() => form.value.kind === AiScanEndpointKind.ANTHROPIC);
 const knownModel = computed(
@@ -109,7 +119,20 @@ function reset(): void {
   form.value = blankForm(props.endpoint);
   result.value = null;
   formError.value = null;
+  consentStep.value = false;
 }
+
+// The consent covers the values it was shown for, so a change asks again.
+watch(
+  () => [form.value.kind, form.value.model],
+  () => (consentStep.value = false),
+);
+
+const consentBaseUrl = computed(() =>
+  props.endpoint?.kind === AiScanEndpointKind.ANTHROPIC
+    ? (props.endpoint.base_url ?? ANTHROPIC_BASE_URL)
+    : ANTHROPIC_BASE_URL,
+);
 watch(open, (isOpen) => isOpen && reset(), { immediate: true });
 watch(
   () => form.value.kind,
@@ -151,6 +174,10 @@ function refusalText(err: unknown): string {
       return "You do not have permission to change endpoints.";
     case APIErrors.AiScanPriceTableRequired:
       return "There are no shipped prices for this model: enter its price table.";
+    case APIErrors.AiScanEndpointConsentMissing:
+      return "Saving this hosted endpoint needs your consent: tick the checkbox.";
+    case APIErrors.AiScanConsentOutdated:
+      return "The consent text changed meanwhile: read it again and consent.";
     case APIErrors.AiScanSecretsUnavailable:
       return "The key cannot be stored: the operator has not set SECRETS_ENCRYPTION_KEY.";
     default:
@@ -182,8 +209,20 @@ async function verify(): Promise<void> {
 }
 
 async function save(): Promise<void> {
-  const data = fields();
-  if (!data || busy.value) return;
+  const built = fields();
+  if (!built || busy.value) return;
+  let data = built;
+  if (needsConsent(props.endpoint, built)) {
+    if (!consentStep.value) {
+      consentStep.value = true;
+      return;
+    }
+    if (!consent.value) {
+      formError.value = "Tick the checkbox to consent, or cancel.";
+      return;
+    }
+    data = { ...built, consent: consent.value };
+  }
   busy.value = true;
   try {
     if (props.endpoint) {
@@ -405,6 +444,13 @@ async function save(): Promise<void> {
             </div>
           </div>
         </template>
+        <AiScanConsentForm
+          v-if="consentStep && hosted"
+          v-model:consent="consent"
+          :org-id="props.orgId"
+          :model="form.model.trim()"
+          :base-url="consentBaseUrl"
+        />
         <p v-if="formError" role="alert" class="text-sm text-destructive">
           {{ formError }}
         </p>
@@ -431,8 +477,8 @@ async function save(): Promise<void> {
           >
             Verify
           </Button>
-          <Button type="submit" :disabled="busy">
-            {{ busy ? "Working" : "Save" }}
+          <Button type="submit" :disabled="busy || (consentStep && !consent)">
+            {{ busy ? "Working" : consentStep ? "Consent and save" : "Save" }}
           </Button>
         </DialogFooter>
       </form>

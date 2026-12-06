@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/shadcn/ui/badge";
 import { Button } from "@/shadcn/ui/button";
 import { useUserStore } from "@/stores/user";
+import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { formatShortDate } from "@/utils/dateUtils";
 import { errorToast } from "@/utils/toasts";
@@ -22,35 +23,44 @@ import {
   AiScanStatus,
   isActiveScan,
 } from "./ai-scan.entity";
+import type { AiScanEndpoint } from "./ai-scan-endpoint.entity";
+import { AiScanEndpointsRepository } from "./ai-scan-endpoints.repository";
 import { currentStep } from "./ai-scan-live";
 import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
 import { AiScansRepository } from "./ai-scans.repository";
+import AiScanStartDialog from "./AiScanStartDialog.vue";
 import { useActivePolling } from "./use-active-polling";
 
-// The project's AI scans. While the organization has them off, earlier scans stay listed with no
-// start button; with none, only ADMINs see a pointer to organization settings.
+// The project's AI scans. While the organization has them off or has no endpoint, earlier scans
+// stay listed with no start button; with none, only ADMINs see a pointer to organization settings
+// (an endpoint first, then the switch).
 const props = defineProps<{ orgId: string; projectId: string }>();
 
 const repository = new AiScansRepository();
+const endpointsRepository = new AiScanEndpointsRepository();
 const router = useRouter();
 const userStore = useUserStore();
 const scans = ref<AiScan[] | null>(null);
+const endpoints = ref<AiScanEndpoint[]>([]);
 const starting = ref(false);
+const dialogOpen = ref(false);
 
 const enabled = computed(
   () => userStore.getDefaultOrg?.ai_scans_enabled === true,
 );
 
-// MODERATOR and up start scans, while the organization has AI scans on.
+const usable = computed(() => enabled.value && endpoints.value.length > 0);
+
+// MODERATOR and up start scans, while the organization has AI scans on and an endpoint.
 const canStart = computed(() => {
   const role = userStore.getDefaultOrg?.role;
-  return enabled.value && role !== undefined && role <= MemberRole.MODERATOR;
+  return usable.value && role !== undefined && role <= MemberRole.MODERATOR;
 });
 
 const showSection = computed(
-  () => scans.value !== null && (enabled.value || scans.value.length > 0),
+  () => scans.value !== null && (usable.value || scans.value.length > 0),
 );
-const showTurnOnPointer = computed(
+const showPointer = computed(
   () =>
     scans.value !== null &&
     !showSection.value &&
@@ -66,6 +76,14 @@ async function load(): Promise<void> {
     });
   } catch {
     scans.value = null;
+  }
+  try {
+    endpoints.value = await endpointsRepository.list({
+      orgId: props.orgId,
+      handleBusinessErrors: true,
+    });
+  } catch {
+    endpoints.value = [];
   }
 }
 watch(() => [props.orgId, props.projectId], load, { immediate: true });
@@ -100,7 +118,7 @@ function waitingText(scan: AiScan): string | null {
     : `Waiting for an answer since ${since}`;
 }
 
-async function start(): Promise<void> {
+async function start(endpointId: string): Promise<void> {
   if (starting.value) return;
   starting.value = true;
   try {
@@ -108,6 +126,7 @@ async function start(): Promise<void> {
       orgId: props.orgId,
       projectId: props.projectId,
       mode: AiScanMode.COMPANION,
+      endpointId,
       handleBusinessErrors: true,
     });
     await router.push({
@@ -115,11 +134,21 @@ async function start(): Promise<void> {
       params: { projectId: props.projectId, scanId },
     });
   } catch (err) {
-    errorToast(
-      err instanceof BusinessLogicError
-        ? err.error_message
-        : "Could not start the AI scan",
-    );
+    if (
+      err instanceof BusinessLogicError &&
+      err.error_code === APIErrors.AiScanEndpointUnavailable
+    ) {
+      errorToast(
+        "This endpoint was removed or fails its check. Choose another one",
+      );
+      await load();
+    } else {
+      errorToast(
+        err instanceof BusinessLogicError
+          ? err.error_message
+          : "Could not start the AI scan",
+      );
+    }
   } finally {
     starting.value = false;
   }
@@ -132,8 +161,9 @@ function findingsText(scan: AiScan): string {
 </script>
 
 <template>
-  <p v-if="showTurnOnPointer" class="text-sm text-muted-foreground">
-    AI scans are available in preview. Turn on in
+  <p v-if="showPointer" class="text-sm text-muted-foreground">
+    <template v-if="endpoints.length === 0">Add a model endpoint in </template>
+    <template v-else>AI scans are available in preview. Turn on in </template>
     <RouterLink
       :to="{
         name: 'orgs',
@@ -161,10 +191,16 @@ function findingsText(scan: AiScan): string {
         variant="outline"
         size="sm"
         :disabled="starting"
-        @click="start"
+        @click="dialogOpen = true"
       >
         New AI scan
       </Button>
+      <AiScanStartDialog
+        v-model:open="dialogOpen"
+        :endpoints="endpoints"
+        :starting="starting"
+        @start="(id) => void start(id)"
+      />
     </div>
     <p v-if="scans.length === 0" class="text-sm text-muted-foreground">
       No AI scans yet.

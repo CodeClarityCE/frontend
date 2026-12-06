@@ -32,3 +32,7 @@
     - definition: /Dec 1, \d+, 9:\d+ AM/
     - term: Ended
     - definition: /Dec 1, \d+, 1:\d+ PM/
+    - term: Scan record
+    - definition:
+      - button "Download record"
+      - paragraph: Contains your source code as sent to the model.

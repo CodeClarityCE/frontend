@@ -238,6 +238,81 @@ test.describe("AI scan page", () => {
   });
 });
 
+test.describe("AI scan records", () => {
+  test("an admin downloads the record, labelled as holding the source", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ role: 1 });
+    await scans.gotoScan("?tab=details");
+
+    const details = page.getByRole("tabpanel", { name: "Details" });
+    await expect(details).toContainText(
+      "Contains your source code as sent to the model.",
+    );
+    const download = page.waitForEvent("download");
+    await details.getByRole("button", { name: "Download record" }).click();
+    const file = await download;
+
+    expect(file.suggestedFilename()).toBe(
+      "web-frontend-ai-scan-scan-1-record.tar.zst",
+    );
+    expect(await readFile(await file.path(), "utf8")).toBe("zstd archive");
+  });
+
+  test("a moderator sees no download", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ role: 2 });
+    await scans.gotoScan("?tab=details");
+
+    const details = page.getByRole("tabpanel", { name: "Details" });
+    await expect(details).toContainText("Companion");
+    await expect(
+      details.getByRole("button", { name: "Download record" }),
+    ).toHaveCount(0);
+  });
+
+  test("says when the record was deleted, to every member", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      role: 3,
+      scan: aiScanDetail({ record_deleted_at: "2027-03-01T12:00:00.000Z" }),
+    });
+    await scans.gotoScan("?tab=details");
+
+    const details = page.getByRole("tabpanel", { name: "Details" });
+    await expect(details).toContainText(
+      "Record deleted on Mar 1, 2027; findings and decisions are kept",
+    );
+    await expect(
+      details.getByRole("button", { name: "Download record" }),
+    ).toHaveCount(0);
+  });
+
+  test("shows the API's refusal of a download", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      recordError: {
+        status_code: 503,
+        status: "failure",
+        error_code: "AiScanRecordsUnavailable",
+        error_message:
+          "Scan records cannot be downloaded right now: the AI scan service is not reachable.",
+      },
+    });
+    await scans.gotoScan("?tab=details");
+
+    await page.getByRole("button", { name: "Download record" }).click();
+    await expect(
+      page.getByText(
+        "Scan records cannot be downloaded right now: the AI scan service is not reachable.",
+      ),
+    ).toBeVisible();
+  });
+});
+
 test.describe("AI scan findings", () => {
   test("each row shows what decision 4 lists", async ({ page }) => {
     const scans = new AiScansPage(page);

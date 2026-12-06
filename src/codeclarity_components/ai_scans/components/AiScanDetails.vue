@@ -1,17 +1,66 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { Download } from "@lucide/vue";
+import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 
+import { isOrgAdmin } from "@/codeclarity_components/organizations/organization.entity";
+import { Button } from "@/shadcn/ui/button";
+import { useUserStore } from "@/stores/user";
+import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { formatShortDate } from "@/utils/dateUtils";
+import { saveBlob } from "@/utils/download";
+import { errorToast } from "@/utils/toasts";
 
 import {
   AI_SCAN_STATUS_LABELS,
   type AiScanDetail,
   AiScanMode,
 } from "../ai-scan.entity";
+import { AiScansRepository } from "../ai-scans.repository";
 
-// The scan's configuration, source state and timings.
-const props = defineProps<{ projectId: string; scan: AiScanDetail }>();
+// The scan's configuration, source state, timings and record.
+const props = defineProps<{
+  projectId: string;
+  scan: AiScanDetail;
+  projectName?: string | undefined;
+}>();
+
+const userStore = useUserStore();
+const repository = new AiScansRepository();
+const downloading = ref(false);
+
+// Records hold the project's source, so only admins may download them.
+const canDownload = computed(
+  () =>
+    isOrgAdmin(userStore.getDefaultOrg?.role) && props.scan.started_on !== null,
+);
+
+async function downloadRecord(): Promise<void> {
+  const orgId = userStore.getDefaultOrg?.id;
+  if (!orgId || downloading.value) return;
+  downloading.value = true;
+  try {
+    const blob = await repository.downloadRecord({
+      orgId,
+      projectId: props.projectId,
+      scanId: props.scan.id,
+      handleBusinessErrors: true,
+    });
+    const name = (props.projectName ?? props.projectId).replace(
+      /[^A-Za-z0-9._-]/g,
+      "_",
+    );
+    saveBlob(blob, `${name}-ai-scan-${props.scan.id}-record.tar.zst`);
+  } catch (err) {
+    errorToast(
+      err instanceof BusinessLogicError
+        ? err.error_message
+        : "Could not download the scan record",
+    );
+  } finally {
+    downloading.value = false;
+  }
+}
 
 const MODE_LABELS: Record<AiScanMode, string> = {
   [AiScanMode.COMPANION]: "Companion",
@@ -88,5 +137,30 @@ const when = (date: string | null): string =>
     <dd>{{ when(props.scan.started_on) }}</dd>
     <dt class="text-muted-foreground">Ended</dt>
     <dd>{{ when(props.scan.ended_on) }}</dd>
+    <template v-if="props.scan.record_deleted_at">
+      <dt class="text-muted-foreground">Scan record</dt>
+      <dd>
+        Record deleted on
+        {{ formatShortDate(props.scan.record_deleted_at) }}; findings and
+        decisions are kept
+      </dd>
+    </template>
+    <template v-else-if="canDownload">
+      <dt class="text-muted-foreground">Scan record</dt>
+      <dd>
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="downloading"
+          @click="downloadRecord"
+        >
+          <Download class="size-4" aria-hidden="true" />
+          Download record
+        </Button>
+        <p class="mt-1 text-muted-foreground">
+          Contains your source code as sent to the model.
+        </p>
+      </dd>
+    </template>
   </dl>
 </template>

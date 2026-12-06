@@ -172,7 +172,11 @@ async function exportSarif(): Promise<void> {
           </p>
         </TabsContent>
         <TabsContent value="details" class="pt-4">
-          <AiScanDetails :project-id="props.projectId" :scan="scan" />
+          <AiScanDetails
+            :project-id="props.projectId"
+            :scan="scan"
+            :project-name="project?.name"
+          />
         </TabsContent>
       </Tabs>
     </template>

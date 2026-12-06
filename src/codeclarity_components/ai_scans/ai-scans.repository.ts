@@ -120,4 +120,14 @@ export class AiScansRepository extends BaseRepository {
       ...this.handlers(options),
     });
   }
+
+  /** The scan's record and source archive (.tar.zst); ADMIN only. */
+  async downloadRecord(
+    options: ScanOptions & { scanId: string },
+  ): Promise<Blob> {
+    return await this.getBlobRequest({
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/record`),
+      ...this.handlers(options),
+    });
+  }
 }

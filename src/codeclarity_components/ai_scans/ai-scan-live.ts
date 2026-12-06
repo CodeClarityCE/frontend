@@ -54,9 +54,27 @@ function duration(ms: number): string {
   return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
 }
 
-/** The progress line's parts: elapsed, driver time, hypotheses left, pass and estimate. */
+const usd = (n: number): string => `$${n.toFixed(2)}`;
+
+/** A hosted scan's running cost against its cap, like "$3.46 of $25.00"; null on Ollama. */
+export function costText(
+  scan: Pick<AiScan, "cost_usd" | "cost_cap_usd">,
+): string | null {
+  if (typeof scan.cost_cap_usd !== "number") return null;
+  return `${usd(scan.cost_usd ?? 0)} of ${usd(scan.cost_cap_usd)}`;
+}
+
+/** The progress line's parts: elapsed, driver time, hypotheses left, pass, estimate and cost. */
 export function progressLine(
-  scan: Pick<AiScan, "status" | "started_on" | "ended_on" | "progress">,
+  scan: Pick<
+    AiScan,
+    | "status"
+    | "started_on"
+    | "ended_on"
+    | "progress"
+    | "cost_usd"
+    | "cost_cap_usd"
+  >,
   now: Date,
 ): string[] {
   if (!scan.started_on) return [];
@@ -79,6 +97,8 @@ export function progressLine(
   if (active && p.estimateMs !== undefined) {
     parts.push(`About ${duration(p.estimateMs)} left`);
   }
+  const cost = costText(scan);
+  if (cost) parts.push(`Cost ${cost}`);
   return parts;
 }
 

@@ -6,6 +6,7 @@ import {
 import type {
   AiScanEndpoint,
   AiScanEndpointFields,
+  AnthropicPrices,
   PreflightResult,
 } from "./ai-scan-endpoint.entity";
 
@@ -30,6 +31,15 @@ export class AiScanEndpointsRepository extends BaseRepository {
   async list(options: OrgOptions): Promise<AiScanEndpoint[]> {
     const response = await this.getRequest<{ data: AiScanEndpoint[] }>({
       url: this.base(options),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** The release-shipped Anthropic prices for known models (ADMIN). */
+  async anthropicPrices(options: OrgOptions): Promise<AnthropicPrices> {
+    const response = await this.getRequest<{ data: AnthropicPrices }>({
+      url: this.base(options, "/anthropic_prices"),
       ...this.handlers(options),
     });
     return response.data;

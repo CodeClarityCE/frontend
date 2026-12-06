@@ -4,6 +4,7 @@ import { ref, watch } from "vue";
 import {
   AI_SCAN_ENDPOINT_STATUS_LABELS,
   type AiScanEndpoint,
+  AiScanEndpointKind,
   AiScanEndpointStatus,
 } from "@/codeclarity_components/ai_scans/ai-scan-endpoint.entity";
 import { AiScanEndpointsRepository } from "@/codeclarity_components/ai_scans/ai-scan-endpoints.repository";
@@ -108,6 +109,20 @@ async function test(endpoint: AiScanEndpoint): Promise<void> {
   }
 }
 
+// Kind and where it runs; for Anthropic the key's last 4 characters and the cost cap.
+function endpointLine(endpoint: AiScanEndpoint): string {
+  if (endpoint.kind !== AiScanEndpointKind.ANTHROPIC) {
+    return `Ollama, ${endpoint.base_url ?? ""}`;
+  }
+  const parts = ["Anthropic"];
+  if (endpoint.api_key_last4)
+    parts.push(`key ending ${endpoint.api_key_last4}`);
+  if (typeof endpoint.max_cost_per_scan_usd === "number") {
+    parts.push(`up to $${endpoint.max_cost_per_scan_usd.toFixed(2)} a scan`);
+  }
+  return parts.join(", ");
+}
+
 function statusLabel(endpoint: AiScanEndpoint): string {
   return AI_SCAN_ENDPOINT_STATUS_LABELS[
     endpoint.status ?? AiScanEndpointStatus.UNCHECKED
@@ -127,7 +142,8 @@ function statusLabel(endpoint: AiScanEndpoint): string {
       v-if="endpoints && endpoints.length === 0"
       class="text-sm text-muted-foreground"
     >
-      No model endpoint yet. Add a local Ollama to start AI scans.
+      No model endpoint yet. Add a local Ollama or the Anthropic API to start AI
+      scans.
     </p>
     <Table v-else-if="endpoints">
       <TableCaption class="sr-only">Model endpoints</TableCaption>
@@ -145,7 +161,7 @@ function statusLabel(endpoint: AiScanEndpoint): string {
           <TableCell>
             <div class="font-medium">{{ endpoint.name }}</div>
             <div class="text-xs text-muted-foreground">
-              Ollama, {{ endpoint.base_url }}
+              {{ endpointLine(endpoint) }}
             </div>
           </TableCell>
           <TableCell>

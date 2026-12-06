@@ -143,6 +143,9 @@ export interface AiScan {
   // When the waiting checkpoint was shown; null unless the scan waits.
   waiting_since?: string | null;
   started_by_me?: boolean;
+  // Running cost and cap in USD on a hosted endpoint; null on Ollama.
+  cost_usd?: number | null;
+  cost_cap_usd?: number | null;
 }
 
 export interface AiScanDetail extends AiScan {

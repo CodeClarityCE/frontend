@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ClipboardCopy, TriangleAlert } from "@lucide/vue";
+import { ArrowLeft, ClipboardCopy } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
@@ -19,6 +19,7 @@ import { successToast } from "@/utils/toasts";
 
 import type { AiScanDetail, FindingDetail } from "./ai-scan.entity";
 import { AiScansRepository } from "./ai-scans.repository";
+import FindingEvidence from "./components/FindingEvidence.vue";
 import FindingReviewPanel from "./components/FindingReviewPanel.vue";
 import {
   aiFindingSeverity,
@@ -190,74 +191,13 @@ async function copyAsIssue(): Promise<void> {
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div class="flex min-w-0 flex-col gap-6">
-          <p v-if="finding.explanation" class="text-sm leading-relaxed">
-            {{ finding.explanation }}
-          </p>
-
-          <section
-            v-if="finding.source_to_sink.length > 0"
-            aria-labelledby="finding-steps-heading"
-            class="flex flex-col gap-2"
-          >
-            <h2 id="finding-steps-heading" class="text-lg font-semibold">
-              Source to sink
-            </h2>
-            <ol
-              aria-label="Source to sink"
-              class="flex list-decimal flex-col gap-1 pl-6 text-sm"
-            >
-              <li v-for="(step, index) in finding.source_to_sink" :key="index">
-                <a
-                  v-if="link(step.file, step.line)"
-                  :href="link(step.file, step.line) ?? undefined"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="break-all font-mono underline underline-offset-4 hover:no-underline"
-                  >{{ locationText(step.file, step.line) }}</a
-                >
-                <span v-else class="break-all font-mono">{{
-                  locationText(step.file, step.line)
-                }}</span>
-                <span v-if="step.note">{{ " " + step.note }}</span>
-              </li>
-            </ol>
-          </section>
-
-          <section
-            v-if="finding.citations.length > 0"
-            aria-labelledby="finding-citations-heading"
-            class="flex flex-col gap-3"
-          >
-            <h2 id="finding-citations-heading" class="text-lg font-semibold">
-              Citations
-            </h2>
-            <figure
-              v-for="(citation, index) in finding.citations"
-              :key="index"
-              class="flex flex-col gap-1"
-            >
-              <figcaption class="font-mono text-xs text-muted-foreground">
-                {{ citation.file }}:{{ citation.start_line }}-{{
-                  citation.end_line
-                }}
-              </figcaption>
-              <p
-                v-if="citation.flag"
-                class="flex items-center gap-1 text-xs text-warning"
-              >
-                <TriangleAlert aria-hidden="true" class="size-3" />
-                Citation {{ index + 1 }}: {{ citation.flag }}
-              </p>
-              <pre
-                tabindex="0"
-                class="overflow-x-auto rounded-control bg-muted p-3 text-xs"
-              ><code><span
-                v-for="(text, offset) in citation.lines"
-                :key="offset"
-                class="block"
-              ><span class="mr-3 inline-block w-8 select-none text-right text-muted-foreground">{{ citation.start_line + offset }}</span>{{ text }}</span></code></pre>
-            </figure>
-          </section>
+          <FindingEvidence
+            :explanation="finding.explanation"
+            :source-to-sink="finding.source_to_sink"
+            :citations="finding.citations"
+            :link-base="linkBase"
+            id-prefix="finding"
+          />
 
           <section
             v-if="finding.verifier"

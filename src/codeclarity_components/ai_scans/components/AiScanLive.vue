@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
+import { MemberRole } from "@/codeclarity_components/organizations/organization.entity";
 import { Badge } from "@/shadcn/ui/badge";
+import { useUserStore } from "@/stores/user";
 import { formatShortDate } from "@/utils/dateUtils";
 import { logger } from "@/utils/logger";
+import { infoToast } from "@/utils/toasts";
 
 import {
   AI_SCAN_STATUS_LABELS,
@@ -19,6 +22,7 @@ import {
 import { AiScansRepository } from "../ai-scans.repository";
 
 import AiScanProgressLine from "./AiScanProgressLine.vue";
+import CheckpointAnswer from "./CheckpointAnswer.vue";
 
 // The Live tab: current step, progress line and the timeline of answered checkpoints.
 // The page polls the scan; each new scan read reloads the checkpoints.
@@ -29,16 +33,52 @@ const props = defineProps<{
 }>();
 
 const repository = new AiScansRepository();
+const userStore = useUserStore();
 const checkpoints = ref<AiScanCheckpoint[] | null>(null);
+
+// At most one checkpoint waits at a time.
+const waiting = computed(
+  () =>
+    checkpoints.value?.find(
+      (cp) => cp.status === AiScanCheckpointStatus.WAITING,
+    ) ?? null,
+);
+
+// Moderators and admins answer, like they start scans.
+const canAnswer = computed(() => {
+  const role = userStore.getDefaultOrg?.role;
+  return role !== undefined && role <= MemberRole.MODERATOR;
+});
+
+// Checkpoints answered from this tab, so only answers from elsewhere get a toast.
+const answeredHere = new Set<string>();
+
+// Says who answered a checkpoint this tab was showing as waiting.
+function noticeAnsweredElsewhere(
+  before: AiScanCheckpoint | null,
+  now: AiScanCheckpoint[],
+): void {
+  if (!before || answeredHere.has(before.id)) return;
+  const cp = now.find((c) => c.id === before.id);
+  if (cp?.status !== AiScanCheckpointStatus.ANSWERED) return;
+  const who = timelineEntry(cp, props.scan.mode).decider;
+  const on = cp.answered_on
+    ? ` on ${formatShortDate(cp.answered_on, { time: true })}`
+    : "";
+  infoToast(`${who} answered this checkpoint${on}`);
+}
 
 async function load(): Promise<void> {
   try {
-    checkpoints.value = await repository.listCheckpoints({
+    const before = waiting.value;
+    const now = await repository.listCheckpoints({
       orgId: props.orgId,
       projectId: props.projectId,
       scanId: props.scan.id,
       handleBusinessErrors: true,
     });
+    noticeAnsweredElsewhere(before, now);
+    checkpoints.value = now;
   } catch {
     // A failed refresh keeps the last timeline; only the first failure is reported.
     if (checkpoints.value !== null) return;
@@ -54,13 +94,6 @@ watch(() => props.scan, load, { immediate: true });
 
 const step = computed(() => currentStep(props.scan));
 
-// At most one checkpoint waits at a time; the answer form takes this block's place.
-const waiting = computed(
-  () =>
-    checkpoints.value?.find(
-      (cp) => cp.status === AiScanCheckpointStatus.WAITING,
-    ) ?? null,
-);
 const answered = computed(() =>
   (checkpoints.value ?? [])
     .filter((cp) => cp.status === AiScanCheckpointStatus.ANSWERED)
@@ -69,8 +102,15 @@ const answered = computed(() =>
 
 const MARK_LABELS = { suggested: "Suggested", typed: "Typed" } as const;
 
-const answeredLine = (decider: string, on: string | null): string =>
-  on ? `${decider}, ${formatShortDate(on, { time: true })}` : decider;
+function answeredLine(decider: string, on: string | null): string {
+  return on ? `${decider}, ${formatShortDate(on, { time: true })}` : decider;
+}
+
+// After an answer from here, or a refusal, the list is read again at once.
+function settled(cp: AiScanCheckpoint, outcome: string): void {
+  if (outcome === "done") answeredHere.add(cp.id);
+  void load();
+}
 
 const decisionLine = (d: TimelineDecision): string => {
   if (!d.id) return d.text;
@@ -108,6 +148,15 @@ const decisionLine = (d: TimelineDecision): string => {
         {{ timelineEntry(waiting, props.scan.mode).title }}, since
         {{ formatShortDate(waiting.created_on, { time: true }) }}.
       </p>
+      <CheckpointAnswer
+        :key="waiting.id"
+        :org-id="props.orgId"
+        :project-id="props.projectId"
+        :scan="props.scan"
+        :checkpoint="waiting"
+        :can-answer="canAnswer"
+        @settled="(outcome) => waiting && settled(waiting, outcome)"
+      />
     </section>
 
     <section

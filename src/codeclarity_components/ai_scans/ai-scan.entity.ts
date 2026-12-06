@@ -87,6 +87,8 @@ export interface CheckpointDecision {
   // recon: slices (title); triage: hypotheses (slice, focus, reason).
   add?: {
     title?: string;
+    entryPoints?: string[];
+    kind?: string;
     sliceId?: string;
     attackFocus?: string;
     reason?: string;
@@ -99,6 +101,13 @@ export interface CheckpointDecision {
   rejected?: string[];
   guidance?: { target: { kind: string; id: string }; text: string }[];
   marks?: Record<string, CheckpointMark>;
+}
+
+/** The answer body: the decision, milliseconds since the checkpoint was shown and why sheets opened. */
+export interface CheckpointAnswer {
+  decision: CheckpointDecision;
+  decision_ms: number;
+  why_count: number;
 }
 
 /** A checkpoint as the list endpoint returns it; answered_by is null when nobody or the service answered. */

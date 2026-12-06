@@ -16,10 +16,12 @@ import { useUserStore } from "@/stores/user";
 import { formatShortDate } from "@/utils/dateUtils";
 import { saveBlob } from "@/utils/download";
 import { errorToast } from "@/utils/toasts";
+import { useWaitingTitle } from "@/utils/waiting-title";
 
 import {
   AI_SCAN_STATUS_LABELS,
   type AiScanDetail,
+  AiScanStatus,
   isActiveScan,
 } from "./ai-scan.entity";
 import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
@@ -99,6 +101,14 @@ async function refresh(): Promise<void> {
 }
 useActivePolling(refresh, () =>
   scan.value ? isActiveScan(scan.value.status) : false,
+);
+
+// The tab title says when this scan waits for its starter, the user.
+useWaitingTitle(() =>
+  scan.value?.status === AiScanStatus.WAITING_FOR_USER &&
+  scan.value.started_by_me
+    ? 1
+    : 0,
 );
 
 async function exportSarif(): Promise<void> {

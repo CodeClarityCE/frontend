@@ -7,17 +7,20 @@ import {
   isOrgAdmin,
   MemberRole,
 } from "@/codeclarity_components/organizations/organization.entity";
+import { Badge } from "@/shadcn/ui/badge";
 import { Button } from "@/shadcn/ui/button";
 import { useUserStore } from "@/stores/user";
 import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { formatShortDate } from "@/utils/dateUtils";
 import { errorToast } from "@/utils/toasts";
+import { useWaitingTitle } from "@/utils/waiting-title";
 
 import {
   AI_SCAN_STATUS_LABELS,
   type AiScan,
   AiScanMode,
+  AiScanStatus,
   isActiveScan,
 } from "./ai-scan.entity";
 import type { AiScanEndpoint } from "./ai-scan-endpoint.entity";
@@ -95,6 +98,25 @@ async function refresh(): Promise<void> {
 useActivePolling(refresh, () =>
   (scans.value ?? []).some((scan) => isActiveScan(scan.status)),
 );
+
+// The tab title counts this project's scans waiting for their starter, the user.
+useWaitingTitle(
+  () =>
+    (scans.value ?? []).filter(
+      (scan) =>
+        scan.status === AiScanStatus.WAITING_FOR_USER && scan.started_by_me,
+    ).length,
+);
+
+function waitingText(scan: AiScan): string | null {
+  if (scan.status !== AiScanStatus.WAITING_FOR_USER || !scan.waiting_since) {
+    return null;
+  }
+  const since = formatShortDate(scan.waiting_since);
+  return scan.started_by_me
+    ? `Waiting for you since ${since}`
+    : `Waiting for an answer since ${since}`;
+}
 
 async function start(endpointId: string): Promise<void> {
   if (starting.value) return;
@@ -205,6 +227,9 @@ function findingsText(scan: AiScan): string {
             isActiveScan(scan.status) && scan.status !== 'waiting_for_user'
           "
         />
+        <Badge v-if="waitingText(scan)" variant="outline">
+          {{ waitingText(scan) }}
+        </Badge>
         <span v-if="currentStep(scan)" class="text-sm text-muted-foreground">
           {{ currentStep(scan) }}
         </span>

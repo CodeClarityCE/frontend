@@ -19,6 +19,7 @@ export enum AiScanMode {
 export enum AiScanCheckpointStatus {
   WAITING = "waiting",
   ANSWERED = "answered",
+  UNANSWERED = "unanswered",
 }
 
 /** @public type-sync copy of an API enum: every API value stays */
@@ -139,6 +140,9 @@ export interface AiScan {
   new_finding_count?: number;
   // When the record and source archive expired; findings and decisions stay.
   record_deleted_at?: string | null;
+  // When the waiting checkpoint was shown; null unless the scan waits.
+  waiting_since?: string | null;
+  started_by_me?: boolean;
 }
 
 export interface AiScanDetail extends AiScan {

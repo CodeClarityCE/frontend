@@ -533,7 +533,10 @@ function capitalise(text: string): string {
                   </div>
                 </div>
                 <div
-                  v-else-if="notification.content_type === 'ai_scan_finished'"
+                  v-else-if="
+                    notification.content_type === 'ai_scan_finished' ||
+                    notification.content_type === 'ai_scan_checkpoint'
+                  "
                   class="flex items-start justify-between"
                 >
                   <div>
@@ -550,10 +553,18 @@ function capitalise(text: string): string {
                           projectId: notification.content.project_id,
                           scanId: notification.content.ai_scan_id,
                         },
+                        query:
+                          notification.content_type === 'ai_scan_checkpoint'
+                            ? { tab: 'live' }
+                            : {},
                       }"
                       class="inline-flex items-center gap-1 text-sm font-medium text-foreground underline underline-offset-4 hover:text-brand-link-hover"
                     >
-                      Open the AI scan
+                      {{
+                        notification.content_type === "ai_scan_checkpoint"
+                          ? "Answer in the Live tab"
+                          : "Open the AI scan"
+                      }}
                       <ArrowRight class="size-4" aria-hidden="true" />
                     </RouterLink>
                   </div>

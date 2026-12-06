@@ -1,5 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 
+import { aiScanEndpoint, routeEndpoints } from "./ai-scan-endpoints.page.mjs";
 import { ProjectPage } from "./project.page.mjs";
 import { signInAs } from "./shell.page.mjs";
 
@@ -212,6 +213,10 @@ export class AiScansPage extends ProjectPage {
       role?: number;
       /** The organization's AI scans switch; on unless given */
       aiScansEnabled?: boolean;
+      /** The organization's model endpoints; one healthy endpoint unless given */
+      endpoints?: Record<string, unknown>[];
+      /** The refusal a start gets */
+      startError?: Record<string, unknown>;
     } = {},
   ): Promise<void> {
     await this.signIn();
@@ -221,6 +226,9 @@ export class AiScansPage extends ProjectPage {
     const scans = options.scans === undefined ? [aiScan()] : options.scans;
     const findings = options.findings ?? sampleFindings;
     const finding = options.finding ?? findingDetail();
+    await routeEndpoints(this.page, {
+      endpoints: options.endpoints ?? [aiScanEndpoint()],
+    });
     await this.page.route(
       (url) => url.pathname.startsWith(BASE),
       async (route) => {
@@ -229,6 +237,12 @@ export class AiScansPage extends ProjectPage {
         const rest = url.pathname.slice(BASE.length);
         if (rest === "" && request.method() === "POST") {
           this.created.push(request.postDataJSON() as Record<string, unknown>);
+          if (options.startError) {
+            return route.fulfill({
+              status: Number(options.startError["status_code"] ?? 409),
+              json: options.startError,
+            });
+          }
           return route.fulfill({ status: 201, json: { id: "scan-new" } });
         }
         if (rest === "") {

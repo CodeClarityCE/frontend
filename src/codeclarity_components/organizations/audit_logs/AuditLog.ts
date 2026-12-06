@@ -68,6 +68,7 @@ export enum ActionType {
   AiScanFailed = "AiScanFailed",
   AiScansSwitchedOn = "AiScansSwitchedOn",
   AiScansSwitchedOff = "AiScansSwitchedOff",
+  AiScanRecordDownloaded = "AiScanRecordDownloaded",
 }
 
 export class AuditLog {

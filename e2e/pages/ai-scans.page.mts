@@ -207,6 +207,8 @@ export class AiScansPage extends ProjectPage {
       hidden?: { refuted_unverified: number; reviewed: number };
       finding?: Record<string, unknown>;
       reviewError?: Record<string, unknown>;
+      /** Answers the record download with this API error instead of the archive */
+      recordError?: Record<string, unknown>;
       role?: number;
       /** The organization's AI scans switch; on unless given */
       aiScansEnabled?: boolean;
@@ -280,6 +282,22 @@ export class AiScansPage extends ProjectPage {
             json: { version: "2.1.0", runs: [] },
             headers: {
               "content-disposition": 'attachment; filename="ai-scan.sarif"',
+            },
+          });
+        }
+        if (rest === `/${SCAN}/record`) {
+          if (options.recordError) {
+            return route.fulfill({
+              status: Number(options.recordError["status_code"] ?? 503),
+              json: options.recordError,
+            });
+          }
+          return route.fulfill({
+            body: "zstd archive",
+            headers: {
+              "content-type": "application/zstd",
+              "content-disposition":
+                'attachment; filename="ai-scan-scan-1-record.tar.zst"',
             },
           });
         }

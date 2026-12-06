@@ -128,6 +128,8 @@ export interface AiScan {
   analysis_id: string | null;
   finding_count?: number;
   new_finding_count?: number;
+  // When the record and source archive expired; findings and decisions stay.
+  record_deleted_at?: string | null;
 }
 
 export interface AiScanDetail extends AiScan {

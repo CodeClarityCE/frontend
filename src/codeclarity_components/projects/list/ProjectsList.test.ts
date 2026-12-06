@@ -148,10 +148,10 @@ describe("ProjectsList", () => {
   });
 
   it.each([
-    ["example/api-server", "its 1 analysis, its tickets"],
+    ["example/api-server", "its 1 analysis, its tickets, its AI scans"],
     ["Local archive", "The project and its tickets are deleted."],
   ])(
-    "warns that deleting %s deletes its tickets but not ClickUp tasks",
+    "warns that deleting %s deletes its tickets and AI scans but not ClickUp tasks",
     async (name, wording) => {
       await renderList();
       await screen.findByText(name);
@@ -164,6 +164,9 @@ describe("ProjectsList", () => {
       expect(dialog.textContent).toContain(wording);
       expect(dialog.textContent).toContain(
         "Tasks already created in ClickUp are kept.",
+      );
+      expect(dialog.textContent).toContain(
+        "AI scan records are removed within minutes.",
       );
     },
   );

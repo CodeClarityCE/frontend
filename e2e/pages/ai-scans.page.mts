@@ -229,9 +229,11 @@ export class AiScansPage extends ProjectPage {
       startError?: Record<string, unknown>;
       /** The latest finished scan of the commit a new scan would read; none unless given */
       earlierRun?: Record<string, unknown> | null;
+      /** The organization's projects, as the project page reads them */
+      projects?: Record<string, unknown>[];
     } = {},
   ): Promise<void> {
-    await this.signIn();
+    await this.signIn(options.projects ? { projects: options.projects } : {});
     await signInAs(this.page, options.role ?? 0, {
       ai_scans_enabled: options.aiScansEnabled ?? true,
     });

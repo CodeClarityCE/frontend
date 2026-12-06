@@ -4,6 +4,7 @@ import {
 } from "@/utils/api/BaseRepository";
 
 import type {
+  AiScanConsentText,
   AiScanEndpoint,
   AiScanEndpointFields,
   AnthropicPrices,
@@ -110,5 +111,45 @@ export class AiScanEndpointsRepository extends BaseRepository {
       ...this.handlers(options),
     });
     return response.data;
+  }
+
+  /** The consent screen's text for the model and base URL on the form (ADMIN). */
+  async consentText(
+    options: OrgOptions & { model: string; baseUrl: string },
+  ): Promise<AiScanConsentText> {
+    const query = new URLSearchParams({
+      model: options.model,
+      base_url: options.baseUrl,
+    });
+    const response = await this.getRequest<{ data: AiScanConsentText }>({
+      url: this.base(options, `/consent_text?${query.toString()}`),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** Consents to the hosted endpoint as it is: renews consent or re-enables it. */
+  async giveConsent(
+    options: OrgOptions & { endpointId: string; textVersion: number },
+  ): Promise<void> {
+    await this.postRequest<
+      { id: string },
+      { authorized: boolean; text_version: number }
+    >({
+      data: { authorized: true, text_version: options.textVersion },
+      url: this.base(options, `/${options.endpointId}/consent`),
+      ...this.handlers(options),
+    });
+  }
+
+  /** Withdraws consent: the endpoint is disabled and its active scans stop. */
+  async withdrawConsent(
+    options: OrgOptions & { endpointId: string },
+  ): Promise<void> {
+    await this.deleteRequest<unknown, undefined>({
+      data: undefined,
+      url: this.base(options, `/${options.endpointId}/consent`),
+      ...this.handlers(options),
+    });
   }
 }

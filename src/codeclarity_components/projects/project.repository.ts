@@ -59,6 +59,7 @@ export interface CreateProjectOptions extends AuthRepoMethodPostRequestOptions<C
 /** Project settings to change; null clears an override. */
 interface ProjectSettingsUpdate {
   minimum_release_age_days?: number | null;
+  allow_hosted_ai_scans?: boolean;
 }
 
 export interface UpdateProjectSettingsOptions extends AuthRepoMethodPatchRequestOptions<ProjectSettingsUpdate> {

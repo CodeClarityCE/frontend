@@ -22,6 +22,9 @@ export interface EndpointForm {
 
 const PRICE_KEYS: PriceKey[] = ["input", "output", "cache_write", "cache_read"];
 
+// A typed number input holds a number, not text, so read either.
+const text = (value: string | number): string => String(value).trim();
+
 /** A price table as the form's text inputs; empty when there is none. */
 export function pricesForm(
   table: PriceTable | null | undefined,
@@ -45,7 +48,7 @@ export function endpointFields(
   if (form.kind === AiScanEndpointKind.ANTHROPIC) {
     const key = form.apiKey.trim();
     const cap = Number(form.maxCost);
-    if (!name || !model || (!key && !editing) || form.maxCost.trim() === "") {
+    if (!name || !model || (!key && !editing) || text(form.maxCost) === "") {
       return {
         error: "Name, model, API key and maximum cost per scan are required.",
       };
@@ -55,9 +58,9 @@ export function endpointFields(
     }
     const prices = {} as PriceTable;
     for (const k of PRICE_KEYS) {
-      const text = form.prices[k].trim();
-      const n = Number(text);
-      if (text === "" || !Number.isFinite(n) || n < 0) {
+      const typed = text(form.prices[k]);
+      const n = Number(typed);
+      if (typed === "" || !Number.isFinite(n) || n < 0) {
         return { error: "Enter every price, in USD per million tokens." };
       }
       prices[k] = n;

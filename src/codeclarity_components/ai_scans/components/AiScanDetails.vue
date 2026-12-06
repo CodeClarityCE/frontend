@@ -109,6 +109,18 @@ const when = (date: string | null): string =>
       <dt class="text-muted-foreground">Cost</dt>
       <dd>{{ costText(props.scan) }}</dd>
     </template>
+    <template v-if="props.scan.consent">
+      <dt class="text-muted-foreground">Consent</dt>
+      <dd>
+        Consent by {{ props.scan.consent.given_by ?? "a former member" }} on
+        {{ formatShortDate(props.scan.consent.given_on) }}
+        <code
+          class="ml-1 text-xs text-muted-foreground"
+          :title="`Consent id ${props.scan.consent.id}, as in the scan record`"
+          >{{ props.scan.consent.id }}</code
+        >
+      </dd>
+    </template>
     <dt class="text-muted-foreground">Scanned commit</dt>
     <dd>
       <code :title="props.scan.source_commit ?? undefined">{{

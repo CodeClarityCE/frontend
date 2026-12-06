@@ -37,7 +37,10 @@ import { useActivePolling } from "./use-active-polling";
 // The project's AI scans. While the organization has them off or has no endpoint, earlier scans
 // stay listed with no start button; with none, only ADMINs see a pointer to organization settings
 // (an endpoint first, then the switch).
-const props = defineProps<{ orgId: string; projectId: string }>();
+const props = withDefaults(
+  defineProps<{ orgId: string; projectId: string; hostedAllowed?: boolean }>(),
+  { hostedAllowed: true },
+);
 
 const repository = new AiScansRepository();
 const endpointsRepository = new AiScanEndpointsRepository();
@@ -197,6 +200,14 @@ async function start(endpointId: string): Promise<void> {
         "This endpoint was removed or fails its check. Choose another one",
       );
       await load();
+    } else if (
+      err instanceof BusinessLogicError &&
+      (err.error_code === APIErrors.AiScanEndpointConsentRequired ||
+        err.error_code === APIErrors.AiScanHostedNotAllowed)
+    ) {
+      // Consent or the project setting changed meanwhile.
+      errorToast(err.error_message);
+      await load();
     } else {
       errorToast(
         err instanceof BusinessLogicError
@@ -253,6 +264,7 @@ function findingsText(scan: AiScan): string {
       <AiScanStartDialog
         v-model:open="dialogOpen"
         :endpoints="endpoints"
+        :hosted-allowed="props.hostedAllowed"
         :starting="starting"
         :earlier-run="earlierRun"
         :refusal="refusal"

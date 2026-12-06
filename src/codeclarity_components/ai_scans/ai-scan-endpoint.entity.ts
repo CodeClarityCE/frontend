@@ -12,6 +12,37 @@ export enum AiScanEndpointStatus {
   FAILING = "failing",
 }
 
+/** @public type-sync copy of an API enum: every API value stays */
+export enum AiScanConsentState {
+  GIVEN = "given",
+  WITHDRAWN = "withdrawn",
+  NEEDS_RENEWAL = "needs_renewal",
+  MISSING = "missing",
+}
+
+/** One ADMIN's consent to send code to a hosted endpoint. */
+interface AiScanConsent {
+  id: string;
+  given_by: string | null;
+  given_on: string;
+  provider: string;
+  model: string;
+  base_url: string;
+  text_version: number;
+  text_hash: string;
+  withdrawn_on: string | null;
+  withdrawn_by: string | null;
+}
+
+/** The consent screen's text for one model and base URL. */
+export interface AiScanConsentText {
+  version: number;
+  hash: string;
+  sections: { heading: string; body: string }[];
+  checkbox: string;
+  terms_url: string;
+}
+
 /** A model endpoint of the organization; fields past `measured` depend on the reader's role. */
 export interface AiScanEndpoint {
   id: string;
@@ -23,8 +54,11 @@ export interface AiScanEndpoint {
   status?: AiScanEndpointStatus;
   status_error?: string | null;
   checked_at?: string | null;
-  // ADMIN and up
   base_url?: string;
+  // MODERATOR and up, Anthropic only
+  consent_state?: AiScanConsentState;
+  consent?: AiScanConsent | null;
+  // ADMIN and up
   context_length?: number | null;
   max_concurrent_scans?: number;
   created_on?: string;
@@ -63,6 +97,8 @@ export interface AiScanEndpointFields {
   max_cost_per_scan_usd?: number;
   // Verify only: the saved endpoint whose stored key to use
   endpoint_id?: string;
+  // Anthropic: the consent a save that changes where code goes needs
+  consent?: { authorized: boolean; text_version: number };
 }
 
 /** The outcome of verify or Test connection. */

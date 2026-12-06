@@ -82,6 +82,8 @@ export const APIErrors = {
   NotJavaScriptProject: "NotJavaScriptProject",
   ReviewStatementRequired: "ReviewStatementRequired",
   InvalidReviewExpiry: "InvalidReviewExpiry",
+  InvalidCheckpointDecision: "InvalidCheckpointDecision",
+  CheckpointAlreadyAnswered: "CheckpointAlreadyAnswered",
 } as const;
 
 export class MalformedResponse extends Error {

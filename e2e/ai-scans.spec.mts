@@ -59,14 +59,60 @@ test.describe("AI scans on the project page", () => {
     await expectMainSnapshot(page, "project-ai-scans");
   });
 
-  test("hides the section while AI scans are off", async ({ page }) => {
+  test("a member sees nothing while AI scans are off", async ({ page }) => {
     const scans = new AiScansPage(page);
-    await scans.signInWithScans({ scans: null });
+    await scans.signInWithScans({ scans: [], aiScansEnabled: false, role: 2 });
     await scans.goto("proj-2");
 
     await expect(scans.heading).toHaveText("web-frontend");
     await expect(scans.updates.row("lodash")).toBeVisible();
     await expect(scans.section).toHaveCount(0);
+    await expect(page.getByText(/AI scans/)).toHaveCount(0);
+  });
+
+  test("an admin is pointed to organization settings while AI scans are off", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ scans: [], aiScansEnabled: false, role: 1 });
+    await scans.goto("proj-2");
+
+    await expect(scans.updates.row("lodash")).toBeVisible();
+    await expect(scans.section).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "AI scans are available in preview. Turn on in organization settings",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "organization settings" }),
+    ).toHaveAttribute("href", /\/orgs\/manage\/main\/org-123\/?$/);
+    expect(scans.created).toEqual([]);
+  });
+
+  test("scans stay listed after AI scans are switched off, with no New AI scan", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ aiScansEnabled: false, role: 1 });
+    await scans.goto("proj-2");
+
+    await expect(scans.section.getByRole("listitem")).toHaveCount(1);
+    await expect(
+      scans.section.getByRole("button", { name: "New AI scan" }),
+    ).toHaveCount(0);
+    await expect(page.getByText(/available in preview/)).toHaveCount(0);
+  });
+
+  test("a USER reads scans but cannot start one", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ role: 3 });
+    await scans.goto("proj-2");
+
+    await expect(scans.section.getByRole("listitem")).toHaveCount(1);
+    await expect(
+      scans.section.getByRole("button", { name: "New AI scan" }),
+    ).toHaveCount(0);
   });
 
   test("New AI scan queues a companion scan and opens it", async ({ page }) => {

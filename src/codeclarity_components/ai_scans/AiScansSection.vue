@@ -3,7 +3,10 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
 import { PreviewBadge, StatusBadge } from "@/base_components/page";
-import { MemberRole } from "@/codeclarity_components/organizations/organization.entity";
+import {
+  isOrgAdmin,
+  MemberRole,
+} from "@/codeclarity_components/organizations/organization.entity";
 import { Button } from "@/shadcn/ui/button";
 import { useUserStore } from "@/stores/user";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
@@ -19,7 +22,8 @@ import {
 import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
 import { AiScansRepository } from "./ai-scans.repository";
 
-// The project's AI scans; hidden unless the list loads, so a switched-off preview shows nothing.
+// The project's AI scans. While the organization has them off, earlier scans stay listed with no
+// start button; with none, only ADMINs see a pointer to organization settings.
 const props = defineProps<{ orgId: string; projectId: string }>();
 
 const repository = new AiScansRepository();
@@ -28,11 +32,25 @@ const userStore = useUserStore();
 const scans = ref<AiScan[] | null>(null);
 const starting = ref(false);
 
-// MODERATOR and up start scans.
+const enabled = computed(
+  () => userStore.getDefaultOrg?.ai_scans_enabled === true,
+);
+
+// MODERATOR and up start scans, while the organization has AI scans on.
 const canStart = computed(() => {
   const role = userStore.getDefaultOrg?.role;
-  return role !== undefined && role <= MemberRole.MODERATOR;
+  return enabled.value && role !== undefined && role <= MemberRole.MODERATOR;
 });
+
+const showSection = computed(
+  () => scans.value !== null && (enabled.value || scans.value.length > 0),
+);
+const showTurnOnPointer = computed(
+  () =>
+    scans.value !== null &&
+    !showSection.value &&
+    isOrgAdmin(userStore.getDefaultOrg?.role),
+);
 
 async function load(): Promise<void> {
   try {
@@ -79,8 +97,19 @@ function findingsText(scan: AiScan): string {
 </script>
 
 <template>
+  <p v-if="showTurnOnPointer" class="text-sm text-muted-foreground">
+    AI scans are available in preview. Turn on in
+    <RouterLink
+      :to="{
+        name: 'orgs',
+        params: { action: 'manage', page: 'main', orgId: props.orgId },
+      }"
+      class="underline underline-offset-4 hover:no-underline"
+      >organization settings</RouterLink
+    >
+  </p>
   <section
-    v-if="scans"
+    v-else-if="scans && showSection"
     aria-labelledby="project-ai-scans-heading"
     class="flex flex-col gap-4"
   >

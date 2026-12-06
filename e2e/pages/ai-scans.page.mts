@@ -163,10 +163,14 @@ export class AiScansPage extends ProjectPage {
       finding?: Record<string, unknown>;
       reviewError?: Record<string, unknown>;
       role?: number;
+      /** The organization's AI scans switch; on unless given */
+      aiScansEnabled?: boolean;
     } = {},
   ): Promise<void> {
     await this.signIn();
-    if (options.role !== undefined) await signInAs(this.page, options.role);
+    await signInAs(this.page, options.role ?? 0, {
+      ai_scans_enabled: options.aiScansEnabled ?? true,
+    });
     const scans = options.scans === undefined ? [aiScan()] : options.scans;
     const findings = options.findings ?? sampleFindings;
     const finding = options.finding ?? findingDetail();
@@ -187,8 +191,9 @@ export class AiScansPage extends ProjectPage {
                 json: {
                   status_code: 403,
                   status: "failure",
-                  error_code: "AiScansNotEnabled",
-                  error_message: "AI scans are not enabled on this instance.",
+                  error_code: "NotAuthorized",
+                  error_message:
+                    "You are not authorized to perform this action.",
                 },
               })
             : route.fulfill({ json: ok(scans) });

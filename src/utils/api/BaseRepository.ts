@@ -487,6 +487,7 @@ export class BaseRepository {
       let business_logic_error = new BusinessLogicError(
         responseBody.error_code,
         responseBody.error_message,
+        responseBody as unknown as Record<string, unknown>,
       );
 
       if (
@@ -565,11 +566,18 @@ export class BaseRepository {
 export class BusinessLogicError extends Error {
   error_code: string;
   error_message: string;
+  // The whole error body, for fields some errors add.
+  body: Record<string, unknown>;
 
-  constructor(error_code: string, error_message: string /* mitigation: any*/) {
+  constructor(
+    error_code: string,
+    error_message: string /* mitigation: any*/,
+    body: Record<string, unknown> = {},
+  ) {
     super(error_message);
     this.error_code = error_code;
     this.error_message = error_message;
+    this.body = body;
     this.name = "BusinessLogicError";
   }
 }

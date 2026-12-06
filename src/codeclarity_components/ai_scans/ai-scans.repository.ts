@@ -7,6 +7,7 @@ import type {
   AiScan,
   AiScanCheckpoint,
   AiScanDetail,
+  AiScanEarlierRun,
   AiScanMode,
   CheckpointAnswer,
   FindingDetail,
@@ -58,6 +59,24 @@ export class AiScansRepository extends BaseRepository {
       ...this.handlers(options),
     });
     return response.id;
+  }
+
+  /** Stops a scan; a queued one is cancelled at once. */
+  async stopScan(options: ScanOptions & { scanId: string }): Promise<void> {
+    await this.postRequest<unknown, Record<string, never>>({
+      data: {},
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/stop`),
+      ...this.handlers(options),
+    });
+  }
+
+  /** The latest finished scan of the commit a new scan would read, or null. */
+  async earlierRun(options: ScanOptions): Promise<AiScanEarlierRun | null> {
+    const response = await this.getRequest<{ data: AiScanEarlierRun | null }>({
+      url: this.buildUrl(`${this.base(options)}/earlier_run`),
+      ...this.handlers(options),
+    });
+    return response.data;
   }
 
   async getScan(

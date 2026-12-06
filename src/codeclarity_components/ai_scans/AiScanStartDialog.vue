@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 
 import { Button } from "@/shadcn/ui/button";
 import {
@@ -13,14 +14,23 @@ import {
 import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
 
 import {
+  type ActiveAiScan,
+  AI_SCAN_STATUS_LABELS,
+  type AiScanEarlierRun,
+} from "./ai-scan.entity";
+import {
   type AiScanEndpoint,
   AiScanEndpointStatus,
 } from "./ai-scan-endpoint.entity";
+import { repeatWarning } from "./ai-scan-queue";
 
 // Chooses the endpoint a new companion scan runs on; failing endpoints show their error and are disabled.
+// Warns when the commit was scanned before, and shows a refused start with links to the active scans.
 const props = defineProps<{
   endpoints: AiScanEndpoint[];
   starting: boolean;
+  earlierRun: AiScanEarlierRun | null;
+  refusal: { message: string; scans: ActiveAiScan[] } | null;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<(e: "start", endpointId: string) => void>();
@@ -76,6 +86,33 @@ function label(e: AiScanEndpoint): string {
               {{ label(e) }}
             </NativeSelectOption>
           </NativeSelect>
+        </div>
+        <p
+          v-if="props.earlierRun"
+          class="rounded-md border border-warning bg-warning-subtle px-3 py-2 text-sm"
+        >
+          {{ repeatWarning(props.earlierRun) }}
+        </p>
+        <div
+          v-if="props.refusal"
+          role="alert"
+          class="flex flex-col gap-1.5 rounded-md border border-destructive/40 px-3 py-2 text-sm"
+        >
+          <p>{{ props.refusal.message }}</p>
+          <ul class="flex flex-col gap-1">
+            <li v-for="scan in props.refusal.scans" :key="scan.id">
+              <RouterLink
+                :to="{
+                  name: 'aiScan',
+                  params: { projectId: scan.project_id, scanId: scan.id },
+                }"
+                class="underline underline-offset-4 hover:no-underline"
+              >
+                {{ scan.project_name }},
+                {{ AI_SCAN_STATUS_LABELS[scan.status] }}
+              </RouterLink>
+            </li>
+          </ul>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" @click="open = false">

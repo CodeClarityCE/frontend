@@ -16,11 +16,102 @@ export enum AiScanMode {
 }
 
 /** @public type-sync copy of an API enum: every API value stays */
+export enum AiScanCheckpointStatus {
+  WAITING = "waiting",
+  ANSWERED = "answered",
+}
+
+/** @public type-sync copy of an API enum: every API value stays */
 export enum FindingReviewState {
   UNREVIEWED = "unreviewed",
   CONFIRMED = "confirmed",
   FALSE_POSITIVE = "false_positive",
   ACCEPTED_RISK = "accepted_risk",
+}
+
+/** The progress line the service keeps on the scan row; counts it cannot know yet are left out. */
+interface AiScanProgress {
+  stage?: string;
+  probesDone?: number;
+  elapsedMs?: number;
+  runningMs?: number;
+  driverMs?: number;
+  hypothesesLeft?: number;
+  currentPass?: number;
+  maxPasses?: number;
+  estimateMs?: number;
+  hypothesis?: { key: string; summary: string };
+}
+
+/** One row of a checkpoint: a slice, hypothesis, finding or coverage gap, with its suggestion. */
+interface CheckpointItem {
+  id: string;
+  type: string;
+  summary: string;
+  kind?: string;
+  exposure?: string;
+  entryPoints?: string;
+  slice?: string;
+  focus?: string;
+  severity?: string;
+  confidence?: string;
+  verdict?: string;
+  overlap?: string[];
+  location?: string;
+  also?: string[];
+  status?: string;
+  suggestion?: { action: string; rule: string };
+  why?: Record<string, unknown>;
+}
+
+/** What a checkpoint showed, as the service stored it. */
+interface CheckpointView {
+  seq: number;
+  kind: string;
+  items: CheckpointItem[];
+  slices: { id: string; title: string }[] | null;
+  catalog: string[];
+  hypothesis?: string;
+  pass?: number;
+  passMax?: number;
+  progress: Record<string, unknown>;
+}
+
+export type CheckpointMark = "suggested" | "typed";
+
+/** A checkpoint decision (the service's #499 kinds) with a mark per item. */
+export interface CheckpointDecision {
+  kind: string;
+  remove?: string[];
+  change?: { id?: string; title: string }[];
+  // recon: slices (title); triage: hypotheses (slice, focus, reason).
+  add?: {
+    title?: string;
+    sliceId?: string;
+    attackFocus?: string;
+    reason?: string;
+  }[];
+  accept?: string[];
+  reject?: string[];
+  action?: string;
+  redirect?: { sliceId?: string; attackFocus: string; reason: string };
+  accepted?: string[];
+  rejected?: string[];
+  guidance?: { target: { kind: string; id: string }; text: string }[];
+  marks?: Record<string, CheckpointMark>;
+}
+
+/** A checkpoint as the list endpoint returns it; answered_by is null when nobody or the service answered. */
+export interface AiScanCheckpoint {
+  id: string;
+  seq: number;
+  kind: string;
+  status: AiScanCheckpointStatus;
+  view: CheckpointView;
+  decision: CheckpointDecision | null;
+  answered_by: { id: string; name: string } | null;
+  answered_on: string | null;
+  created_on: string;
 }
 
 export interface AiScan {
@@ -29,7 +120,7 @@ export interface AiScan {
   status: AiScanStatus;
   stage: string | null;
   source_commit: string | null;
-  progress: Record<string, unknown> | null;
+  progress: AiScanProgress | null;
   failure_reason: string | null;
   created_on: string;
   started_on: string | null;
@@ -37,6 +128,8 @@ export interface AiScan {
   analysis_id: string | null;
   finding_count?: number;
   new_finding_count?: number;
+  // When the record and source archive expired; findings and decisions stay.
+  record_deleted_at?: string | null;
 }
 
 export interface AiScanDetail extends AiScan {

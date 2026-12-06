@@ -71,6 +71,7 @@ export enum ActionType {
   AiScanEndpointCreated = "AiScanEndpointCreated",
   AiScanEndpointUpdated = "AiScanEndpointUpdated",
   AiScanEndpointDeleted = "AiScanEndpointDeleted",
+  AiScanRecordDownloaded = "AiScanRecordDownloaded",
 }
 
 export class AuditLog {

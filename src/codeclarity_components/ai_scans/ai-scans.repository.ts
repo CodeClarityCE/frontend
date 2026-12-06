@@ -5,6 +5,7 @@ import {
 
 import type {
   AiScan,
+  AiScanCheckpoint,
   AiScanDetail,
   AiScanMode,
   FindingDetail,
@@ -68,6 +69,17 @@ export class AiScansRepository extends BaseRepository {
     return response.data;
   }
 
+  /** The scan's checkpoints, oldest first, with who answered each. */
+  async listCheckpoints(
+    options: ScanOptions & { scanId: string },
+  ): Promise<AiScanCheckpoint[]> {
+    const response = await this.getRequest<{ data: AiScanCheckpoint[] }>({
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/checkpoints`),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
   /** The scan's findings the filters keep, with what each toggle would add. */
   async listFindings(
     options: ScanOptions & { scanId: string; filters: FindingFilters },
@@ -120,6 +132,16 @@ export class AiScansRepository extends BaseRepository {
   ): Promise<Blob> {
     return await this.getBlobRequest({
       url: this.buildUrl(`${this.base(options)}/${options.scanId}/sarif`),
+      ...this.handlers(options),
+    });
+  }
+
+  /** The scan's record and source archive (.tar.zst); ADMIN only. */
+  async downloadRecord(
+    options: ScanOptions & { scanId: string },
+  ): Promise<Blob> {
+    return await this.getBlobRequest({
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/record`),
       ...this.handlers(options),
     });
   }

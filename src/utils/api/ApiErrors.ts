@@ -80,6 +80,8 @@ export const APIErrors = {
   AiScanNotActive: "AiScanNotActive",
   AiScanEndpointAddressNotAllowed: "AiScanEndpointAddressNotAllowed",
   AiScanEndpointUnavailable: "AiScanEndpointUnavailable",
+  AiScanRecordDeleted: "AiScanRecordDeleted",
+  AiScanRecordsUnavailable: "AiScanRecordsUnavailable",
   NoFinishedAnalysis: "NoFinishedAnalysis",
   NotJavaScriptProject: "NotJavaScriptProject",
   ReviewStatementRequired: "ReviewStatementRequired",

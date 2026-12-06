@@ -77,6 +77,7 @@ export const APIErrors = {
   InvalidFigureDefinition: "InvalidFigureDefinition",
   FigureVersionNotCurrent: "FigureVersionNotCurrent",
   AiScansNotEnabled: "AiScansNotEnabled",
+  AiScanNotActive: "AiScanNotActive",
   NoFinishedAnalysis: "NoFinishedAnalysis",
   NotJavaScriptProject: "NotJavaScriptProject",
   ReviewStatementRequired: "ReviewStatementRequired",

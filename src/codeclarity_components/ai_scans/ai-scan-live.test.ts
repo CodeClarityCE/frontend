@@ -6,7 +6,12 @@ import {
   AiScanMode,
   AiScanStatus,
 } from "./ai-scan.entity";
-import { currentStep, progressLine, timelineEntry } from "./ai-scan-live";
+import {
+  costText,
+  currentStep,
+  progressLine,
+  timelineEntry,
+} from "./ai-scan-live";
 
 describe("currentStep", () => {
   it("names the iteration pass and the hypothesis it is on", () => {
@@ -112,6 +117,26 @@ describe("progressLine", () => {
         new Date(),
       ),
     ).toEqual([]);
+  });
+
+  it("ends with the running cost against the cap on a hosted endpoint", () => {
+    const parts = progressLine(
+      { ...scan, cost_usd: 3.4567, cost_cap_usd: 25 },
+      new Date("2026-12-01T10:12:30.000Z"),
+    );
+    expect(parts.at(-1)).toBe("Cost $3.46 of $25.00");
+  });
+});
+
+describe("costText", () => {
+  it("is null on an Ollama endpoint", () => {
+    expect(costText({ cost_usd: null, cost_cap_usd: null })).toBeNull();
+  });
+
+  it("shows cents under a dollar", () => {
+    expect(costText({ cost_usd: 0.004, cost_cap_usd: 10 })).toBe(
+      "$0.00 of $10.00",
+    );
   });
 });
 

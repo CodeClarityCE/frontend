@@ -16,6 +16,7 @@ import {
   type AiScanDetail,
   AiScanMode,
 } from "../ai-scan.entity";
+import { costText } from "../ai-scan-live";
 import { AiScansRepository } from "../ai-scans.repository";
 
 // The scan's configuration, source state, timings and record.
@@ -103,6 +104,10 @@ const when = (date: string | null): string =>
     <template v-if="endpointName">
       <dt class="text-muted-foreground">Endpoint</dt>
       <dd>{{ endpointName }}</dd>
+    </template>
+    <template v-if="costText(props.scan)">
+      <dt class="text-muted-foreground">Cost</dt>
+      <dd>{{ costText(props.scan) }}</dd>
     </template>
     <dt class="text-muted-foreground">Scanned commit</dt>
     <dd>

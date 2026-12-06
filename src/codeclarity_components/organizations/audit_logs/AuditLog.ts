@@ -71,6 +71,7 @@ export enum ActionType {
   AiScanEndpointCreated = "AiScanEndpointCreated",
   AiScanEndpointUpdated = "AiScanEndpointUpdated",
   AiScanEndpointDeleted = "AiScanEndpointDeleted",
+  AiScanEndpointKeyChanged = "AiScanEndpointKeyChanged",
   AiScanRecordDownloaded = "AiScanRecordDownloaded",
 }
 

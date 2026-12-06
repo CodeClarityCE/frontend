@@ -5,6 +5,7 @@ import {
 
 import type {
   AiScan,
+  AiScanCheckpoint,
   AiScanDetail,
   AiScanMode,
   FindingDetail,
@@ -60,6 +61,17 @@ export class AiScansRepository extends BaseRepository {
   ): Promise<AiScanDetail> {
     const response = await this.getRequest<{ data: AiScanDetail }>({
       url: this.buildUrl(`${this.base(options)}/${options.scanId}`),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** The scan's checkpoints, oldest first, with who answered each. */
+  async listCheckpoints(
+    options: ScanOptions & { scanId: string },
+  ): Promise<AiScanCheckpoint[]> {
+    const response = await this.getRequest<{ data: AiScanCheckpoint[] }>({
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/checkpoints`),
       ...this.handlers(options),
     });
     return response.data;

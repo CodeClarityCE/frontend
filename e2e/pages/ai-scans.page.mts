@@ -137,6 +137,44 @@ export function findingDetail(
   };
 }
 
+/** A checkpoint as the list endpoint returns it: answered by Mo Derator unless overridden. */
+export function checkpoint(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: "cp-2",
+    seq: 2,
+    kind: "triage",
+    status: "answered",
+    view: {
+      seq: 2,
+      kind: "triage",
+      items: [
+        {
+          id: "H1",
+          type: "hypothesis",
+          summary: "Admin route skips the role check",
+          suggestion: { action: "accept", rule: "picked" },
+        },
+        { id: "H2", type: "hypothesis", summary: "Login has no rate limit" },
+      ],
+      slices: [{ id: "S1", title: "HTTP server" }],
+      catalog: ["injection", "xss"],
+      progress: { hypothesesLeft: 2, pass: 0, passMax: 12 },
+    },
+    decision: {
+      kind: "triage",
+      accept: ["H1"],
+      reject: ["H2"],
+      marks: { H1: "suggested", H2: "typed" },
+    },
+    answered_by: { id: "user-1", name: "Mo Derator" },
+    answered_on: "2026-12-01T09:30:00.000Z",
+    created_on: "2026-12-01T09:20:00.000Z",
+    ...overrides,
+  };
+}
+
 function ok(data: unknown): Record<string, unknown> {
   return { status_code: 200, status: "success", data };
 }
@@ -147,6 +185,8 @@ export class AiScansPage extends ProjectPage {
   readonly findingRequests: string[] = [];
   readonly reviews: Record<string, unknown>[] = [];
   readonly created: Record<string, unknown>[] = [];
+  /** How often the list, the scan and its checkpoints were read. */
+  readonly reads = { list: 0, scan: 0, checkpoints: 0 };
 
   constructor(page: Page) {
     super(page);
@@ -156,8 +196,13 @@ export class AiScansPage extends ProjectPage {
   /** Signs in and answers the AI scan endpoints; `scans` null answers the list with 403. */
   async signInWithScans(
     options: {
+      /** A list of reads answers each poll with the next one, then keeps the last */
       scans?: Record<string, unknown>[] | null;
+      scanList?: Record<string, unknown>[][];
       scan?: Record<string, unknown>;
+      /** The scan page's reads in turn, the last one kept */
+      scanReads?: Record<string, unknown>[];
+      checkpoints?: Record<string, unknown>[];
       findings?: Record<string, unknown>[];
       hidden?: { refuted_unverified: number; reviewed: number };
       finding?: Record<string, unknown>;
@@ -185,6 +230,13 @@ export class AiScansPage extends ProjectPage {
           return route.fulfill({ status: 201, json: { id: "scan-new" } });
         }
         if (rest === "") {
+          this.reads.list++;
+          if (options.scanList) {
+            const list = options.scanList;
+            return route.fulfill({
+              json: ok(list[Math.min(this.reads.list, list.length) - 1]),
+            });
+          }
           return scans === null
             ? route.fulfill({
                 status: 403,
@@ -199,7 +251,16 @@ export class AiScansPage extends ProjectPage {
             : route.fulfill({ json: ok(scans) });
         }
         if (rest === `/${SCAN}`) {
-          return route.fulfill({ json: ok(options.scan ?? aiScanDetail()) });
+          this.reads.scan++;
+          const turns = options.scanReads;
+          const scan = turns
+            ? turns[Math.min(this.reads.scan, turns.length) - 1]
+            : options.scan;
+          return route.fulfill({ json: ok(scan ?? aiScanDetail()) });
+        }
+        if (rest === `/${SCAN}/checkpoints`) {
+          this.reads.checkpoints++;
+          return route.fulfill({ json: ok(options.checkpoints ?? []) });
         }
         if (rest === `/${SCAN}/findings`) {
           this.findingRequests.push(url.search);
@@ -255,6 +316,11 @@ export class AiScansPage extends ProjectPage {
   /** The findings table on the scan page. */
   get findings(): Locator {
     return this.page.getByRole("table", { name: "Findings" });
+  }
+
+  /** The Live tab's checkpoint timeline. */
+  get timeline(): Locator {
+    return this.page.getByRole("list", { name: "Checkpoint timeline" });
   }
 
   findingRow(key: string): Locator {

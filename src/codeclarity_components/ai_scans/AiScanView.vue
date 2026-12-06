@@ -17,12 +17,18 @@ import { formatShortDate } from "@/utils/dateUtils";
 import { saveBlob } from "@/utils/download";
 import { errorToast } from "@/utils/toasts";
 
-import { AI_SCAN_STATUS_LABELS, type AiScanDetail } from "./ai-scan.entity";
+import {
+  AI_SCAN_STATUS_LABELS,
+  type AiScanDetail,
+  isActiveScan,
+} from "./ai-scan.entity";
 import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
 import { AiScansRepository } from "./ai-scans.repository";
 import AiScanBanner from "./components/AiScanBanner.vue";
 import AiScanDetails from "./components/AiScanDetails.vue";
 import AiScanFindings from "./components/AiScanFindings.vue";
+import AiScanLive from "./components/AiScanLive.vue";
+import { useActivePolling } from "./use-active-polling";
 
 // One AI scan: its findings, live view and details.
 const props = defineProps<{ projectId: string; scanId: string }>();
@@ -80,6 +86,20 @@ async function load(): Promise<void> {
   }
 }
 watch([orgId, () => props.scanId], load, { immediate: true });
+
+// Rereads the scan every 5 seconds until it reaches a final state.
+async function refresh(): Promise<void> {
+  if (!orgId.value) return;
+  scan.value = await repository.getScan({
+    orgId: orgId.value,
+    projectId: props.projectId,
+    scanId: props.scanId,
+    handleBusinessErrors: true,
+  });
+}
+useActivePolling(refresh, () =>
+  scan.value ? isActiveScan(scan.value.status) : false,
+);
 
 async function exportSarif(): Promise<void> {
   if (!orgId.value || exporting.value) return;
@@ -166,10 +186,11 @@ async function exportSarif(): Promise<void> {
           />
         </TabsContent>
         <TabsContent value="live" class="pt-4">
-          <!-- The companion's live view (#521) fills this slot. -->
-          <p class="text-sm text-muted-foreground">
-            The live view of this scan is not available yet.
-          </p>
+          <AiScanLive
+            :org-id="orgId"
+            :project-id="props.projectId"
+            :scan="scan"
+          />
         </TabsContent>
         <TabsContent value="details" class="pt-4">
           <AiScanDetails :project-id="props.projectId" :scan="scan" />

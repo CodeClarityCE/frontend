@@ -46,7 +46,7 @@ test.describe("AI scans on the project page", () => {
     await expect(rows.first()).toContainText("2 findings");
     await expect(rows.first()).toContainText("1 new");
     await expect(rows.nth(1)).toContainText("Running");
-    await expect(rows.nth(1)).toContainText("triage");
+    await expect(rows.nth(1)).toContainText("Triage: picking the hypotheses");
     await expect(
       rows.first().getByRole("link", { name: /AI scan of Dec 1, 2026/ }),
     ).toHaveAttribute("href", "/project/proj-2/ai-scans/scan-1");
@@ -193,16 +193,6 @@ test.describe("AI scan page", () => {
     await expectNoAxeViolations(page);
     await expectPageSweep(page);
     await expectMainSnapshot(page, "ai-scan-details");
-  });
-
-  test("the Live tab is a placeholder slot", async ({ page }) => {
-    const scans = new AiScansPage(page);
-    await scans.signInWithScans();
-    await scans.gotoScan();
-    await page.getByRole("tab", { name: "Live" }).click();
-
-    await expect(page).toHaveURL(/tab=live/);
-    await expect(page.getByRole("tabpanel", { name: "Live" })).toBeVisible();
   });
 
   test("shows a failed scan's reason", async ({ page }) => {

@@ -33,4 +33,4 @@
       - listitem:
         - link /AI scan of Nov \d+, \d+/:
           - /url: /project/proj-2/ai-scans/scan-0
-        - text: "Running Step: triage 0 findings"
+        - text: "Running Triage: picking the hypotheses to iterate 0 findings"

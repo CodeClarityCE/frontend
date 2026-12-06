@@ -19,8 +19,10 @@ import {
   AiScanMode,
   isActiveScan,
 } from "./ai-scan.entity";
+import { currentStep } from "./ai-scan-live";
 import { AI_SCAN_STATUS_TONES } from "./ai-scan-status";
 import { AiScansRepository } from "./ai-scans.repository";
+import { useActivePolling } from "./use-active-polling";
 
 // The project's AI scans. While the organization has them off, earlier scans stay listed with no
 // start button; with none, only ADMINs see a pointer to organization settings.
@@ -64,6 +66,17 @@ async function load(): Promise<void> {
   }
 }
 watch(() => [props.orgId, props.projectId], load, { immediate: true });
+// A failed refresh keeps the last list; the next tick tries again.
+async function refresh(): Promise<void> {
+  scans.value = await repository.listScans({
+    orgId: props.orgId,
+    projectId: props.projectId,
+    handleBusinessErrors: true,
+  });
+}
+useActivePolling(refresh, () =>
+  (scans.value ?? []).some((scan) => isActiveScan(scan.status)),
+);
 
 async function start(): Promise<void> {
   if (starting.value) return;
@@ -156,8 +169,8 @@ function findingsText(scan: AiScan): string {
             isActiveScan(scan.status) && scan.status !== 'waiting_for_user'
           "
         />
-        <span v-if="scan.stage" class="text-sm text-muted-foreground">
-          Step: {{ scan.stage }}
+        <span v-if="currentStep(scan)" class="text-sm text-muted-foreground">
+          {{ currentStep(scan) }}
         </span>
         <span class="text-sm text-muted-foreground">
           {{ findingsText(scan) }}

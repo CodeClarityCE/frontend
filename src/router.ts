@@ -6,6 +6,8 @@ import {
   type RouteLocationNormalized,
 } from "vue-router";
 
+import AiScanFindingView from "@/codeclarity_components/ai_scans/AiScanFindingView.vue";
+import AiScanView from "@/codeclarity_components/ai_scans/AiScanView.vue";
 import AnalysesView from "@/codeclarity_components/analyses/AnalysesView.vue";
 import { AuthRepository } from "@/codeclarity_components/authentication/auth.repository";
 import type { AuthenticatedUser } from "@/codeclarity_components/authentication/authenticated_user.entity";
@@ -176,6 +178,19 @@ const router = createRouter({
       component: ProjectView as Component,
       props: true,
       meta: { pageQuery: ["update"] },
+    },
+    {
+      path: "/project/:projectId/ai-scans/:scanId",
+      name: "aiScan",
+      component: AiScanView as Component,
+      props: true,
+      meta: { pageQuery: ["show_refuted", "show_reviewed", "new_only"] },
+    },
+    {
+      path: "/project/:projectId/ai-scans/:scanId/findings/:findingKey",
+      name: "aiScanFinding",
+      component: AiScanFindingView as Component,
+      props: true,
     },
     {
       path: "/tickets/integrations/clickup/callback",

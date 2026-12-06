@@ -1,0 +1,50 @@
+- main:
+  - link "AI scan":
+    - /url: /project/proj-2/ai-scans/scan-1
+  - heading "F3 Order search builds SQL from the query string Preview" [level=1]
+  - button "Copy as issue"
+  - text: "/Estimated severity High Confidence high Verifier accepted SQL Injection \\(CWE-\\d+\\) A03: Injection New also F7, F9 ~ F11/"
+  - paragraph:
+    - link /src\/routes\/orders\.ts:\d+/:
+      - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L42
+  - paragraph: The q parameter reaches a raw query, so a crafted value changes the SQL.
+  - region "Source to sink":
+    - heading "Source to sink" [level=2]
+    - list "Source to sink":
+      - listitem:
+        - link /src\/routes\/orders\.ts:\d+/:
+          - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L30
+        - text: req.query.q is read
+      - listitem:
+        - link /src\/db\/orders\.ts:\d+/:
+          - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/db/orders.ts#L12
+        - text: joined into the SQL text
+  - region "Citations":
+    - heading "Citations" [level=2]
+    - figure /src\/db\/orders\.ts:\d+-\d+/:
+      - text: ""
+      - code: "/\\d+ export function search\\(q: string\\) \\{ \\d+ return db\\.query\\(`SELECT \\* FROM orders WHERE name = '\\$\\{q\\}'`\\);/"
+  - region "Verifier":
+    - heading "Verifier" [level=2]
+    - paragraph: The query string reaches the SQL text without escaping.
+    - paragraph: Tracing search() shows q is interpolated into the template literal and passed to db.query.
+  - region "How it was found":
+    - heading "How it was found" [level=2]
+    - term: Slice
+    - definition: S2 Orders API
+    - term: Hypothesis
+    - definition: H4 Search input reaches SQL (attack focus injection)
+    - term: Pass
+    - definition: Pass 1
+    - term: Verifier probe
+    - definition: V3
+  - region "Review":
+    - heading "Review" [level=2]
+    - paragraph: Currently Unreviewed
+    - text: Review state
+    - combobox "Review state":
+      - option "Unreviewed" [selected]
+      - option "Confirmed"
+      - option "False positive"
+      - option "Accepted risk"
+    - button "Save review"

@@ -1,0 +1,123 @@
+import {
+  type AuthRepoMethodGetRequestOptions,
+  BaseRepository,
+} from "@/utils/api/BaseRepository";
+
+import type {
+  AiScan,
+  AiScanDetail,
+  AiScanMode,
+  FindingDetail,
+  FindingFilters,
+  FindingList,
+  NewFindingReview,
+} from "./ai-scan.entity";
+
+type ScanOptions = AuthRepoMethodGetRequestOptions & {
+  orgId: string;
+  projectId: string;
+};
+
+/** AI scans of a project and their findings (preview). */
+export class AiScansRepository extends BaseRepository {
+  private base(options: ScanOptions): string {
+    return `/org/${options.orgId}/projects/${options.projectId}/ai_scans`;
+  }
+
+  private handlers(
+    options: AuthRepoMethodGetRequestOptions,
+  ): AuthRepoMethodGetRequestOptions {
+    return {
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    };
+  }
+
+  /** The project's scans, newest first. */
+  async listScans(options: ScanOptions): Promise<AiScan[]> {
+    const response = await this.getRequest<{ data: AiScan[] }>({
+      url: this.buildUrl(this.base(options)),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** Queues a scan; returns its id. */
+  async createScan(
+    options: ScanOptions & { mode: AiScanMode },
+  ): Promise<string> {
+    const response = await this.postRequest<{ id: string }, { mode: string }>({
+      data: { mode: options.mode },
+      url: this.buildUrl(this.base(options)),
+      ...this.handlers(options),
+    });
+    return response.id;
+  }
+
+  async getScan(
+    options: ScanOptions & { scanId: string },
+  ): Promise<AiScanDetail> {
+    const response = await this.getRequest<{ data: AiScanDetail }>({
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}`),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** The scan's findings the filters keep, with what each toggle would add. */
+  async listFindings(
+    options: ScanOptions & { scanId: string; filters: FindingFilters },
+  ): Promise<FindingList> {
+    const queryParams: Record<string, string> = {};
+    for (const [key, on] of Object.entries(options.filters)) {
+      if (on) queryParams[key] = "true";
+    }
+    const response = await this.getRequest<{ data: FindingList }>({
+      queryParams,
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/findings`),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** One finding by its key or id; a merged member answers with its root. */
+  async getFinding(
+    options: ScanOptions & { scanId: string; finding: string },
+  ): Promise<FindingDetail> {
+    const response = await this.getRequest<{ data: FindingDetail }>({
+      url: this.buildUrl(
+        `${this.base(options)}/${options.scanId}/findings/${options.finding}`,
+      ),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** Records a review of a finding. */
+  async reviewFinding(
+    options: ScanOptions & {
+      scanId: string;
+      finding: string;
+      data: NewFindingReview;
+    },
+  ): Promise<void> {
+    await this.postRequest<unknown, NewFindingReview>({
+      data: options.data,
+      url: this.buildUrl(
+        `${this.base(options)}/${options.scanId}/findings/${options.finding}/reviews`,
+      ),
+      ...this.handlers(options),
+    });
+  }
+
+  /** The scan's findings as a SARIF 2.1.0 file. */
+  async downloadSarif(
+    options: ScanOptions & { scanId: string },
+  ): Promise<Blob> {
+    return await this.getBlobRequest({
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/sarif`),
+      ...this.handlers(options),
+    });
+  }
+}

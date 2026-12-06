@@ -532,6 +532,41 @@ function capitalise(text: string): string {
                     </div>
                   </div>
                 </div>
+                <div
+                  v-else-if="notification.content_type === 'ai_scan_finished'"
+                  class="flex items-start justify-between"
+                >
+                  <div>
+                    <p class="font-semibold">{{ notification.title }}</p>
+                    <p>{{ notification.description }}</p>
+                    <RouterLink
+                      v-if="
+                        notification.content?.project_id &&
+                        notification.content?.ai_scan_id
+                      "
+                      :to="{
+                        name: 'aiScan',
+                        params: {
+                          projectId: notification.content.project_id,
+                          scanId: notification.content.ai_scan_id,
+                        },
+                      }"
+                      class="inline-flex items-center gap-1 text-sm font-medium text-foreground underline underline-offset-4 hover:text-brand-link-hover"
+                    >
+                      Open the AI scan
+                      <ArrowRight class="size-4" aria-hidden="true" />
+                    </RouterLink>
+                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    class="ml-4"
+                    @click="dismiss(notification.id)"
+                  >
+                    <X aria-hidden="true" />
+                    Dismiss
+                  </Button>
+                </div>
                 <div v-else class="flex items-start justify-between">
                   <div>
                     <p class="font-semibold">{{ notification.title }}</p>

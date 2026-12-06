@@ -1,0 +1,258 @@
+import { type Locator, type Page } from "@playwright/test";
+
+import { ProjectPage } from "./project.page.mjs";
+import { signInAs } from "./shell.page.mjs";
+
+const ORG = "org-123";
+const PROJECT = "proj-2";
+const SCAN = "scan-1";
+const BASE = `/api/org/${ORG}/projects/${PROJECT}/ai_scans`;
+
+/** An AI scan as the list and read endpoints return it. */
+export function aiScan(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: SCAN,
+    mode: "companion",
+    status: "finished",
+    stage: null,
+    source_commit: "4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e",
+    progress: null,
+    failure_reason: null,
+    created_on: "2026-12-01T09:00:00.000Z",
+    started_on: "2026-12-01T09:01:00.000Z",
+    ended_on: "2026-12-01T13:30:00.000Z",
+    finding_count: 2,
+    new_finding_count: 1,
+    ...overrides,
+  };
+}
+
+/** The scan page's read: the list fields plus commits and links. */
+export function aiScanDetail(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...aiScan(),
+    analysis_id: "analysis-7",
+    latest_analysis_commit: "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
+    link_base:
+      "https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/",
+    ...overrides,
+  };
+}
+
+/** One finding row as the findings list returns it. */
+export function findingRow(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: "finding-3",
+    key: "F3",
+    also: ["F7", "F9"],
+    summary: "Order search builds SQL from the query string",
+    severity: "high",
+    confidence: "high",
+    cwe: "CWE-89",
+    weakness: "SQL Injection",
+    owasp: "A03: Injection",
+    file: "src/routes/orders.ts",
+    line: 42,
+    verdict: "accepted",
+    unverified: false,
+    citation_flags: [],
+    overlap: [{ key: "F11", by: "model" }],
+    review_state: "unreviewed",
+    review_expires_on: null,
+    carried_from_scan_on: null,
+    is_new: true,
+    ...overrides,
+  };
+}
+
+const sampleFindings = [
+  findingRow(),
+  findingRow({
+    id: "finding-5",
+    key: "F5",
+    also: [],
+    summary: "Download path joins a user file name without a check",
+    severity: "medium",
+    confidence: "medium",
+    cwe: "CWE-22",
+    weakness: "Path Traversal",
+    owasp: "A01: Broken Access Control",
+    file: "src/routes/files.ts",
+    line: 18,
+    overlap: [],
+    review_state: "confirmed",
+    carried_from_scan_on: "2026-11-20T09:00:00.000Z",
+    is_new: false,
+    citation_flags: ["Citation 2: quoted lines not found"],
+  }),
+];
+
+/** The finding page's read of F3. */
+export function findingDetail(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...findingRow(),
+    explanation:
+      "The q parameter reaches a raw query, so a crafted value changes the SQL.",
+    source_to_sink: [
+      { file: "src/routes/orders.ts", line: 30, note: "req.query.q is read" },
+      { file: "src/db/orders.ts", line: 12, note: "joined into the SQL text" },
+    ],
+    citations: [
+      {
+        file: "src/db/orders.ts",
+        start_line: 11,
+        end_line: 12,
+        lines: [
+          "export function search(q: string) {",
+          "  return db.query(`SELECT * FROM orders WHERE name = '${q}'`);",
+        ],
+        flag: null,
+      },
+    ],
+    verifier: {
+      summary: "The query string reaches the SQL text without escaping.",
+      reason:
+        "Tracing search() shows q is interpolated into the template literal and passed to db.query.",
+    },
+    how_found: {
+      slice: { key: "S2", title: "Orders API" },
+      hypothesis: {
+        key: "H4",
+        summary: "Search input reaches SQL",
+        focus: "injection",
+      },
+      pass: 1,
+      verifier: "V3",
+    },
+    reviews: [],
+    ...overrides,
+  };
+}
+
+function ok(data: unknown): Record<string, unknown> {
+  return { status_code: 200, status: "success", data };
+}
+
+/** The project page and AI scan pages, with the AI scan endpoints answered from fixtures. */
+export class AiScansPage extends ProjectPage {
+  readonly section: Locator;
+  readonly findingRequests: string[] = [];
+  readonly reviews: Record<string, unknown>[] = [];
+  readonly created: Record<string, unknown>[] = [];
+
+  constructor(page: Page) {
+    super(page);
+    this.section = page.getByRole("region", { name: "AI scans" });
+  }
+
+  /** Signs in and answers the AI scan endpoints; `scans` null answers the list with 403. */
+  async signInWithScans(
+    options: {
+      scans?: Record<string, unknown>[] | null;
+      scan?: Record<string, unknown>;
+      findings?: Record<string, unknown>[];
+      hidden?: { refuted_unverified: number; reviewed: number };
+      finding?: Record<string, unknown>;
+      reviewError?: Record<string, unknown>;
+      role?: number;
+    } = {},
+  ): Promise<void> {
+    await this.signIn();
+    if (options.role !== undefined) await signInAs(this.page, options.role);
+    const scans = options.scans === undefined ? [aiScan()] : options.scans;
+    const findings = options.findings ?? sampleFindings;
+    const finding = options.finding ?? findingDetail();
+    await this.page.route(
+      (url) => url.pathname.startsWith(BASE),
+      async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const rest = url.pathname.slice(BASE.length);
+        if (rest === "" && request.method() === "POST") {
+          this.created.push(request.postDataJSON() as Record<string, unknown>);
+          return route.fulfill({ status: 201, json: { id: "scan-new" } });
+        }
+        if (rest === "") {
+          return scans === null
+            ? route.fulfill({
+                status: 403,
+                json: {
+                  status_code: 403,
+                  status: "failure",
+                  error_code: "AiScansNotEnabled",
+                  error_message: "AI scans are not enabled on this instance.",
+                },
+              })
+            : route.fulfill({ json: ok(scans) });
+        }
+        if (rest === `/${SCAN}`) {
+          return route.fulfill({ json: ok(options.scan ?? aiScanDetail()) });
+        }
+        if (rest === `/${SCAN}/findings`) {
+          this.findingRequests.push(url.search);
+          const newOnly = url.searchParams.get("new_only") === "true";
+          return route.fulfill({
+            json: ok({
+              findings: newOnly
+                ? findings.filter((f) => f["is_new"] === true)
+                : findings,
+              hidden: options.hidden ?? { refuted_unverified: 3, reviewed: 1 },
+              new_count: findings.filter((f) => f["is_new"] === true).length,
+            }),
+          });
+        }
+        if (rest === `/${SCAN}/sarif`) {
+          return route.fulfill({
+            json: { version: "2.1.0", runs: [] },
+            headers: {
+              "content-disposition": 'attachment; filename="ai-scan.sarif"',
+            },
+          });
+        }
+        if (rest.endsWith("/reviews") && request.method() === "POST") {
+          if (options.reviewError) {
+            return route.fulfill({
+              status: Number(options.reviewError["status_code"] ?? 400),
+              json: options.reviewError,
+            });
+          }
+          this.reviews.push(request.postDataJSON() as Record<string, unknown>);
+          return route.fulfill({ status: 201, json: { id: "review-new" } });
+        }
+        if (/^\/scan-1\/findings\/[^/]+$/.test(rest)) {
+          return route.fulfill({ json: ok(finding) });
+        }
+        return route.fulfill({ status: 404, json: { status: "failure" } });
+      },
+    );
+  }
+
+  async gotoScan(query = ""): Promise<void> {
+    await this.updates.shell.goto(
+      `/project/${PROJECT}/ai-scans/${SCAN}${query}`,
+    );
+  }
+
+  async gotoFinding(key = "F3"): Promise<void> {
+    await this.updates.shell.goto(
+      `/project/${PROJECT}/ai-scans/${SCAN}/findings/${key}`,
+    );
+  }
+
+  /** The findings table on the scan page. */
+  get findings(): Locator {
+    return this.page.getByRole("table", { name: "Findings" });
+  }
+
+  findingRow(key: string): Locator {
+    return this.findings.getByRole("row").filter({ hasText: key });
+  }
+}

@@ -146,28 +146,41 @@ const shownRows = computed(() =>
   ]),
 );
 
-type Column = "exposure" | "entryPoints" | "severity" | "confidence";
-type MoreColumn = "verdict" | "overlap" | "location";
-const COLUMNS: Record<CheckpointKind, (Column | MoreColumn)[]> = {
-  recon: ["exposure", "entryPoints"],
+type Column = "exposure" | "severity" | "confidence" | "verdict" | "overlap";
+const COLUMNS: Record<CheckpointKind, Column[]> = {
+  recon: ["exposure"],
   triage: ["severity", "confidence", "overlap"],
-  iteration: ["severity", "confidence", "overlap", "location"],
-  findings: ["severity", "confidence", "verdict", "overlap", "location"],
+  iteration: ["severity", "confidence", "overlap"],
+  findings: ["severity", "confidence", "verdict", "overlap"],
 };
-const COLUMN_LABELS: Record<Column | MoreColumn, string> = {
+const COLUMN_LABELS: Record<Column, string> = {
   exposure: "Exposure",
-  entryPoints: "Entry points",
   severity: "Severity (estimated)",
   confidence: "Confidence",
   verdict: "Verifier",
   overlap: "Overlap",
-  location: "Location",
+};
+// Who can reach a slice, in words.
+const EXPOSURE_LABELS: Record<string, string> = {
+  "network-public": "Public",
+  "network-login": "Signed-in users",
+  internal: "Internal",
+  "library-input": "Library input",
 };
 const columns = computed(() => COLUMNS[view.value.kind]);
 
-function cell(item: Item, column: Column | MoreColumn): string {
+function cell(item: Item, column: Column): string {
   if (column === "overlap") return (item.overlap ?? []).join(", ");
-  return item[column] ?? "";
+  const value = item[column] ?? "";
+  return column === "exposure" ? (EXPOSURE_LABELS[value] ?? value) : value;
+}
+
+// The path under a summary, split after each slash so it wraps between folders.
+// A gap's summary already names its file.
+function pathParts(item: Item): string[] {
+  if (item.type === "gap") return [];
+  const path = item.location ?? item.entryPoints ?? "";
+  return path === "" ? [] : path.split(/(?<=\/)/);
 }
 
 const idText = (item: Item): string =>
@@ -181,7 +194,7 @@ const hasWhy = (item: Item): boolean =>
 // What applying does, per checkpoint kind.
 const HEADERS: Record<Exclude<CheckpointKind, "iteration">, string> = {
   recon:
-    "Recon checkpoint. Applying keeps the slices you keep, then triage starts.",
+    "Recon checkpoint. The scan will look for vulnerabilities in the slices you keep.",
   triage:
     "Triage checkpoint. Applying sends the accepted hypotheses to iteration; the scan picks among the rest by its rules.",
   findings:
@@ -195,6 +208,22 @@ const header = computed(() => {
     : "";
   return `Iteration checkpoint${pass} on ${v.hypothesis ?? ""}. Applying continues, stops or redirects this hypothesis.`;
 });
+
+// What each id letter stands for, for the item types on this checkpoint.
+const ID_MEANINGS: [type: string, meaning: string][] = [
+  ["slice", "Each slice (S) is a part of your code the scan examines."],
+  [
+    "hypothesis",
+    "Each hypothesis (H) is a suspected vulnerability in one slice.",
+  ],
+  ["finding", "Each finding (F) is a vulnerability the scan reports."],
+  ["gap", "Coverage gaps (C) are files no slice includes."],
+];
+const idMeanings = computed(() =>
+  ID_MEANINGS.filter(([type]) => view.value.items.some((i) => i.type === type))
+    .map(([, meaning]) => meaning)
+    .join(" "),
+);
 
 const applying = ref(false);
 async function apply(): Promise<void> {
@@ -251,112 +280,151 @@ const rowKey = (r: AnswerRow): string => r.item.id;
 <template>
   <div class="flex flex-col gap-3">
     <p class="text-sm">{{ header }}</p>
+    <p v-if="idMeanings" class="text-sm text-muted-foreground">
+      {{ idMeanings }}
+    </p>
     <p v-if="!props.canAnswer" class="text-sm text-muted-foreground">
       A moderator or admin of the organization can answer it.
     </p>
 
-    <Table>
-      <TableCaption class="sr-only">
-        Items of the {{ view.kind }} checkpoint
-      </TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Id</TableHead>
-          <TableHead>Summary</TableHead>
-          <TableHead v-for="c in columns" :key="c">
-            {{ COLUMN_LABELS[c] }}
-          </TableHead>
-          <TableHead>Decision</TableHead>
-          <TableHead><span class="sr-only">Why</span></TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        <TableRow
-          v-for="{ row, duplicate } in shownRows"
-          :key="rowKey(row)"
-          :class="duplicate ? 'bg-muted/40' : undefined"
-        >
-          <TableCell class="whitespace-nowrap font-mono">
-            <span :class="duplicate ? 'pl-4' : undefined">{{
-              idText(row.item)
-            }}</span>
-          </TableCell>
-          <TableCell class="min-w-64">
-            <span>{{ row.item.summary || "(no summary)" }}</span>
-            <Button
-              v-if="
-                props.canAnswer &&
-                takesNote(row.item) &&
-                !openNotes.has(row.item.id)
-              "
-              variant="link"
-              size="sm"
-              class="h-auto px-2 py-0"
-              :aria-label="`Add a note on ${row.item.id}`"
-              @click="openNote(row.item.id)"
-            >
-              note
-            </Button>
-            <Button
-              v-if="row.duplicates.length > 0"
-              variant="link"
-              size="sm"
-              class="h-auto px-2 py-0"
-              :aria-expanded="unfolded.has(row.item.id)"
-              @click="toggleFold(row.item.id)"
-            >
-              +{{ row.duplicates.length }} duplicates
-            </Button>
-            <Textarea
-              v-if="openNotes.has(row.item.id)"
-              v-model="notes[row.item.id]"
-              :aria-label="`Guidance note on ${row.item.id}`"
-              placeholder="Later probes on this item get the note"
-              rows="2"
-              class="mt-1 text-sm"
-            />
-          </TableCell>
-          <TableCell v-for="c in columns" :key="c" class="break-all">
-            {{ cell(row.item, c) }}
-          </TableCell>
-          <TableCell>
-            <div v-if="row.options.length > 0" class="flex flex-col gap-1">
-              <NativeSelect
-                v-if="props.canAnswer"
-                v-model="choices[row.item.id]"
-                :aria-label="`Decision for ${row.item.id}`"
-                class="h-8 py-0 text-sm"
-              >
-                <NativeSelectOption
-                  v-for="o in row.options"
-                  :key="o.value"
-                  :value="o.value"
-                >
-                  {{ o.label }}
-                </NativeSelectOption>
-              </NativeSelect>
-              <span v-else>{{
-                row.options.find((o) => o.value === choices[row.item.id])?.label
+    <!-- Too narrow for columns, each row stacks: summary, then details, then the decision. -->
+    <div class="@container">
+      <Table class="@max-3xl:block">
+        <TableCaption class="sr-only">
+          Items of the {{ view.kind }} checkpoint
+        </TableCaption>
+        <TableHeader class="@max-3xl:sr-only">
+          <TableRow>
+            <TableHead>Id</TableHead>
+            <TableHead>Summary</TableHead>
+            <TableHead v-for="c in columns" :key="c">
+              {{ COLUMN_LABELS[c] }}
+            </TableHead>
+            <TableHead>Decision</TableHead>
+            <TableHead><span class="sr-only">Why</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody class="@max-3xl:block">
+          <TableRow
+            v-for="{ row, duplicate } in shownRows"
+            :key="rowKey(row)"
+            class="@max-3xl:grid @max-3xl:grid-cols-[auto_1fr_auto] @max-3xl:py-2"
+            :class="duplicate ? 'bg-muted/40' : undefined"
+          >
+            <TableCell class="whitespace-nowrap py-3 align-top font-mono">
+              <span :class="duplicate ? 'pl-4' : undefined">{{
+                idText(row.item)
               }}</span>
-              <span v-if="row.caption" class="text-xs text-muted-foreground">
-                Suggested: {{ row.caption }}
-              </span>
-            </div>
-          </TableCell>
-          <TableCell>
-            <Button
-              v-if="hasWhy(row.item)"
-              variant="ghost"
-              size="sm"
-              :aria-label="`Why ${row.item.id}`"
-              @click="openWhy(row.item)"
+            </TableCell>
+            <TableCell class="w-full py-3 align-top @max-3xl:col-span-2">
+              <span class="wrap-anywhere text-foreground-strong">{{
+                row.item.summary || "(no summary)"
+              }}</span>
+              <div class="flex flex-wrap items-baseline gap-x-3">
+                <span
+                  v-if="pathParts(row.item).length > 0"
+                  class="wrap-anywhere font-mono text-xs text-muted-foreground"
+                >
+                  <template v-for="(part, i) in pathParts(row.item)" :key="i"
+                    >{{ part }}<wbr
+                  /></template>
+                </span>
+                <Button
+                  v-if="
+                    props.canAnswer &&
+                    takesNote(row.item) &&
+                    !openNotes.has(row.item.id)
+                  "
+                  variant="link"
+                  size="sm"
+                  class="h-auto px-0 py-0"
+                  :aria-label="`Add a note on ${row.item.id}`"
+                  @click="openNote(row.item.id)"
+                >
+                  note
+                </Button>
+                <Button
+                  v-if="row.duplicates.length > 0"
+                  variant="link"
+                  size="sm"
+                  class="h-auto px-0 py-0"
+                  :aria-expanded="unfolded.has(row.item.id)"
+                  @click="toggleFold(row.item.id)"
+                >
+                  +{{ row.duplicates.length }} duplicates
+                </Button>
+              </div>
+              <Textarea
+                v-if="openNotes.has(row.item.id)"
+                v-model="notes[row.item.id]"
+                :aria-label="`Guidance note on ${row.item.id}`"
+                placeholder="Later probes on this item get the note"
+                rows="2"
+                class="mt-1 text-sm"
+              />
+            </TableCell>
+            <TableCell
+              v-for="c in columns"
+              :key="c"
+              class="whitespace-nowrap py-3 align-top @max-3xl:col-span-2 @max-3xl:col-start-2 @max-3xl:py-0.5"
+              :class="cell(row.item, c) === '' ? '@max-3xl:hidden' : undefined"
             >
-              why
-            </Button>
-          </TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+              <span class="text-muted-foreground @3xl:hidden" aria-hidden="true"
+                >{{ COLUMN_LABELS[c] }}:
+              </span>
+              {{ cell(row.item, c) }}
+            </TableCell>
+            <TableCell class="align-top @max-3xl:col-start-2">
+              <div
+                v-if="row.options.length > 0"
+                class="flex w-max max-w-56 flex-col gap-1"
+              >
+                <NativeSelect
+                  v-if="props.canAnswer"
+                  v-model="choices[row.item.id]"
+                  :aria-label="`Decision for ${row.item.id}`"
+                  wrapper-class="w-full min-w-28"
+                  class="h-8 text-sm"
+                >
+                  <NativeSelectOption
+                    v-for="o in row.options"
+                    :key="o.value"
+                    :value="o.value"
+                  >
+                    {{ o.label }}
+                  </NativeSelectOption>
+                </NativeSelect>
+                <span v-else>{{
+                  row.options.find((o) => o.value === choices[row.item.id])
+                    ?.label
+                }}</span>
+                <span v-if="row.caption" class="text-xs text-muted-foreground">
+                  Suggested: {{ row.caption }}
+                </span>
+              </div>
+              <span v-else class="whitespace-nowrap text-muted-foreground">
+                {{
+                  row.item.type === "gap"
+                    ? "Not in any slice"
+                    : "Nothing to decide"
+                }}
+              </span>
+            </TableCell>
+            <TableCell class="align-top">
+              <Button
+                v-if="hasWhy(row.item)"
+                variant="ghost"
+                size="sm"
+                :aria-label="`Why ${row.item.id}`"
+                @click="openWhy(row.item)"
+              >
+                why
+              </Button>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
 
     <nav
       v-if="pageCount > 1"
@@ -422,7 +490,8 @@ const rowKey = (r: AnswerRow): string => r.item.id;
       v-if="props.canAnswer"
       class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-card border bg-background p-3 shadow-card"
     >
-      <AiScanProgressLine :scan="props.scan" />
+      <!-- A phone has no room for it here; the same line is at the top of the tab. -->
+      <AiScanProgressLine :scan="props.scan" class="max-sm:hidden" />
       <div class="flex items-center gap-3">
         <span class="text-sm text-muted-foreground">
           <Kbd>Enter</Kbd> applies

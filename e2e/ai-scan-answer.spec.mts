@@ -338,6 +338,73 @@ test.describe("Answering a checkpoint", () => {
     });
   });
 
+  for (const width of [1280, 1024, 390]) {
+    test(`a recon checkpoint is readable at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const path =
+        "src/codeclarity_modules/vulnerability_instances/organization-vulnerabilities.controller.ts";
+      const recon = checkpoint({
+        id: "cp-1",
+        kind: "recon",
+        status: "waiting",
+        decision: null,
+        answered_by: null,
+        answered_on: null,
+        view: {
+          ...(checkpoint()["view"] as object),
+          kind: "recon",
+          items: [
+            {
+              id: "C1",
+              type: "gap",
+              summary: "route in test/fixtures.ts is in no slice",
+              entryPoints: "test/fixtures.ts",
+            },
+            {
+              id: "S1",
+              type: "slice",
+              summary: "Members filter vulnerabilities through hand-built SQL.",
+              exposure: "network-login",
+              entryPoints: `${path} +9 more`,
+              why: { explanation: "ranked 1 of 1" },
+            },
+          ],
+        },
+      });
+      const scans = await openWaiting(page, {
+        scan: waitingScan("recon"),
+        checkpoints: [recon],
+      });
+      const rows = scans.answerTable.getByRole("row");
+      // The slice to decide on comes before the coverage gap.
+      await expect(rows.nth(1)).toContainText("Signed-in users");
+      await expect(rows.nth(1)).toContainText(`${path} +9 more`);
+      await expect(rows.nth(2)).toContainText("Not in any slice");
+      await expect(
+        page.getByText(
+          "Each slice (S) is a part of your code the scan examines. Coverage gaps (C) are files no slice includes.",
+        ),
+      ).toBeVisible();
+
+      // The decision shows in full, and nothing needs sideways scrolling.
+      const decision = rows
+        .nth(1)
+        .getByRole("combobox", { name: "Decision for S1" });
+      await decision.scrollIntoViewIfNeeded();
+      await expect(decision).toBeInViewport({ ratio: 1 });
+      const box = (await decision.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(96);
+      await expect(
+        rows.nth(1).getByRole("button", { name: "Why S1" }),
+      ).toBeInViewport({ ratio: 1 });
+      const hidden = await scans.answerTable.evaluate(
+        (t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth,
+      );
+      expect(hidden).toBe(0);
+      await expectNoAxeViolations(page);
+    });
+  }
+
   test("a USER sees the waiting checkpoint but cannot answer it", async ({
     page,
   }) => {

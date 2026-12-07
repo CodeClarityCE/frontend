@@ -249,7 +249,7 @@ function originalOf(item: Item, shown: Set<string>): string | null {
   return null;
 }
 
-/** The checkpoint's rows, sorted, with rule duplicates folded under their original. */
+/** The checkpoint's rows, those to decide on first, with rule duplicates folded under their original. */
 export function answerRows(view: View): AnswerRow[] {
   const toRow = (item: Item): AnswerRow => {
     const options = isDecidable(view, item)
@@ -262,7 +262,11 @@ export function answerRows(view: View): AnswerRow[] {
       duplicates: [],
     };
   };
-  const sorted = [...view.items].sort(byAttention);
+  const sorted = [...view.items].sort(
+    (a, b) =>
+      Number(!isDecidable(view, a)) - Number(!isDecidable(view, b)) ||
+      byAttention(a, b),
+  );
   const shown = new Set(view.items.map((i) => i.id));
   const originals = new Map<string, string>();
   for (const item of sorted) {

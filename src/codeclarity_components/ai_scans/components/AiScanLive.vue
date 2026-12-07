@@ -144,9 +144,8 @@ const decisionLine = (d: TimelineDecision): string => {
       >
         Waiting for an answer
       </h3>
-      <p class="text-sm">
-        {{ timelineEntry(waiting, props.scan.mode).title }}, since
-        {{ formatShortDate(waiting.created_on, { time: true }) }}.
+      <p class="text-sm text-muted-foreground">
+        Since {{ formatShortDate(waiting.created_on, { time: true }) }}.
       </p>
       <CheckpointAnswer
         :key="waiting.id"

@@ -335,6 +335,21 @@ describe("answerRows", () => {
     expect(rows.map((r) => r.item.id)).toEqual(["F4", "F3", "F2", "F1"]);
   });
 
+  it("puts items with nothing to decide last", () => {
+    const rows = answerRows(
+      view("recon", [
+        {
+          id: "C1",
+          type: "gap",
+          summary: "route is in no slice",
+          severity: "high",
+        },
+        { id: "S1", type: "slice", summary: "HTTP server" },
+      ]),
+    );
+    expect(rows.map((r) => r.item.id)).toEqual(["S1", "C1"]);
+  });
+
   it("folds rule duplicates under their original", () => {
     const rows = answerRows(triage);
     expect(rows.map((r) => r.item.id)).toEqual(["H1"]);

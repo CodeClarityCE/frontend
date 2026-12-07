@@ -75,6 +75,9 @@ const related = computed(() => {
         <slot name="action" />
       </div>
     </div>
+    <div v-if="$slots['decision']" class="mt-3 pl-5 @2xl:ml-34">
+      <slot name="decision" />
+    </div>
     <div v-if="open" class="mt-3 flex flex-col gap-3 pl-5 text-sm @2xl:ml-34">
       <p v-if="explanation" class="max-w-prose leading-relaxed wrap-anywhere">
         {{ explanation }}

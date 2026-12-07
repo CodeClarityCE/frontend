@@ -51,10 +51,7 @@ function choose(item: string, action: unknown): void {
 
 <template>
   <div class="@container flex flex-col gap-4">
-    <div
-      v-if="items.current"
-      class="flex flex-col gap-4 rounded-card border p-3"
-    >
+    <div v-if="items.current" class="rounded-card border p-3">
       <CheckpointItem
         :view="props.view"
         :item="items.current"
@@ -63,25 +60,26 @@ function choose(item: string, action: unknown): void {
         :note="notes[items.current.id] ?? ''"
         @update:open="(v) => setOpen(items.current!.id, v)"
         @update:note="(t) => setNote(items.current!.id, t)"
-      />
-      <RadioGroup
-        v-if="props.canAnswer"
-        :model-value="choices[items.current.id] ?? ''"
-        :aria-label="`Decision for ${items.current.id}`"
-        class="border-t pt-3"
-        @update:model-value="(v) => choose(items.current!.id, v)"
       >
-        <div
-          v-for="o in ITERATION_OPTIONS"
-          :key="o.value"
-          class="flex items-center gap-2"
-        >
-          <RadioGroupItem :id="`${id}-${o.value}`" :value="o.value" />
-          <Label :for="`${id}-${o.value}`" class="font-normal">{{
-            o.label
-          }}</Label>
-        </div>
-      </RadioGroup>
+        <template v-if="props.canAnswer" #decision>
+          <RadioGroup
+            :model-value="choices[items.current.id] ?? ''"
+            :aria-label="`Decision for ${items.current.id}`"
+            @update:model-value="(v) => choose(items.current!.id, v)"
+          >
+            <div
+              v-for="o in ITERATION_OPTIONS"
+              :key="o.value"
+              class="flex items-center gap-2"
+            >
+              <RadioGroupItem :id="`${id}-${o.value}`" :value="o.value" />
+              <Label :for="`${id}-${o.value}`" class="font-normal">{{
+                o.label
+              }}</Label>
+            </div>
+          </RadioGroup>
+        </template>
+      </CheckpointItem>
     </div>
 
     <section

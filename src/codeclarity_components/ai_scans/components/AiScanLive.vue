@@ -234,7 +234,7 @@ const decisionLine = (d: TimelineDecision): string => {
             <button
               v-if="entry.counts"
               type="button"
-              class="flex items-center gap-1 text-left text-sm hover:underline"
+              class="flex items-baseline gap-1 text-left text-sm hover:underline"
               :aria-expanded="opened[cp.id] ?? false"
               :aria-label="`${entry.title}: ${entry.counts}`"
               @click="opened[cp.id] = !opened[cp.id]"

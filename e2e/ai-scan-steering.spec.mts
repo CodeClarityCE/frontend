@@ -199,6 +199,10 @@ test.describe("Steering a checkpoint with free text", () => {
   test("fits a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, iteration, "iteration");
+    // The choices come before the reasoning, however long it is.
+    const choices = await page.getByRole("radiogroup").boundingBox();
+    const why = await page.getByText("The reset route").boundingBox();
+    expect(choices!.y).toBeLessThan(why!.y);
     await page.getByRole("button", { name: "Up next (1)" }).click();
     await expect(page.getByText("Login has no rate limit")).toBeVisible();
     const overflow = await page.evaluate(

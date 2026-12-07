@@ -4,6 +4,8 @@ import { TriangleAlert } from "@lucide/vue";
 import type { FindingDetail } from "../ai-scan.entity";
 import { locationText, locationUrl } from "../finding-display";
 
+import ExplanationText from "./ExplanationText.vue";
+
 // A finding's explanation, source to sink and citations: on the finding page and in a checkpoint's why sheet.
 const props = defineProps<{
   explanation: string | null;
@@ -20,9 +22,7 @@ function link(file: string, line: number | null): string | null {
 </script>
 
 <template>
-  <p v-if="props.explanation" class="text-sm leading-relaxed">
-    {{ props.explanation }}
-  </p>
+  <ExplanationText v-if="props.explanation" :text="props.explanation" />
 
   <section
     v-if="props.sourceToSink.length > 0"

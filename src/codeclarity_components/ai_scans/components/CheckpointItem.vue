@@ -10,6 +10,8 @@ import type { AiScanCheckpoint } from "../ai-scan.entity";
 import { sliceTitleOf, whyEvidence } from "../checkpoint-answer";
 import { aiFindingSeverity } from "../finding-display";
 
+import ExplanationText from "./ExplanationText.vue";
+
 type View = AiScanCheckpoint["view"];
 
 // One checkpoint item: severity, summary and slice, with its reasoning and note opened in place.
@@ -79,9 +81,7 @@ const related = computed(() => {
       <slot name="decision" />
     </div>
     <div v-if="open" class="mt-3 flex flex-col gap-3 pl-5 text-sm @2xl:ml-34">
-      <p v-if="explanation" class="max-w-prose leading-relaxed wrap-anywhere">
-        {{ explanation }}
-      </p>
+      <ExplanationText v-if="explanation" :text="explanation" />
       <p v-if="props.item.focus" class="text-muted-foreground">
         Attack type {{ props.item.focus
         }}<template v-if="props.item.confidence"

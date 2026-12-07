@@ -16,6 +16,7 @@ import {
   type AiScanDetail,
   AiScanMode,
 } from "../ai-scan.entity";
+import { consentBy } from "../ai-scan-endpoint.entity";
 import { costText } from "../ai-scan-live";
 import { AiScansRepository } from "../ai-scans.repository";
 
@@ -112,8 +113,7 @@ const when = (date: string | null): string =>
     <template v-if="props.scan.consent">
       <dt class="text-muted-foreground">Consent</dt>
       <dd>
-        Consent by {{ props.scan.consent.given_by ?? "a former member" }} on
-        {{ formatShortDate(props.scan.consent.given_on) }}
+        {{ consentBy(props.scan.consent) }}
         <code
           class="ml-1 text-xs text-muted-foreground"
           :title="`Consent id ${props.scan.consent.id}, as in the scan record`"

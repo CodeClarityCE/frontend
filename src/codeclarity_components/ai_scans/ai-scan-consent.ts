@@ -1,18 +1,24 @@
-import { formatShortDate } from "@/utils/dateUtils";
-
 import {
   AiScanConsentState,
   type AiScanEndpoint,
   type AiScanEndpointFields,
-  AiScanEndpointKind,
   AiScanEndpointStatus,
+  consentBy,
+  isHosted,
 } from "./ai-scan-endpoint.entity";
 
-/** Where Anthropic endpoints send requests unless another base URL was saved. */
-export const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
+// What each consent state says, in the start dialog and on the card.
+const CONSENT_PROBLEM: Record<AiScanConsentState, string | null> = {
+  [AiScanConsentState.GIVEN]: null,
+  [AiScanConsentState.WITHDRAWN]: "consent withdrawn",
+  [AiScanConsentState.NEEDS_RENEWAL]: "consent needs renewing",
+  [AiScanConsentState.MISSING]: "no consent given",
+};
 
-const isHosted = (e: { kind: AiScanEndpointKind }): boolean =>
-  e.kind === AiScanEndpointKind.ANTHROPIC;
+const problemOf = (e: AiScanEndpoint): string | null =>
+  CONSENT_PROBLEM[e.consent_state ?? AiScanConsentState.MISSING];
+
+const capitalized = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 
 /** The start dialog's line saying where the project's code goes. */
 export function destinationNotice(e: AiScanEndpoint): string {
@@ -20,7 +26,7 @@ export function destinationNotice(e: AiScanEndpoint): string {
   const base = `Code from this project will be sent to Anthropic (${e.model}).`;
   const c = e.consent;
   if (e.consent_state !== AiScanConsentState.GIVEN || !c) return base;
-  return `${base} Consent given by ${c.given_by ?? "a former member"} on ${formatShortDate(c.given_on)}.`;
+  return `${base} ${consentBy(c)}.`;
 }
 
 /** Why the start dialog disables an endpoint, or null when scans may start on it. */
@@ -33,35 +39,17 @@ export function blockedReason(
   }
   if (!isHosted(e)) return null;
   if (!hostedAllowed) return "not allowed for this project";
-  switch (e.consent_state) {
-    case AiScanConsentState.GIVEN:
-      return null;
-    case AiScanConsentState.WITHDRAWN:
-      return "consent withdrawn";
-    case AiScanConsentState.NEEDS_RENEWAL:
-      return "consent needs renewing";
-    default:
-      return "no consent given";
-  }
+  return problemOf(e);
 }
 
 /** The settings card's consent line for a hosted endpoint; null for a local one. */
 export function consentLine(e: AiScanEndpoint): string | null {
   if (!isHosted(e)) return null;
+  const problem = problemOf(e);
+  if (problem) return capitalized(problem);
   const c = e.consent;
-  switch (e.consent_state) {
-    case AiScanConsentState.WITHDRAWN:
-      return "Consent withdrawn";
-    case AiScanConsentState.NEEDS_RENEWAL:
-      return "Consent needs renewing";
-    case AiScanConsentState.GIVEN:
-      if (c) {
-        return `Consent by ${c.given_by ?? "a former member"} on ${formatShortDate(c.given_on)} (text version ${c.text_version}, ${c.text_hash.slice(0, 8)})`;
-      }
-      return "Consent given";
-    default:
-      return "No consent given";
-  }
+  if (!c) return "Consent given";
+  return `${consentBy(c)} (text version ${c.text_version}, ${c.text_hash.slice(0, 8)})`;
 }
 
 /** Whether saving these values needs consent: a new hosted endpoint, or one re-pointed. */

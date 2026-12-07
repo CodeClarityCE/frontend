@@ -48,7 +48,7 @@ test.describe("Starting AI scans on hosted and local endpoints", () => {
     });
     const notice = dialog.getByRole("note");
     await expect(notice).toHaveText(
-      "Code from this project will be sent to Anthropic (claude-opus-5-5). Consent given by Ada Admin on Nov 2, 2026.",
+      "Code from this project will be sent to Anthropic (claude-opus-5-5). Consent by Ada Admin on Nov 2, 2026.",
     );
     await dialog.getByLabel("Model endpoint").selectOption("endpoint-1");
     await expect(notice).toHaveText(

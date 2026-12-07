@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import {
-  ANTHROPIC_BASE_URL,
-  needsConsent,
-} from "@/codeclarity_components/ai_scans/ai-scan-consent";
+import { needsConsent } from "@/codeclarity_components/ai_scans/ai-scan-consent";
 import {
   type AiScanEndpoint,
   type AiScanEndpointFields,
   AiScanEndpointKind,
+  ANTHROPIC_BASE_URL,
   type AnthropicPrices,
+  isHosted,
   MIN_CONTEXT_LENGTH,
   type PreflightResult,
   preflightSummary,
@@ -62,7 +61,7 @@ const busy = ref(false);
 const consentStep = ref(false);
 const consent = ref<{ authorized: boolean; text_version: number } | null>(null);
 
-const hosted = computed(() => form.value.kind === AiScanEndpointKind.ANTHROPIC);
+const hosted = computed(() => isHosted(form.value));
 const knownModel = computed(
   () => shipped.value?.models[form.value.model.trim()] !== undefined,
 );
@@ -92,6 +91,7 @@ async function loadPrices(): Promise<void> {
   } catch (err) {
     // The form still works; the ADMIN types the prices.
     logger.warn("Could not load the shipped Anthropic prices", {
+      component: "AiScanEndpointDialog",
       organizationId: props.orgId,
       stack: err instanceof Error ? err.stack : undefined,
     });
@@ -124,20 +124,24 @@ function reset(): void {
 
 // The consent covers the values it was shown for, so a change asks again.
 watch(
-  () => [form.value.kind, form.value.model],
+  () => [form.value.kind, form.value.model, form.value.baseUrl],
   () => (consentStep.value = false),
 );
 
-const consentBaseUrl = computed(() =>
-  props.endpoint?.kind === AiScanEndpointKind.ANTHROPIC
-    ? (props.endpoint.base_url ?? ANTHROPIC_BASE_URL)
-    : ANTHROPIC_BASE_URL,
+// The consent screen names the base URL being saved.
+const consentBaseUrl = computed(
+  () => form.value.baseUrl.trim() || ANTHROPIC_BASE_URL,
 );
 watch(open, (isOpen) => isOpen && reset(), { immediate: true });
 watch(
   () => form.value.kind,
   async (kind, before) => {
-    if (kind !== AiScanEndpointKind.ANTHROPIC) {
+    // A base URL typed for the other kind does not carry over.
+    if (before !== undefined && kind !== before) {
+      form.value.baseUrl =
+        props.endpoint?.kind === kind ? (props.endpoint.base_url ?? "") : "";
+    }
+    if (!isHosted({ kind })) {
       if (before === AiScanEndpointKind.ANTHROPIC && !props.endpoint) {
         form.value.maxScans = "1";
       }
@@ -307,6 +311,21 @@ async function save(): Promise<void> {
               maxlength="200"
               @change="prefillPrices"
             />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="ai-endpoint-url" class="text-sm font-medium">
+              Base URL (optional)
+            </label>
+            <Input
+              id="ai-endpoint-url"
+              v-model="form.baseUrl"
+              type="url"
+              :placeholder="ANTHROPIC_BASE_URL"
+            />
+            <p class="text-xs text-muted-foreground">
+              Leave empty for Anthropic's API; set it to route through an egress
+              proxy.
+            </p>
           </div>
           <div class="flex flex-col gap-1.5">
             <label for="ai-endpoint-key" class="text-sm font-medium">

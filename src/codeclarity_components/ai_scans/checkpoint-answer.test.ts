@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { AiScanCheckpoint } from "./ai-scan.entity";
+import type { AiScanCheckpoint, CheckpointKind } from "./ai-scan.entity";
 import {
   answerRows,
   buildDecision,
@@ -12,7 +12,7 @@ import {
 
 type View = AiScanCheckpoint["view"];
 
-function view(kind: string, items: View["items"], extra = {}): View {
+function view(kind: CheckpointKind, items: View["items"], extra = {}): View {
   return {
     seq: 2,
     kind,
@@ -40,7 +40,22 @@ describe("buildDecision", () => {
     expect(buildDecision(triage, startingChoices(triage))).toEqual({
       kind: "triage",
       reject: ["H2"],
-      marks: { H1: "suggested", H2: "suggested" },
+      marks: { H2: "suggested" },
+    });
+  });
+
+  it("marks no row without a suggestion as suggested", () => {
+    const d = buildDecision(triage, { ...startingChoices(triage), H1: "none" });
+    expect(d.marks).not.toHaveProperty("H1");
+  });
+
+  it("sends marks even when nothing is decided", () => {
+    const quiet = view("triage", [
+      { id: "H1", type: "hypothesis", summary: "x" },
+    ]);
+    expect(buildDecision(quiet, startingChoices(quiet))).toEqual({
+      kind: "triage",
+      marks: {},
     });
   });
 });
@@ -83,6 +98,19 @@ describe("buildDecision overrides", () => {
     });
   });
 
+  it("marks the iterated hypothesis typed when it had no suggestion", () => {
+    const bare = view(
+      "iteration",
+      [{ id: "H1", type: "hypothesis", summary: "x" }],
+      { hypothesis: "H1" },
+    );
+    expect(buildDecision(bare, startingChoices(bare))).toEqual({
+      kind: "iteration",
+      action: "continue",
+      marks: { H1: "typed" },
+    });
+  });
+
   it("accepts findings as Confirmed and rejects them as False positive", () => {
     const findings = view("findings", [
       {
@@ -106,15 +134,21 @@ describe("buildDecision overrides", () => {
       kind: "findings",
       accepted: ["F1"],
       rejected: ["F2"],
-      marks: { F1: "suggested", F2: "suggested", F4: "suggested" },
+      marks: { F1: "suggested", F2: "suggested" },
     });
-    expect(
-      buildDecision(findings, { ...startingChoices(findings), F4: "reject" })
-        .rejected,
-    ).toEqual(["F2", "F4"]);
+    const changed = buildDecision(findings, {
+      ...startingChoices(findings),
+      F4: "reject",
+    });
+    expect(changed.rejected).toEqual(["F2", "F4"]);
+    expect(changed.marks).toEqual({
+      F1: "suggested",
+      F2: "suggested",
+      F4: "typed",
+    });
   });
 
-  it("removes slices and adds a slice for a suggested coverage gap", () => {
+  it("removes slices and leaves coverage gaps undecided", () => {
     const recon = view("recon", [
       {
         id: "S1",
@@ -135,23 +169,19 @@ describe("buildDecision overrides", () => {
         },
       },
     ]);
+    expect(startingChoices(recon)).toEqual({ S1: "keep", S2: "keep" });
     expect(buildDecision(recon, startingChoices(recon))).toEqual({
       kind: "recon",
-      add: [
-        {
-          title: "Entry point src/lib/admin.ts",
-          entryPoints: ["src/lib/admin.ts"],
-        },
-      ],
-      marks: { S1: "suggested", S2: "suggested", C1: "suggested" },
+      marks: {},
     });
-    expect(
-      buildDecision(recon, { S1: "keep", S2: "remove", C1: "none" }),
-    ).toEqual({
+    expect(buildDecision(recon, { S1: "keep", S2: "remove" })).toEqual({
       kind: "recon",
       remove: ["S2"],
-      marks: { S1: "suggested", S2: "typed", C1: "typed" },
+      marks: { S2: "typed" },
     });
+    expect(answerRows(recon).find((r) => r.item.id === "C1")!.options).toEqual(
+      [],
+    );
   });
 });
 
@@ -185,7 +215,7 @@ describe("buildDecision steering", () => {
       add: [
         { sliceId: "S1", attackFocus: "injection", reason: "Name reaches SQL" },
       ],
-      marks: { H1: "suggested", H2: "suggested" },
+      marks: { H2: "suggested", "add:0": "typed" },
     });
   });
 
@@ -201,7 +231,7 @@ describe("buildDecision steering", () => {
       kind: "iteration",
       action: "redirect",
       redirect: { attackFocus: "injection", reason: "SQL" },
-      marks: { H1: "typed" },
+      marks: { H1: "typed", redirect: "typed" },
     });
     expect(
       buildDecision(
@@ -221,14 +251,14 @@ describe("buildDecision steering", () => {
 
   it("sends a guidance note per item that has one, aimed at the item's type", () => {
     const notes = { F1: " Also logged unescaped ", H1: "  " };
-    expect(
-      buildDecision(iteration, startingChoices(iteration), {
-        ...NO_STEERING,
-        notes,
-      }).guidance,
-    ).toEqual([
+    const d = buildDecision(iteration, startingChoices(iteration), {
+      ...NO_STEERING,
+      notes,
+    });
+    expect(d.guidance).toEqual([
       { target: { kind: "finding", id: "F1" }, text: "Also logged unescaped" },
     ]);
+    expect(d.marks).toEqual({ H1: "suggested", "guidance:0": "typed" });
   });
 });
 

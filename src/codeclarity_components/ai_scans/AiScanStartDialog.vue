@@ -11,20 +11,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shadcn/ui/dialog";
+import { Label } from "@/shadcn/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/shadcn/ui/radio-group";
 
 import {
   type ActiveAiScan,
   AI_SCAN_STATUS_LABELS,
   type AiScanEarlierRun,
+  AiScanMode,
 } from "./ai-scan.entity";
 import { blockedReason, destinationNotice } from "./ai-scan-consent";
 import type { AiScanEndpoint } from "./ai-scan-endpoint.entity";
 import { repeatWarning } from "./ai-scan-queue";
 
-// Chooses the endpoint a new companion scan runs on; failing endpoints, and hosted ones without
-// consent or on a project that keeps them off, are disabled with the reason. A notice says where code goes.
-// Warns when the commit was scanned before, and shows a refused start with links to the active scans.
+// Picks the mode and the endpoint of a new scan; blocked endpoints show why, and a notice says where code goes.
 const props = defineProps<{
   endpoints: AiScanEndpoint[];
   hostedAllowed: boolean;
@@ -33,20 +34,28 @@ const props = defineProps<{
   refusal: { message: string; scans: ActiveAiScan[] } | null;
 }>();
 const open = defineModel<boolean>("open", { required: true });
-const emit = defineEmits<(e: "start", endpointId: string) => void>();
+const emit =
+  defineEmits<(e: "start", endpointId: string, mode: AiScanMode) => void>();
 
 const blocked = (e: AiScanEndpoint): string | null =>
   blockedReason(e, props.hostedAllowed);
 const chosen = ref("");
+const mode = ref<AiScanMode>(AiScanMode.COMPANION);
 const firstUsable = computed(
   () => props.endpoints.find((e) => blocked(e) === null)?.id ?? "",
 );
 const chosenEndpoint = computed(() =>
   props.endpoints.find((e) => e.id === chosen.value),
 );
-watch(open, (isOpen) => isOpen && (chosen.value = firstUsable.value), {
-  immediate: true,
-});
+watch(
+  open,
+  (isOpen) => {
+    if (!isOpen) return;
+    chosen.value = firstUsable.value;
+    mode.value = AiScanMode.COMPANION;
+  },
+  { immediate: true },
+);
 
 function label(e: AiScanEndpoint): string {
   const base = `${e.name} (${e.model}), ${e.measured ? "measured" : "unmeasured"}`;
@@ -60,16 +69,52 @@ function label(e: AiScanEndpoint): string {
     <DialogContent>
       <form
         class="flex flex-col gap-4"
-        @submit.prevent="chosen && emit('start', chosen)"
+        @submit.prevent="chosen && emit('start', chosen, mode)"
       >
         <DialogHeader>
           <DialogTitle>Start an AI scan</DialogTitle>
           <DialogDescription>
-            A companion scan stops at each checkpoint for your decisions.
             Measured endpoints run the configuration the preview was tested
             with.
           </DialogDescription>
         </DialogHeader>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="mb-1.5 text-sm font-medium">Mode</legend>
+          <RadioGroup v-model="mode" class="flex flex-col gap-2">
+            <div class="flex items-start gap-2">
+              <RadioGroupItem
+                id="ai-scan-mode-companion"
+                :value="AiScanMode.COMPANION"
+                aria-describedby="ai-scan-mode-companion-help"
+              />
+              <div class="flex flex-col gap-0.5">
+                <Label for="ai-scan-mode-companion">Companion</Label>
+                <p
+                  id="ai-scan-mode-companion-help"
+                  class="text-xs text-muted-foreground"
+                >
+                  Stops at each checkpoint for your decisions.
+                </p>
+              </div>
+            </div>
+            <div class="flex items-start gap-2">
+              <RadioGroupItem
+                id="ai-scan-mode-unattended"
+                :value="AiScanMode.UNATTENDED"
+                aria-describedby="ai-scan-mode-unattended-help"
+              />
+              <div class="flex flex-col gap-0.5">
+                <Label for="ai-scan-mode-unattended">Unattended</Label>
+                <p
+                  id="ai-scan-mode-unattended-help"
+                  class="text-xs text-muted-foreground"
+                >
+                  Runs to the end on its own and applies no suggestions.
+                </p>
+              </div>
+            </div>
+          </RadioGroup>
+        </fieldset>
         <div class="flex flex-col gap-1.5">
           <label for="ai-scan-endpoint" class="text-sm font-medium">
             Model endpoint

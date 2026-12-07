@@ -120,7 +120,7 @@ test.describe("Steering a checkpoint with free text", () => {
           reason: "The search page echoes the name back",
         },
       ],
-      marks: { H1: "suggested" },
+      marks: { "add:0": "typed" },
     });
   });
 
@@ -173,7 +173,7 @@ test.describe("Steering a checkpoint with free text", () => {
         attackFocus: "xss",
         reason: "The reset page reflects the token",
       },
-      marks: { H1: "typed" },
+      marks: { H1: "typed", redirect: "typed" },
     });
   });
 
@@ -200,7 +200,7 @@ test.describe("Steering a checkpoint with free text", () => {
           text: "The token is also logged",
         },
       ],
-      marks: { H1: "suggested" },
+      marks: { H1: "suggested", "guidance:0": "typed" },
     });
   });
 });

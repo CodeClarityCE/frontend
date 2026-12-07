@@ -95,7 +95,7 @@ test.describe("AI scans on the project page", () => {
     page,
   }) => {
     const scans = new AiScansPage(page);
-    await scans.signInWithScans({ aiScansEnabled: false, role: 1 });
+    await scans.signInWithScans({ aiScansEnabled: false, role: 2 });
     await scans.goto("proj-2");
 
     await expect(scans.section.getByRole("listitem")).toHaveCount(1);
@@ -103,6 +103,21 @@ test.describe("AI scans on the project page", () => {
       scans.section.getByRole("button", { name: "New AI scan" }),
     ).toHaveCount(0);
     await expect(page.getByText(/available in preview/)).toHaveCount(0);
+  });
+
+  test("an admin still sees the pointer to organization settings above past scans", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ aiScansEnabled: false, role: 1 });
+    await scans.goto("proj-2");
+
+    await expect(scans.section.getByRole("listitem")).toHaveCount(1);
+    await expect(
+      page.getByText(
+        "AI scans are available in preview. Turn on in organization settings",
+      ),
+    ).toBeVisible();
   });
 
   test("a USER reads scans but cannot start one", async ({ page }) => {
@@ -148,6 +163,26 @@ test.describe("AI scans on the project page", () => {
     await expect(page).toHaveURL(/\/project\/proj-2\/ai-scans\/scan-new$/);
     expect(scans.created).toEqual([
       { mode: "companion", endpoint_id: "endpoint-2" },
+    ]);
+  });
+
+  test("New AI scan can start an unattended scan", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({ scans: [] });
+    await scans.goto("proj-2");
+
+    await scans.section.getByRole("button", { name: "New AI scan" }).click();
+    const dialog = page.getByRole("dialog", { name: "Start an AI scan" });
+    await expect(
+      dialog.getByRole("radio", { name: "Companion" }),
+    ).toBeChecked();
+    await dialog.getByRole("radio", { name: "Unattended" }).click();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole("button", { name: "Start" }).click();
+
+    await expect(page).toHaveURL(/\/project\/proj-2\/ai-scans\/scan-new$/);
+    expect(scans.created).toEqual([
+      { mode: "unattended", endpoint_id: "endpoint-1" },
     ]);
   });
 

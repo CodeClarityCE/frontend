@@ -192,8 +192,8 @@ export class AiScansPage extends ProjectPage {
   readonly stops: string[] = [];
   /** Checkpoint answers posted, with the checkpoint id they were posted to. */
   readonly answers: (Record<string, unknown> & { checkpoint: string })[] = [];
-  /** How often the list, the scan and its checkpoints were read. */
-  readonly reads = { list: 0, scan: 0, checkpoints: 0 };
+  /** How often the list, the scan, its checkpoints and hypotheses were read. */
+  readonly reads = { list: 0, scan: 0, checkpoints: 0, hypotheses: 0 };
 
   constructor(page: Page) {
     super(page);
@@ -212,6 +212,8 @@ export class AiScansPage extends ProjectPage {
       checkpoints?: Record<string, unknown>[];
       /** The checkpoint list's reads in turn, the last one kept */
       checkpointReads?: Record<string, unknown>[][];
+      /** The hypothesis list's reads in turn, the last one kept */
+      hypothesisReads?: Record<string, unknown>[][];
       /** Answers a checkpoint answer with this API error instead of 201 */
       answerError?: Record<string, unknown>;
       findings?: Record<string, unknown>[];
@@ -303,6 +305,13 @@ export class AiScansPage extends ProjectPage {
             ? turns[Math.min(this.reads.checkpoints, turns.length) - 1]
             : options.checkpoints;
           return route.fulfill({ json: ok(list ?? []) });
+        }
+        if (rest === `/${SCAN}/hypotheses`) {
+          this.reads.hypotheses++;
+          const turns = options.hypothesisReads ?? [[]];
+          return route.fulfill({
+            json: ok(turns[Math.min(this.reads.hypotheses, turns.length) - 1]),
+          });
         }
         const answer = /^\/scan-1\/checkpoints\/([^/]+)\/answer$/.exec(rest);
         if (answer && request.method() === "POST") {

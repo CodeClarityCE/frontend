@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 
 import { MemberRole } from "@/codeclarity_components/organizations/organization.entity";
 import { Badge } from "@/shadcn/ui/badge";
+import { Progress } from "@/shadcn/ui/progress";
 import { useUserStore } from "@/stores/user";
 import { formatShortDate } from "@/utils/dateUtils";
 import { logger } from "@/utils/logger";
@@ -16,11 +17,14 @@ import {
 } from "../ai-scan.entity";
 import {
   currentStep,
+  modelActivity,
   type TimelineDecision,
   timelineEntry,
+  triageProgress,
 } from "../ai-scan-live";
 import { AiScansRepository } from "../ai-scans.repository";
 
+import AiScanHypotheses from "./AiScanHypotheses.vue";
 import AiScanProgressLine from "./AiScanProgressLine.vue";
 import CheckpointAnswer from "./CheckpointAnswer.vue";
 
@@ -93,6 +97,21 @@ async function load(): Promise<void> {
 watch(() => props.scan, load, { immediate: true });
 
 const step = computed(() => currentStep(props.scan));
+const triage = computed(() => triageProgress(props.scan));
+
+// Not known until the checkpoints are read: the last answer may be newer than the last response.
+const activity = computed(() =>
+  checkpoints.value === null
+    ? null
+    : modelActivity(props.scan, checkpoints.value, new Date()),
+);
+
+// The triage checkpoint's own table already lists every hypothesis.
+const showHypotheses = computed(
+  () =>
+    !!props.scan.progress?.hypothesesFound &&
+    props.scan.stage !== "checkpoint:triage",
+);
 
 const answered = computed(() =>
   (checkpoints.value ?? [])
@@ -130,7 +149,26 @@ const decisionLine = (d: TimelineDecision): string => {
           </template>
         </template>
       </p>
+      <template v-if="triage">
+        <p v-if="triage.slice" class="text-sm">
+          {{ triage.slice.key }} {{ triage.slice.title }}
+        </p>
+        <Progress
+          :model-value="(triage.done / triage.total) * 100"
+          :aria-label="`${triage.done} of ${triage.total} slices triaged`"
+          class="max-w-md"
+        />
+      </template>
       <AiScanProgressLine :scan="props.scan" />
+      <p v-if="activity" class="text-sm text-muted-foreground">
+        {{ activity }}
+      </p>
+      <AiScanHypotheses
+        v-if="showHypotheses"
+        :org-id="props.orgId"
+        :project-id="props.projectId"
+        :scan="props.scan"
+      />
     </div>
 
     <section

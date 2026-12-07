@@ -10,8 +10,11 @@ import {
 import {
   costText,
   currentStep,
+  modelActivity,
   progressLine,
   timelineEntry,
+  tokensText,
+  triageProgress,
 } from "./ai-scan-live";
 
 describe("currentStep", () => {
@@ -27,6 +30,26 @@ describe("currentStep", () => {
         },
       }),
     ).toBe("Iteration pass 2/3 on H4: Search input reaches SQL");
+  });
+
+  it("counts the slice triage is on", () => {
+    const scan = {
+      status: AiScanStatus.RUNNING,
+      stage: "triage",
+      progress: {
+        slicesDone: 10,
+        slicesTotal: 21,
+        slice: { key: "S11", title: "Organizations" },
+      },
+    };
+    expect(currentStep(scan)).toBe("Triage: slice 11 of 21");
+    expect(triageProgress(scan)).toEqual({
+      done: 10,
+      current: 11,
+      total: 21,
+      slice: { key: "S11", title: "Organizations" },
+    });
+    expect(triageProgress({ ...scan, stage: "merge" })).toBeNull();
   });
 
   it("names the checkpoint a scan waits at", () => {
@@ -96,7 +119,7 @@ describe("progressLine", () => {
   it("counts elapsed time up to now while the scan runs", () => {
     expect(progressLine(scan, new Date("2026-12-01T10:12:30.000Z"))).toEqual([
       "Elapsed 1 h 12 min",
-      "Driver time 4 min",
+      "Waiting for you 4 min",
       "3 hypotheses left",
       "Pass 2 of 3",
       "About 35 min left",
@@ -119,7 +142,7 @@ describe("progressLine", () => {
         },
         new Date("2026-12-02T00:00:00.000Z"),
       ),
-    ).toEqual(["Elapsed 45 s", "Driver time 0 s", "1 hypothesis left"]);
+    ).toEqual(["Elapsed 45 s", "1 hypothesis left"]);
   });
 
   it("is empty before the scan started", () => {
@@ -144,29 +167,90 @@ describe("progressLine", () => {
     expect(parts.at(-1)).toBe("Cost $3.46 of $25.00");
   });
 
-  it("ends with the tokens used on an Ollama endpoint", () => {
+  it("adds the current wait to the time spent waiting for people", () => {
     const parts = progressLine(
       {
         ...scan,
-        cost_cap_usd: null,
-        progress: { ...scan.progress, inputTokens: 12345, outputTokens: 678 },
+        status: AiScanStatus.WAITING_FOR_USER,
+        waiting_since: "2026-12-01T10:00:00.000Z",
+        progress: { driverMs: 5 * 60_000 },
       },
-      new Date("2026-12-01T10:12:30.000Z"),
+      new Date("2026-12-01T10:12:00.000Z"),
     );
-    expect(parts.at(-1)).toBe("Tokens 12,345 in, 678 out");
+    expect(parts).toContain("Waiting for you 17 min");
   });
 
-  it("shows no tokens on a hosted endpoint, which shows its cost", () => {
+  it("says how many hypotheses may be investigated before triage picked", () => {
     const parts = progressLine(
-      {
-        ...scan,
-        cost_usd: 1,
-        cost_cap_usd: 25,
-        progress: { ...scan.progress, inputTokens: 12345, outputTokens: 678 },
-      },
+      { ...scan, progress: { hypothesesCap: 10, hypothesesFound: 39 } },
+      new Date("2026-12-01T10:12:00.000Z"),
+    );
+    expect(parts).toContain("Up to 10 hypotheses will be investigated");
+    expect(parts.join(" ")).not.toContain("hypotheses left");
+  });
+
+  it("leaves the tokens to the Details tab", () => {
+    const parts = progressLine(
+      { ...scan, progress: { inputTokens: 12345, outputTokens: 678 } },
       new Date("2026-12-01T10:12:30.000Z"),
     );
-    expect(parts.join(" ")).not.toContain("Tokens");
+    expect(parts.join(" ")).not.toContain("12,345");
+  });
+});
+
+describe("modelActivity", () => {
+  const now = new Date("2026-12-01T10:10:00.000Z");
+  const scan = {
+    status: AiScanStatus.RUNNING,
+    mode: AiScanMode.COMPANION,
+    progress: { lastResponseAt: "2026-12-01T10:09:48.000Z" },
+  };
+  const answeredAt = (on: string) => [{ answered_on: on }];
+
+  it("says how long ago the model answered", () => {
+    expect(
+      modelActivity(scan, answeredAt("2026-12-01T09:00:00.000Z"), now),
+    ).toBe("Last model response 12 s ago");
+  });
+
+  it("counts silence from a newer checkpoint answer, not from before the wait", () => {
+    const stalled = answeredAt("2026-12-01T10:00:00.000Z");
+    const before = {
+      ...scan,
+      progress: { lastResponseAt: "2026-12-01T08:00:00.000Z" },
+    };
+    expect(modelActivity(before, stalled, now)).toBe(
+      "No model response since the last answer, 10 min ago",
+    );
+    // An unattended scan answers itself, so nobody is waited for.
+    expect(
+      modelActivity({ ...before, mode: AiScanMode.UNATTENDED }, stalled, now),
+    ).toBe("Last model response 2 h 10 min ago");
+  });
+
+  it("says when the model has not answered yet, and nothing unless running", () => {
+    expect(modelActivity({ ...scan, progress: null }, [], now)).toBe(
+      "No model response yet",
+    );
+    expect(
+      modelActivity(
+        { ...scan, status: AiScanStatus.WAITING_FOR_USER },
+        [],
+        now,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("tokensText", () => {
+  const progress = { inputTokens: 12345, outputTokens: 678 };
+
+  it("shows the tokens of an Ollama scan only", () => {
+    expect(tokensText({ progress, cost_cap_usd: null })).toBe(
+      "12,345 in, 678 out",
+    );
+    expect(tokensText({ progress, cost_usd: 1, cost_cap_usd: 25 })).toBeNull();
+    expect(tokensText({ progress: null })).toBeNull();
   });
 });
 

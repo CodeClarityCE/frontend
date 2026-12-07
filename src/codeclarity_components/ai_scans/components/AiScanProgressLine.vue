@@ -4,7 +4,7 @@ import { computed } from "vue";
 import type { AiScan } from "../ai-scan.entity";
 import { progressLine } from "../ai-scan-live";
 
-// The progress line: elapsed, driver time, hypotheses left, pass and estimate.
+// The progress line: elapsed, time waiting for people, hypotheses, pass, estimate and cost.
 const props = defineProps<{ scan: AiScan }>();
 
 // Each poll brings a new scan object, which also moves the elapsed time on.

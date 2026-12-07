@@ -46,7 +46,30 @@ export function currentStep(
       text += ` on ${p.hypothesis.key}: ${p.hypothesis.summary}`;
     return text;
   }
+  const triage = triageProgress(scan);
+  if (triage) return `Triage: slice ${triage.current} of ${triage.total}`;
   return STEP_LABELS[stage] ?? (stage || "Starting");
+}
+
+/** How far triage is while it runs; null in any other step. */
+export function triageProgress(
+  scan: Pick<AiScan, "status" | "stage" | "progress">,
+): {
+  done: number;
+  current: number;
+  total: number;
+  slice: { key: string; title: string } | null;
+} | null {
+  const { slicesDone: done, slicesTotal: total, slice } = scan.progress ?? {};
+  if (scan.status !== AiScanStatus.RUNNING || scan.stage !== "triage")
+    return null;
+  if (done === undefined || !total) return null;
+  return {
+    done,
+    current: Math.min(done + 1, total),
+    total,
+    slice: slice ?? null,
+  };
 }
 
 /** True for a scan that started, was answered and queues again for a free slot. */
@@ -79,7 +102,40 @@ export function costText(
   return `${usd(scan.cost_usd ?? 0)} of ${usd(scan.cost_cap_usd)}`;
 }
 
-/** The progress line's parts: elapsed, driver time, hypotheses left, pass, estimate and cost. */
+/** The tokens an Ollama scan used, like "12,345 in, 678 out"; null on a hosted one, which has a cost. */
+export function tokensText(
+  scan: Pick<AiScan, "progress" | "cost_usd" | "cost_cap_usd">,
+): string | null {
+  const p = scan.progress;
+  if (costText(scan) || !(p?.inputTokens || p?.outputTokens)) return null;
+  return `${count(p.inputTokens)} in, ${count(p.outputTokens)} out`;
+}
+
+const time = (date: string | null | undefined): number =>
+  date ? new Date(date).getTime() : 0;
+
+/** When the model last answered; null unless the scan is running. */
+export function modelActivity(
+  scan: Pick<AiScan, "status" | "mode" | "progress">,
+  checkpoints: Pick<AiScanCheckpoint, "answered_on">[],
+  now: Date,
+): string | null {
+  if (scan.status !== AiScanStatus.RUNNING) return null;
+  const last = time(scan.progress?.lastResponseAt);
+  // Time a person took to answer is not the model's, so silence counts from the answer.
+  const resumed =
+    scan.mode === AiScanMode.COMPANION
+      ? Math.max(0, ...checkpoints.map((cp) => time(cp.answered_on)))
+      : 0;
+  if (resumed > last) {
+    return `No model response since the last answer, ${duration(now.getTime() - resumed)} ago`;
+  }
+  return last
+    ? `Last model response ${duration(now.getTime() - last)} ago`
+    : "No model response yet";
+}
+
+/** The progress line's parts: elapsed, time waiting for people, hypotheses, pass, estimate and cost. */
 export function progressLine(
   scan: Pick<
     AiScan,
@@ -89,6 +145,7 @@ export function progressLine(
     | "progress"
     | "cost_usd"
     | "cost_cap_usd"
+    | "waiting_since"
   >,
   now: Date,
 ): string[] {
@@ -100,9 +157,14 @@ export function progressLine(
     ? now.getTime() - new Date(scan.started_on).getTime()
     : (p.elapsedMs ?? 0);
   const parts = [`Elapsed ${duration(elapsed)}`];
-  if (p.driverMs !== undefined)
-    parts.push(`Driver time ${duration(p.driverMs)}`);
-  if (p.hypothesesLeft !== undefined) {
+  // The stored time ends where the current wait began.
+  const waited =
+    (p.driverMs ?? 0) +
+    (scan.waiting_since ? now.getTime() - time(scan.waiting_since) : 0);
+  if (waited >= 1000) parts.push(`Waiting for you ${duration(waited)}`);
+  if (active && p.hypothesesCap !== undefined) {
+    parts.push(`Up to ${p.hypothesesCap} hypotheses will be investigated`);
+  } else if (p.hypothesesLeft !== undefined) {
     const n = p.hypothesesLeft;
     parts.push(`${n} ${n === 1 ? "hypothesis" : "hypotheses"} left`);
   }
@@ -114,11 +176,6 @@ export function progressLine(
   }
   const cost = costText(scan);
   if (cost) parts.push(`Cost ${cost}`);
-  else if (p.inputTokens !== undefined || p.outputTokens !== undefined) {
-    parts.push(
-      `Tokens ${count(p.inputTokens)} in, ${count(p.outputTokens)} out`,
-    );
-  }
   return parts;
 }
 

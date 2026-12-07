@@ -81,7 +81,6 @@ test.describe("AI scan Live tab", () => {
       live.getByRole("list", { name: "Progress" }).getByRole("listitem"),
     ).toHaveText([
       "Elapsed 1 h 12 min",
-      "Driver time 0 s",
       "3 hypotheses left",
       "Pass 2 of 12",
       "About 35 min left",
@@ -106,6 +105,87 @@ test.describe("AI scan Live tab", () => {
       await expect(entries.nth(i)).toContainText("The scan (unattended)");
     }
     await expectNoAxeViolations(page);
+  });
+
+  test("triage shows the slice it is on, the last model response and the hypotheses as they arrive", async ({
+    page,
+  }) => {
+    await page.clock.install({ time: NOW });
+    const triage = (slicesDone: number, found: number) =>
+      aiScanDetail({
+        status: "running",
+        stage: "triage",
+        started_on: "2026-12-01T09:01:00.000Z",
+        ended_on: null,
+        progress: {
+          stage: "triage",
+          hypothesesCap: 10,
+          hypothesesFound: found,
+          slicesDone,
+          slicesTotal: 21,
+          slice: { key: `S${slicesDone + 1}`, title: "Organizations" },
+          inputTokens: 12345,
+          outputTokens: 678,
+          lastResponseAt: "2026-12-01T10:12:48.000Z",
+        },
+      });
+    const hypothesis = (key: string, summary: string) => ({
+      key,
+      summary,
+      focus: "authentication",
+      severity: "high",
+      confidence: "medium",
+      status: "proposed",
+      slice: { key: "S1", title: "HTTP server" },
+    });
+    const first = hypothesis("H1", "Login has no rate limit");
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      scanReads: [triage(10, 1), triage(11, 2)],
+      checkpoints: [checkpoint({ kind: "recon", decision: { kind: "recon" } })],
+      hypothesisReads: [
+        [first],
+        [first, hypothesis("H2", "Owner can leave the organization")],
+      ],
+    });
+    await scans.gotoScan("?tab=live");
+
+    const live = page.getByRole("tabpanel", { name: "Live" });
+    await expect(live).toContainText("Triage: slice 11 of 21");
+    await expect(live).toContainText("S11 Organizations");
+    await expect(
+      live.getByRole("progressbar", { name: "10 of 21 slices triaged" }),
+    ).toBeVisible();
+    await expect(live).toContainText(/Last model response \d+ s ago/);
+    await expect(live).toContainText(
+      "Up to 10 hypotheses will be investigated",
+    );
+    await expect(live).not.toContainText("12,345");
+
+    // The list is read only once opened.
+    expect(scans.reads.hypotheses).toBe(0);
+    await live.getByRole("button", { name: "1 hypothesis so far" }).click();
+    const items = live
+      .getByRole("list", { name: "Hypotheses" })
+      .getByRole("listitem");
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toContainText("H1 Login has no rate limit");
+    await expect(items.first()).toContainText(
+      "S1 HTTP server, Severity high (estimated), Confidence medium",
+    );
+    await expectNoAxeViolations(page);
+
+    await page.clock.runFor(5_000);
+    await expect(live).toContainText("Triage: slice 12 of 21");
+    await expect(
+      live.getByRole("button", { name: "2 hypotheses so far" }),
+    ).toBeVisible();
+    await expect(items).toHaveCount(2);
+
+    await page.getByRole("tab", { name: "Details" }).click();
+    await expect(page.getByRole("tabpanel", { name: "Details" })).toContainText(
+      "12,345 in, 678 out",
+    );
   });
 
   test("a companion scan's timeline lists answered checkpoints with marks and deciders", async ({

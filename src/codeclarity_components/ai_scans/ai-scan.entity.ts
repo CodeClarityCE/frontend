@@ -38,6 +38,13 @@ interface AiScanProgress {
   runningMs?: number;
   driverMs?: number;
   hypothesesLeft?: number;
+  // The most hypotheses triage may pick; set until it has picked.
+  hypothesesCap?: number;
+  hypothesesFound?: number;
+  // Set during triage only; slice is the one being triaged.
+  slicesDone?: number;
+  slicesTotal?: number;
+  slice?: { key: string; title: string };
   currentPass?: number;
   maxPasses?: number;
   estimateMs?: number;
@@ -45,6 +52,19 @@ interface AiScanProgress {
   // Tokens used so far; shown for Ollama scans, which have no cost.
   inputTokens?: number;
   outputTokens?: number;
+  // When the model last finished a turn.
+  lastResponseAt?: string;
+}
+
+/** A hypothesis as the Live tab lists it. */
+export interface AiScanHypothesis {
+  key: string;
+  summary: string | null;
+  focus: string;
+  severity: string | null;
+  confidence: string | null;
+  status: string;
+  slice: { key: string; title: string };
 }
 
 /** One row of a checkpoint: a slice, hypothesis, finding or coverage gap, with its suggestion. */

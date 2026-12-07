@@ -17,7 +17,7 @@ import {
   AiScanMode,
 } from "../ai-scan.entity";
 import { consentBy } from "../ai-scan-endpoint.entity";
-import { costText } from "../ai-scan-live";
+import { costText, tokensText } from "../ai-scan-live";
 import { AiScansRepository } from "../ai-scans.repository";
 
 // The scan's configuration, source state, timings and record.
@@ -109,6 +109,10 @@ const when = (date: string | null): string =>
     <template v-if="costText(props.scan)">
       <dt class="text-muted-foreground">Cost</dt>
       <dd>{{ costText(props.scan) }}</dd>
+    </template>
+    <template v-if="tokensText(props.scan)">
+      <dt class="text-muted-foreground">Tokens</dt>
+      <dd>{{ tokensText(props.scan) }}</dd>
     </template>
     <template v-if="props.scan.consent">
       <dt class="text-muted-foreground">Consent</dt>

@@ -8,6 +8,7 @@ import type {
   AiScanCheckpoint,
   AiScanDetail,
   AiScanEarlierRun,
+  AiScanHypothesis,
   AiScanMode,
   CheckpointAnswer,
   FindingDetail,
@@ -95,6 +96,17 @@ export class AiScansRepository extends BaseRepository {
   ): Promise<AiScanCheckpoint[]> {
     const response = await this.getRequest<{ data: AiScanCheckpoint[] }>({
       url: this.buildUrl(`${this.base(options)}/${options.scanId}/checkpoints`),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
+  /** The scan's hypotheses so far; triage adds them slice by slice. */
+  async listHypotheses(
+    options: ScanOptions & { scanId: string },
+  ): Promise<AiScanHypothesis[]> {
+    const response = await this.getRequest<{ data: AiScanHypothesis[] }>({
+      url: this.buildUrl(`${this.base(options)}/${options.scanId}/hypotheses`),
       ...this.handlers(options),
     });
     return response.data;

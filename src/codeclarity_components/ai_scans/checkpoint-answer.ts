@@ -96,12 +96,57 @@ function redirectOf(r: HypothesisInput): CheckpointDecision["redirect"] {
   return out;
 }
 
+/** True for a triage view that names its picks; one stored by an older service does not. */
+export function isPickList(view: View): boolean {
+  return (
+    view.kind === "triage" &&
+    view.items.some((i) => i.suggestion?.action === "accept")
+  );
+}
+
+/** How many hypotheses a pick list sends to investigation, added ones included. */
+export function investigated(
+  view: View,
+  choices: Choices,
+  steering: Pick<Steering, "added">,
+): number {
+  return pickGroups(view, choices).investigate.length + steering.added.length;
+}
+
+/** The choice that leaves a hypothesis out: a rejection only where the scan had an opinion. */
+export const leftOut = (item: Item): string =>
+  item.suggestion ? "reject" : "none";
+
+/** A pick list's three groups as the choices stand, most severe first. */
+export function pickGroups(
+  view: View,
+  choices: Choices,
+): Record<"investigate" | "open" | "skip", Item[]> {
+  const groups: ReturnType<typeof pickGroups> = {
+    investigate: [],
+    open: [],
+    skip: [],
+  };
+  for (const item of [...view.items].sort(bySeverity)) {
+    const choice = choices[item.id] ?? suggested(view, item);
+    if (choice === "accept") groups.investigate.push(item);
+    else if (item.suggestion?.action === "reject") groups.skip.push(item);
+    else groups.open.push(item);
+  }
+  return groups;
+}
+
 /** Why Apply cannot send the decision yet, or null when it can. */
 export function steeringProblem(
   view: View,
   choices: Choices,
   steering: Steering,
 ): string | null {
+  if (isPickList(view)) {
+    return investigated(view, choices, steering) === 0
+      ? "Pick at least one hypothesis, or stop the scan"
+      : null;
+  }
   if (view.kind !== "iteration" || !view.hypothesis) return null;
   if (choices[view.hypothesis] !== "redirect") return null;
   const r = steering.redirect;
@@ -158,6 +203,7 @@ export function buildDecision(
   } else if (view.kind === "triage") {
     d.accept = ids(picked("accept"));
     d.reject = ids(picked("reject"));
+    if (isPickList(view)) d.exact = true;
     if (steering.added.length > 0) {
       d.add = steering.added.map((a) => ({
         sliceId: a.sliceId,
@@ -231,13 +277,17 @@ const CONFIDENCE_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
 const rank = (table: Record<string, number>, value?: string): number =>
   table[value?.toLowerCase() ?? ""] ?? 9;
 
-// Suggestions first, then by severity, then by confidence; ties keep the view's order.
-function byAttention(a: Item, b: Item): number {
+// By severity, then by confidence; ties keep the view's order.
+function bySeverity(a: Item, b: Item): number {
   return (
-    Number(!a.suggestion) - Number(!b.suggestion) ||
     rank(SEVERITY_RANK, a.severity) - rank(SEVERITY_RANK, b.severity) ||
     rank(CONFIDENCE_RANK, a.confidence) - rank(CONFIDENCE_RANK, b.confidence)
   );
+}
+
+// Suggestions first, then by severity and confidence.
+function byAttention(a: Item, b: Item): number {
+  return Number(!a.suggestion) - Number(!b.suggestion) || bySeverity(a, b);
 }
 
 // The item a rule match ("= H4") makes this one a duplicate of, when it is on screen.

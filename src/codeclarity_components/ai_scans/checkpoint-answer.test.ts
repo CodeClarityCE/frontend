@@ -4,7 +4,11 @@ import type { AiScanCheckpoint, CheckpointKind } from "./ai-scan.entity";
 import {
   answerRows,
   buildDecision,
+  investigated,
+  isPickList,
+  leftOut,
   NO_STEERING,
+  pickGroups,
   startingChoices,
   steeringProblem,
   whyEvidence,
@@ -259,6 +263,81 @@ describe("buildDecision steering", () => {
       { target: { kind: "finding", id: "F1" }, text: "Also logged unescaped" },
     ]);
     expect(d.marks).toEqual({ H1: "suggested", "guidance:0": "typed" });
+  });
+});
+
+describe("a triage pick list", () => {
+  const accept = { action: "accept", rule: "best on its slice" };
+  const picks = view("triage", [
+    {
+      id: "H1",
+      type: "hypothesis",
+      summary: "a",
+      severity: "low",
+      suggestion: accept,
+    },
+    {
+      id: "H2",
+      type: "hypothesis",
+      summary: "b",
+      severity: "high",
+      suggestion: accept,
+    },
+    { id: "H3", type: "hypothesis", summary: "c", severity: "high" },
+    {
+      id: "H4",
+      type: "hypothesis",
+      summary: "d",
+      suggestion: { action: "reject", rule: "looks like the same issue as H1" },
+    },
+  ]);
+  const start = startingChoices(picks);
+  const ids = (choices: typeof start) =>
+    Object.values(pickGroups(picks, choices)).map((g) => g.map((i) => i.id));
+
+  it("groups what is investigated, open and suggested to skip, most severe first", () => {
+    expect(ids(start)).toEqual([["H2", "H1"], ["H3"], ["H4"]]);
+    expect(ids({ ...start, H1: "reject", H4: "accept" })).toEqual([
+      ["H2", "H4"],
+      ["H3", "H1"],
+      [],
+    ]);
+  });
+
+  it("sends exactly what is investigated", () => {
+    expect(buildDecision(picks, start)).toEqual({
+      kind: "triage",
+      accept: ["H1", "H2"],
+      reject: ["H4"],
+      exact: true,
+      marks: { H1: "suggested", H2: "suggested", H4: "suggested" },
+    });
+    expect(
+      buildDecision(picks, { ...start, H1: leftOut(picks.items[0]!) }),
+    ).toMatchObject({
+      accept: ["H2"],
+      reject: ["H1", "H4"],
+      marks: { H1: "typed" },
+    });
+    // Picking one and taking it back leaves it undecided again.
+    expect(leftOut(picks.items[2]!)).toBe("none");
+  });
+
+  it("needs one hypothesis, which may be an added one", () => {
+    const none = { ...start, H1: "reject", H2: "reject" };
+    expect(steeringProblem(picks, none, NO_STEERING)).toBe(
+      "Pick at least one hypothesis, or stop the scan",
+    );
+    const added = [{ sliceId: "S1", attackFocus: "injection", reason: "SQL" }];
+    expect(investigated(picks, none, { added })).toBe(1);
+    expect(steeringProblem(picks, none, { ...NO_STEERING, added })).toBeNull();
+  });
+
+  it("leaves a view without picks to the table, with no exact flag", () => {
+    expect(isPickList(triage)).toBe(false);
+    expect(buildDecision(triage, startingChoices(triage))).not.toHaveProperty(
+      "exact",
+    );
   });
 });
 

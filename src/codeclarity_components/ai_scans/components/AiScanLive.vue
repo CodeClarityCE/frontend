@@ -140,7 +140,8 @@ const decisionLine = (d: TimelineDecision): string => {
 <template>
   <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-2 rounded-card border p-4">
-      <p class="font-medium text-foreground-strong">
+      <!-- A waiting checkpoint says so itself, right below. -->
+      <p v-if="!waiting" class="font-medium text-foreground-strong">
         <template v-if="step">{{ step }}</template>
         <template v-else>
           This scan {{ AI_SCAN_STATUS_LABELS[props.scan.status].toLowerCase() }}

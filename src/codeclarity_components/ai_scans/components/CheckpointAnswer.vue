@@ -33,19 +33,21 @@ import {
   buildDecision,
   type Choices,
   type HypothesisInput,
+  investigated,
+  isPickList,
   startingChoices,
   type Steering,
   steeringProblem,
   takesNote,
 } from "../checkpoint-answer";
 
-import AiScanProgressLine from "./AiScanProgressLine.vue";
 import CheckpointHypothesisForm from "./CheckpointHypothesisForm.vue";
+import CheckpointPicks from "./CheckpointPicks.vue";
 import CheckpointWhySheet from "./CheckpointWhySheet.vue";
 
 type Item = AiScanCheckpoint["view"]["items"][number];
 
-// A waiting checkpoint as a table of items with a decision each, and the Apply bar.
+// A waiting checkpoint, as a pick list at triage and else a table with a decision per item, and the Apply bar.
 const props = defineProps<{
   orgId: string;
   projectId: string;
@@ -103,6 +105,27 @@ const redirecting = computed(() => {
   if (v.kind !== "iteration" || !v.hypothesis) return null;
   if (choices.value[v.hypothesis] !== "redirect") return null;
   return v.items.find((i) => i.id === v.hypothesis) ?? null;
+});
+
+// What the button does: a pick list counts what is investigated, a table its decisions.
+const picking = computed(() => isPickList(view.value));
+const picks = computed(() =>
+  investigated(view.value, choices.value, steering.value),
+);
+const applyLabel = computed(() => {
+  if (picking.value) {
+    return picks.value === 1
+      ? "Investigate this one"
+      : `Investigate these ${picks.value}`;
+  }
+  const n = decisionCount.value;
+  return `Apply ${n} ${n === 1 ? "decision" : "decisions"}`;
+});
+const tooMany = computed(() => {
+  const cap = props.scan.progress?.hypothesesCap;
+  return picking.value && cap !== undefined && picks.value > cap
+    ? `More than the usual ${cap}, so the scan takes longer`
+    : null;
 });
 
 const decisionCount = computed(
@@ -202,6 +225,9 @@ const HEADERS: Record<Exclude<CheckpointKind, "iteration">, string> = {
 };
 const header = computed(() => {
   const v = view.value;
+  if (picking.value) {
+    return "Triage checkpoint. Choose which suspected vulnerabilities the scan investigates.";
+  }
   if (v.kind !== "iteration") return HEADERS[v.kind];
   const pass = v.pass
     ? `, pass ${v.pass}${v.passMax ? `/${v.passMax}` : ""}`
@@ -287,8 +313,17 @@ const rowKey = (r: AnswerRow): string => r.item.id;
       A moderator or admin of the organization can answer it.
     </p>
 
+    <CheckpointPicks
+      v-if="picking"
+      v-model:choices="choices"
+      v-model:notes="notes"
+      :view="view"
+      :can-answer="props.canAnswer"
+      @explained="whyCount++"
+    />
+
     <!-- Too narrow for columns, each row stacks: summary, then details, then the decision. -->
-    <div class="@container">
+    <div v-else class="@container">
       <Table class="@max-3xl:block">
         <TableCaption class="sr-only">
           Items of the {{ view.kind }} checkpoint
@@ -308,7 +343,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
           <TableRow
             v-for="{ row, duplicate } in shownRows"
             :key="rowKey(row)"
-            class="@max-3xl:grid @max-3xl:grid-cols-[auto_1fr_auto] @max-3xl:py-2"
+            class="@max-3xl:grid @max-3xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-3xl:py-2"
             :class="duplicate ? 'bg-muted/40' : undefined"
           >
             <TableCell class="whitespace-nowrap py-3 align-top font-mono">
@@ -377,7 +412,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
             <TableCell class="align-top @max-3xl:col-start-2">
               <div
                 v-if="row.options.length > 0"
-                class="flex w-max max-w-56 flex-col gap-1"
+                class="flex w-max max-w-56 flex-col gap-1 @max-3xl:w-auto"
               >
                 <NativeSelect
                   v-if="props.canAnswer"
@@ -427,7 +462,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
     </div>
 
     <nav
-      v-if="pageCount > 1"
+      v-if="!picking && pageCount > 1"
       aria-label="Checkpoint pages"
       class="flex items-center gap-2 text-sm"
     >
@@ -490,18 +525,18 @@ const rowKey = (r: AnswerRow): string => r.item.id;
       v-if="props.canAnswer"
       class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-card border bg-background p-3 shadow-card"
     >
-      <!-- A phone has no room for it here; the same line is at the top of the tab. -->
-      <AiScanProgressLine :scan="props.scan" class="max-sm:hidden" />
-      <div class="flex items-center gap-3">
-        <span class="text-sm text-muted-foreground">
-          <Kbd>Enter</Kbd> applies
-        </span>
+      <span class="text-sm text-muted-foreground max-sm:hidden">
+        <Kbd>Enter</Kbd> applies
+      </span>
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-3">
         <span v-if="problem" class="text-sm text-destructive">
           {{ problem }}
         </span>
+        <span v-else-if="tooMany" class="text-sm text-muted-foreground">
+          {{ tooMany }}
+        </span>
         <Button :disabled="applying || problem !== null" @click="apply">
-          Apply {{ decisionCount }}
-          {{ decisionCount === 1 ? "decision" : "decisions" }}
+          {{ applyLabel }}
         </Button>
       </div>
     </div>

@@ -122,6 +122,8 @@ export interface CheckpointDecision {
   }[];
   accept?: string[];
   reject?: string[];
+  // triage: investigate only the accepted and added hypotheses.
+  exact?: boolean;
   action?: string;
   redirect?: { sliceId?: string; attackFocus: string; reason: string };
   accepted?: string[];

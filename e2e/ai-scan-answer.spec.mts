@@ -405,6 +405,20 @@ test.describe("Answering a checkpoint", () => {
     });
   }
 
+  test("a suggestion's caption pushes nothing off a phone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const scans = await openWaiting(page);
+    const why = scans.answerTable.getByRole("button", { name: "Why H1" });
+    await why.evaluate((b) => b.scrollIntoView({ block: "center" }));
+    await expect(why).toBeInViewport({ ratio: 1 });
+    const hidden = await scans.answerTable.evaluate(
+      (t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth,
+    );
+    expect(hidden).toBe(0);
+  });
+
   test("a USER sees the waiting checkpoint but cannot answer it", async ({
     page,
   }) => {

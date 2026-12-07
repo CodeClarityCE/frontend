@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronRight } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 
 import { MemberRole } from "@/codeclarity_components/organizations/organization.entity";
@@ -119,6 +120,9 @@ const answered = computed(() =>
     .map((cp) => ({ cp, entry: timelineEntry(cp, props.scan.mode) })),
 );
 
+// Past checkpoints show one line each; these are opened.
+const opened = ref<Record<string, boolean>>({});
+
 const MARK_LABELS = { suggested: "Suggested", typed: "Typed" } as const;
 
 function answeredLine(decider: string, on: string | null): string {
@@ -221,17 +225,35 @@ const decisionLine = (d: TimelineDecision): string => {
         <li
           v-for="{ cp, entry } in answered"
           :key="cp.id"
-          class="flex flex-col gap-2"
+          class="flex flex-col gap-1"
         >
           <div class="flex flex-wrap items-baseline gap-x-3">
             <h4 class="font-medium text-foreground-strong">
               {{ entry.title }}
             </h4>
+            <button
+              v-if="entry.counts"
+              type="button"
+              class="flex items-center gap-1 text-left text-sm hover:underline"
+              :aria-expanded="opened[cp.id] ?? false"
+              :aria-label="`${entry.title}: ${entry.counts}`"
+              @click="opened[cp.id] = !opened[cp.id]"
+            >
+              <ChevronRight
+                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                :class="{ 'rotate-90': opened[cp.id] }"
+                aria-hidden="true"
+              />
+              {{ entry.counts }}
+            </button>
             <span class="text-sm text-muted-foreground">{{
               answeredLine(entry.decider, cp.answered_on)
             }}</span>
           </div>
-          <ul class="flex flex-col gap-1 text-sm">
+          <ul
+            v-if="!entry.counts || opened[cp.id]"
+            class="flex flex-col gap-1 text-sm"
+          >
             <li
               v-for="(d, i) in entry.decisions"
               :key="i"

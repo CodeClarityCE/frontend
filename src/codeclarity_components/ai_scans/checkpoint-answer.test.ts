@@ -6,6 +6,7 @@ import {
   buildDecision,
   investigated,
   isPickList,
+  iterationItems,
   leftOut,
   NO_STEERING,
   pickGroups,
@@ -353,7 +354,7 @@ describe("steeringProblem", () => {
           redirect: empty,
         },
       ),
-    ).toBe("Pick an attack focus and write a reason for the redirect");
+    ).toBe("Pick an attack focus and write a reason");
     expect(
       steeringProblem(
         iteration,
@@ -456,27 +457,24 @@ describe("answerRows", () => {
     ]);
     expect(row!.caption).toBe("verifier confirmed, citations clean");
   });
+});
 
-  it("asks only about the iterated hypothesis at an iteration checkpoint", () => {
-    const rows = answerRows(
+describe("iterationItems", () => {
+  it("parts the hypothesis to decide on from its findings and the queue", () => {
+    const items = iterationItems(
       view(
         "iteration",
         [
-          {
-            id: "H1",
-            type: "hypothesis",
-            summary: "x",
-            suggestion: { action: "continue", rule: "first pass" },
-          },
+          { id: "H1", type: "hypothesis", summary: "x" },
+          { id: "F1", type: "finding", summary: "found" },
           { id: "H3", type: "hypothesis", summary: "y" },
         ],
         { hypothesis: "H1" },
       ),
     );
-    expect(rows.map((r) => r.options.map((o) => o.value))).toEqual([
-      ["continue", "stop", "stop-all", "redirect"],
-      [],
-    ]);
+    expect(items.current?.id).toBe("H1");
+    expect(items.found.map((i) => i.id)).toEqual(["F1"]);
+    expect(items.next.map((i) => i.id)).toEqual(["H3"]);
   });
 });
 

@@ -53,7 +53,7 @@ const iteration = checkpoint({
     seq: 3,
     kind: "iteration",
     hypothesis: "H1",
-    pass: 2,
+    pass: 1,
     passMax: 12,
     items: [
       {
@@ -62,9 +62,17 @@ const iteration = checkpoint({
         summary: "Admin route skips the role check",
         slice: "S1",
         focus: "injection",
-        suggestion: { action: "continue", rule: "the last pass found F1" },
+        severity: "high",
+        why: { explanation: "The reset route is mounted before the guard" },
+        suggestion: { action: "continue", rule: "next in line" },
       },
-      { id: "F1", type: "finding", summary: "Reset runs without a role check" },
+      {
+        id: "H2",
+        type: "hypothesis",
+        summary: "Login has no rate limit",
+        slice: "S2",
+        focus: "authentication",
+      },
     ],
   }),
 });
@@ -77,7 +85,9 @@ async function open(page: Page, cp: Record<string, unknown>, kind: string) {
     role: 2,
   });
   await scans.gotoScan("?tab=live");
-  await expect(scans.answerTable).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Waiting for an answer" }),
+  ).toBeVisible();
   return scans;
 }
 
@@ -143,15 +153,71 @@ test.describe("Steering a checkpoint with free text", () => {
     expect(scans.answers[0]!["decision"]).not.toHaveProperty("add");
   });
 
+  test("asks about one hypothesis, with its reasoning open and the queue folded", async ({
+    page,
+  }) => {
+    const scans = await open(page, iteration, "iteration");
+    await expect(
+      page.getByText("Should the scan investigate H1?"),
+    ).toBeVisible();
+    await expect(
+      page.getByText("The reset route is mounted before the guard"),
+    ).toBeVisible();
+    await expect(page.getByText("Login has no rate limit")).toBeHidden();
+    await expect(
+      page.getByRole("radio", { name: "Investigate it" }),
+    ).toBeChecked();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole("radio", { name: "Skip it", exact: true }).click();
+    await page.getByRole("button", { name: "Skip H1" }).click();
+    await expect.poll(() => scans.answers.length).toBe(1);
+    expect(scans.answers[0]!["decision"]).toEqual({
+      kind: "iteration",
+      action: "stop",
+      marks: { H1: "typed" },
+    });
+  });
+
+  test("Enter investigates the hypothesis as suggested", async ({ page }) => {
+    const scans = await open(page, iteration, "iteration");
+    await expect(
+      page.getByRole("button", { name: "Investigate H1" }),
+    ).toBeEnabled();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => scans.answers.length).toBe(1);
+    expect(scans.answers[0]).toMatchObject({
+      decision: {
+        kind: "iteration",
+        action: "continue",
+        marks: { H1: "suggested" },
+      },
+      why_count: 0,
+    });
+  });
+
+  test("fits a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, iteration, "iteration");
+    await page.getByRole("button", { name: "Up next (1)" }).click();
+    await expect(page.getByText("Login has no rate limit")).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
   test("redirects an iteration only once a focus and reason are given", async ({
     page,
   }) => {
     const scans = await open(page, iteration, "iteration");
-    await scans.answerTable
-      .getByRole("combobox", { name: "Decision for H1" })
-      .selectOption("redirect");
-    const form = page.getByRole("group", { name: "Redirect H1" });
-    const apply = page.getByRole("button", { name: "Apply 1 decision" });
+    await page
+      .getByRole("radio", { name: "Investigate something else instead" })
+      .click();
+    const form = page.getByRole("group", { name: "Instead of H1" });
+    const apply = page.getByRole("button", {
+      name: "Investigate this instead",
+    });
     await expect(apply).toBeDisabled();
     await expect(page.getByText("Pick an attack focus")).toBeVisible();
 
@@ -179,24 +245,21 @@ test.describe("Steering a checkpoint with free text", () => {
 
   test("leaves a guidance note on any item", async ({ page }) => {
     const scans = await open(page, iteration, "iteration");
-    await scans.answerTable
-      .getByRole("button", { name: "Add a note on F1" })
-      .click();
-    const note = scans.answerTable.getByRole("textbox", {
-      name: "Guidance note on F1",
-    });
+    await page.getByRole("button", { name: "Up next (1)" }).click();
+    await page.getByRole("button", { name: "Login has no rate limit" }).click();
+    const note = page.getByRole("textbox", { name: "Note for the scan on H2" });
     await note.fill("The token is also logged");
     await note.press("Enter");
     expect(scans.answers).toHaveLength(0);
 
-    await page.getByRole("button", { name: "Apply 2 decisions" }).click();
+    await page.getByRole("button", { name: "Investigate H1" }).click();
     await expect.poll(() => scans.answers.length).toBe(1);
     expect(scans.answers[0]!["decision"]).toEqual({
       kind: "iteration",
       action: "continue",
       guidance: [
         {
-          target: { kind: "finding", id: "F1" },
+          target: { kind: "hypothesis", id: "H2" },
           text: "The token is also logged",
         },
       ],

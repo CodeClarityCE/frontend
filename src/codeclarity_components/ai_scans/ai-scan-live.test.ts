@@ -317,6 +317,7 @@ describe("timelineEntry", () => {
     expect(timelineEntry(checkpoint(), AiScanMode.COMPANION)).toEqual({
       title: "Triage checkpoint",
       decider: "Mo Derator",
+      counts: "1 accepted, 1 rejected, 1 added, 1 note",
       decisions: [
         {
           id: "H1",
@@ -365,11 +366,12 @@ describe("timelineEntry", () => {
     expect(entry).toEqual({
       title: "Iteration checkpoint, pass 2/12",
       decider: "The scan (unattended)",
+      counts: null,
       decisions: [
         {
           id: "H1",
           summary: "Admin route skips the role check",
-          text: "Continue",
+          text: "Investigate",
           mark: null,
         },
       ],
@@ -412,13 +414,40 @@ describe("timelineEntry", () => {
         },
       }),
     ).toEqual(["Redirected to xss in HTTP server (Try the template)"]);
-    expect(text("iteration", { action: "stop-all" })).toEqual(["Stop all"]);
+    expect(text("iteration", { action: "stop-all" })).toEqual([
+      "Skip all that are left",
+    ]);
     expect(text("recon", { remove: ["S1"] })).toEqual(["Removed"]);
     expect(text("recon", {})).toEqual(["Kept every slice"]);
     expect(text("findings", { accepted: ["H1"], rejected: ["H2"] })).toEqual([
       "Accepted as Confirmed",
       "Rejected as False positive",
     ]);
+  });
+
+  it("sums up an iteration answered with a note, and leaves out its only pass", () => {
+    const entry = timelineEntry(
+      checkpoint({
+        kind: "iteration",
+        view: {
+          ...checkpoint().view,
+          kind: "iteration",
+          hypothesis: "H1",
+          pass: 1,
+          passMax: 12,
+        },
+        decision: {
+          kind: "iteration",
+          action: "stop",
+          guidance: [
+            { target: { kind: "hypothesis", id: "H2" }, text: "Check jobs" },
+          ],
+        },
+      }),
+      AiScanMode.COMPANION,
+    );
+    expect(entry.title).toBe("Iteration checkpoint");
+    expect(entry.counts).toBe("H1: Skip, 1 note");
   });
 
   it("says when nobody answered yet or the person left", () => {

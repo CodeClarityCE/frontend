@@ -151,7 +151,7 @@ export function steeringProblem(
   if (choices[view.hypothesis] !== "redirect") return null;
   const r = steering.redirect;
   if (!r?.attackFocus || r.reason.trim() === "") {
-    return "Pick an attack focus and write a reason for the redirect";
+    return "Pick an attack focus and write a reason";
   }
   return null;
 }
@@ -253,18 +253,38 @@ const OPTIONS: Record<string, AnswerOption[]> = {
     { value: "accept", label: "Accept: iterate" },
     { value: "reject", label: "Reject" },
   ],
-  iteration: [
-    { value: "continue", label: "Continue" },
-    { value: "stop", label: "Stop this hypothesis" },
-    { value: "stop-all", label: "Stop all iteration" },
-    { value: "redirect", label: "Redirect" },
-  ],
   finding: [
     { value: "none", label: "Leave unreviewed" },
     { value: "accept", label: "Accept: Confirmed" },
     { value: "reject", label: "Reject: False positive" },
   ],
 };
+
+/** What a person can decide about the next hypothesis. */
+export const ITERATION_OPTIONS: AnswerOption[] = [
+  { value: "continue", label: "Investigate it" },
+  { value: "stop", label: "Skip it" },
+  { value: "redirect", label: "Investigate something else instead" },
+  { value: "stop-all", label: "Skip it and everything after it" },
+];
+
+/** An iteration checkpoint's items: the hypothesis to decide on, its findings and the queue. */
+export function iterationItems(view: View): {
+  current: Item | null;
+  found: Item[];
+  next: Item[];
+} {
+  const rest = view.items.filter((i) => i.id !== view.hypothesis);
+  return {
+    current: view.items.find((i) => i.id === view.hypothesis) ?? null,
+    found: rest.filter((i) => i.type === "finding"),
+    next: rest.filter((i) => i.type === "hypothesis"),
+  };
+}
+
+/** A slice's title, or nothing when the view does not name it. */
+export const sliceTitleOf = (view: View, id: string | undefined): string =>
+  (view.slices ?? []).find((s) => s.id === id)?.title ?? "";
 
 const SEVERITY_RANK: Record<string, number> = {
   critical: 0,
@@ -302,9 +322,7 @@ function originalOf(item: Item, shown: Set<string>): string | null {
 /** The checkpoint's rows, those to decide on first, with rule duplicates folded under their original. */
 export function answerRows(view: View): AnswerRow[] {
   const toRow = (item: Item): AnswerRow => {
-    const options = isDecidable(view, item)
-      ? (OPTIONS[view.kind === "iteration" ? "iteration" : item.type] ?? [])
-      : [];
+    const options = isDecidable(view, item) ? (OPTIONS[item.type] ?? []) : [];
     return {
       item,
       options,

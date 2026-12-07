@@ -95,11 +95,9 @@ test.describe("AI scan Live tab", () => {
     await expect(entries.nth(1)).toContainText(
       "Went on with the suggested picks",
     );
+    await expect(entries.nth(2)).toContainText("Iteration checkpoint");
     await expect(entries.nth(2)).toContainText(
-      "Iteration checkpoint, pass 1/12",
-    );
-    await expect(entries.nth(2)).toContainText(
-      "H1 Admin route skips the role check: Continue",
+      "H1 Admin route skips the role check: Investigate",
     );
     for (const i of [0, 1, 2]) {
       await expect(entries.nth(i)).toContainText("The scan (unattended)");
@@ -226,6 +224,11 @@ test.describe("AI scan Live tab", () => {
       has: page.getByRole("heading", { name: "Triage checkpoint" }),
     });
     await expect(triage).toContainText("Mo Derator");
+    // Several decisions fold into one line until opened.
+    await expect(triage.getByRole("listitem")).toHaveCount(0);
+    await triage
+      .getByRole("button", { name: "1 accepted, 1 rejected" })
+      .click();
     const h1 = triage.getByRole("listitem").filter({ hasText: "H1" });
     await expect(h1).toContainText("Accepted");
     await expect(h1).toContainText("Suggested");
@@ -237,6 +240,7 @@ test.describe("AI scan Live tab", () => {
       has: page.getByRole("heading", { name: "Findings checkpoint" }),
     });
     await expect(findings).toContainText("Ada Admin");
+    await findings.getByRole("button", { name: "1 confirmed, 1 note" }).click();
     await expect(findings).toContainText(
       "F3 SQL from the query: Accepted as Confirmed",
     );

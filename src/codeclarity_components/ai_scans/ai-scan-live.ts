@@ -190,13 +190,15 @@ export interface TimelineDecision {
 export interface TimelineEntry {
   title: string;
   decider: string;
+  /** Several decisions in a few words, like "3 accepted, 47 rejected"; null when one says it all. */
+  counts: string | null;
   decisions: TimelineDecision[];
 }
 
 const ITERATION_ACTIONS: Record<string, string> = {
-  continue: "Continue",
-  stop: "Stop",
-  "stop-all": "Stop all",
+  continue: "Investigate",
+  stop: "Skip",
+  "stop-all": "Skip all that are left",
 };
 
 /** A past checkpoint as the Live tab's timeline shows it. */
@@ -207,10 +209,41 @@ export function timelineEntry(
   const view = cp.view;
   const kind = cp.kind.charAt(0).toUpperCase() + cp.kind.slice(1);
   let title = `${kind} checkpoint`;
-  if (view.pass !== undefined) {
+  // Only older scans asked again after the first pass.
+  if (view.pass !== undefined && view.pass > 1) {
     title += `, pass ${view.pass}${view.passMax ? `/${view.passMax}` : ""}`;
   }
-  return { title, decider: decider(cp, mode), decisions: decisions(cp) };
+  const list = decisions(cp);
+  return {
+    title,
+    decider: decider(cp, mode),
+    counts: list.length > 1 ? counts(cp) : null,
+    decisions: list,
+  };
+}
+
+function counts(cp: AiScanCheckpoint): string {
+  const d = cp.decision;
+  const notes = d?.guidance?.length ?? 0;
+  const parts: [number | undefined, string][] = [
+    [d?.remove?.length, "removed"],
+    [d?.change?.length, "changed"],
+    [d?.accept?.length, "accepted"],
+    [d?.reject?.length, "rejected"],
+    [d?.accepted?.length, "confirmed"],
+    [d?.rejected?.length, "false positive"],
+    [d?.add?.length, "added"],
+    [notes, notes === 1 ? "note" : "notes"],
+  ];
+  const text = parts.filter(([n]) => n).map(([n, word]) => `${n} ${word}`);
+  if (d?.kind === "iteration") {
+    const action =
+      d.action === "redirect"
+        ? "Redirected"
+        : (ITERATION_ACTIONS[d.action ?? ""] ?? d.action ?? "");
+    text.unshift(`${cp.view.hypothesis ?? ""}: ${action}`);
+  }
+  return text.join(", ");
 }
 
 function decider(cp: AiScanCheckpoint, mode: AiScanMode): string {

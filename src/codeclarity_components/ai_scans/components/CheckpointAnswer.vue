@@ -42,12 +42,13 @@ import {
 } from "../checkpoint-answer";
 
 import CheckpointHypothesisForm from "./CheckpointHypothesisForm.vue";
+import CheckpointIteration from "./CheckpointIteration.vue";
 import CheckpointPicks from "./CheckpointPicks.vue";
 import CheckpointWhySheet from "./CheckpointWhySheet.vue";
 
 type Item = AiScanCheckpoint["view"]["items"][number];
 
-// A waiting checkpoint, as a pick list at triage and else a table with a decision per item, and the Apply bar.
+// A waiting checkpoint and the Apply bar: a pick list at triage, one hypothesis at iteration, else a table.
 const props = defineProps<{
   orgId: string;
   projectId: string;
@@ -112,11 +113,21 @@ const picking = computed(() => isPickList(view.value));
 const picks = computed(() =>
   investigated(view.value, choices.value, steering.value),
 );
+const ITERATION_LABELS: Record<string, (id: string) => string> = {
+  continue: (id) => `Investigate ${id}`,
+  stop: (id) => `Skip ${id}`,
+  redirect: () => "Investigate this instead",
+  "stop-all": () => "Skip all that are left",
+};
 const applyLabel = computed(() => {
   if (picking.value) {
     return picks.value === 1
       ? "Investigate this one"
       : `Investigate these ${picks.value}`;
+  }
+  if (view.value.kind === "iteration") {
+    const label = ITERATION_LABELS[choices.value[view.value.hypothesis ?? ""]!];
+    if (label) return label(view.value.hypothesis ?? "");
   }
   const n = decisionCount.value;
   return `Apply ${n} ${n === 1 ? "decision" : "decisions"}`;
@@ -170,10 +181,9 @@ const shownRows = computed(() =>
 );
 
 type Column = "exposure" | "severity" | "confidence" | "verdict" | "overlap";
-const COLUMNS: Record<CheckpointKind, Column[]> = {
+const COLUMNS: Record<Exclude<CheckpointKind, "iteration">, Column[]> = {
   recon: ["exposure"],
   triage: ["severity", "confidence", "overlap"],
-  iteration: ["severity", "confidence", "overlap"],
   findings: ["severity", "confidence", "verdict", "overlap"],
 };
 const COLUMN_LABELS: Record<Column, string> = {
@@ -190,7 +200,9 @@ const EXPOSURE_LABELS: Record<string, string> = {
   internal: "Internal",
   "library-input": "Library input",
 };
-const columns = computed(() => COLUMNS[view.value.kind]);
+const columns = computed(() =>
+  view.value.kind === "iteration" ? [] : COLUMNS[view.value.kind],
+);
 
 function cell(item: Item, column: Column): string {
   if (column === "overlap") return (item.overlap ?? []).join(", ");
@@ -229,10 +241,8 @@ const header = computed(() => {
     return "Triage checkpoint. Choose which suspected vulnerabilities the scan investigates.";
   }
   if (v.kind !== "iteration") return HEADERS[v.kind];
-  const pass = v.pass
-    ? `, pass ${v.pass}${v.passMax ? `/${v.passMax}` : ""}`
-    : "";
-  return `Iteration checkpoint${pass} on ${v.hypothesis ?? ""}. Applying continues, stops or redirects this hypothesis.`;
+  const passes = v.passMax ? `, up to ${v.passMax} passes,` : "";
+  return `Iteration checkpoint. Should the scan investigate ${v.hypothesis ?? "this"}? It then works on it${passes} without asking again.`;
 });
 
 // What each id letter stands for, for the item types on this checkpoint.
@@ -315,6 +325,15 @@ const rowKey = (r: AnswerRow): string => r.item.id;
 
     <CheckpointPicks
       v-if="picking"
+      v-model:choices="choices"
+      v-model:notes="notes"
+      :view="view"
+      :can-answer="props.canAnswer"
+      @explained="whyCount++"
+    />
+
+    <CheckpointIteration
+      v-else-if="view.kind === 'iteration'"
       v-model:choices="choices"
       v-model:notes="notes"
       :view="view"
@@ -438,11 +457,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
                 </span>
               </div>
               <span v-else class="whitespace-nowrap text-muted-foreground">
-                {{
-                  row.item.type === "gap"
-                    ? "Not in any slice"
-                    : "Nothing to decide"
-                }}
+                Not in any slice
               </span>
             </TableCell>
             <TableCell class="align-top">
@@ -462,7 +477,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
     </div>
 
     <nav
-      v-if="!picking && pageCount > 1"
+      v-if="!picking && view.kind !== 'iteration' && pageCount > 1"
       aria-label="Checkpoint pages"
       class="flex items-center gap-2 text-sm"
     >
@@ -489,7 +504,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
       <CheckpointHypothesisForm
         v-if="redirecting"
         v-model="redirect"
-        :legend="`Redirect ${redirecting.id}`"
+        :legend="`Instead of ${redirecting.id}`"
         :slices="slices"
         :catalog="view.catalog"
         :same-slice="`Same slice (${sliceTitle(redirecting.slice ?? '')})`"

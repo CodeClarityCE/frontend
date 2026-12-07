@@ -2,12 +2,10 @@
 import { ChevronRight } from "@lucide/vue";
 import { computed, nextTick, ref, useId } from "vue";
 
-import { SeverityBadge } from "@/base_components/page";
 import { Button } from "@/shadcn/ui/button";
 import { Input } from "@/shadcn/ui/input";
 import { Label } from "@/shadcn/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/shadcn/ui/native-select";
-import { Textarea } from "@/shadcn/ui/textarea";
 import { SEVERITY_LABELS, SEVERITY_LEVELS } from "@/utils/severity";
 
 import type { AiScanCheckpoint } from "../ai-scan.entity";
@@ -15,9 +13,11 @@ import {
   type Choices,
   leftOut,
   pickGroups,
-  whyEvidence,
+  sliceTitleOf,
 } from "../checkpoint-answer";
 import { aiFindingSeverity } from "../finding-display";
+
+import CheckpointItem from "./CheckpointItem.vue";
 
 type View = AiScanCheckpoint["view"];
 type Item = View["items"][number];
@@ -64,9 +64,6 @@ const severities = computed(() =>
   ),
 );
 
-const sliceTitle = (item: Item): string =>
-  (props.view.slices ?? []).find((s) => s.id === item.slice)?.title ?? "";
-
 function matches(item: Item): boolean {
   if (
     severity.value !== "" &&
@@ -74,7 +71,12 @@ function matches(item: Item): boolean {
   ) {
     return false;
   }
-  const text = [item.id, item.summary, sliceTitle(item), item.focus ?? ""]
+  const text = [
+    item.id,
+    item.summary,
+    sliceTitleOf(props.view, item.slice),
+    item.focus ?? "",
+  ]
     .join(" ")
     .toLowerCase();
   return text.includes(search.value.trim().toLowerCase());
@@ -119,17 +121,8 @@ async function choose(item: Item, group: GroupKey): Promise<void> {
   heading?.focus({ preventScroll: true });
 }
 
-const explanation = (item: Item): string | null =>
-  whyEvidence(item.why).explanation;
-
-// The hypotheses this one was said to repeat, by name.
-function related(item: Item): Item[] {
-  const ids = (item.overlap ?? []).map((o) => o.replace(/^[=~] /, ""));
-  return props.view.items.filter((i) => ids.includes(i.id));
-}
-
-function setNote(item: Item, text: string | number): void {
-  notes.value = { ...notes.value, [item.id]: String(text) };
+function setNote(item: Item, text: string): void {
+  notes.value = { ...notes.value, [item.id]: text };
 }
 </script>
 
@@ -194,99 +187,28 @@ function setNote(item: Item, text: string | number): void {
         </p>
         <ul v-else :aria-label="g.title" class="divide-y border-t">
           <li v-for="item in g.shown" :key="item.id" class="p-3">
-            <!-- Wide: severity, text, button in a line. Narrow: the text gets its own line. -->
-            <div
-              class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 @2xl:grid-cols-[7.5rem_minmax(0,1fr)_auto]"
+            <CheckpointItem
+              :view="props.view"
+              :item="item"
+              :can-answer="props.canAnswer"
+              :caption="g.key === 'skip' ? item.suggestion?.rule : undefined"
+              :open="expanded.has(item.id)"
+              :note="notes[item.id] ?? ''"
+              @update:open="toggle(item)"
+              @update:note="(text) => setNote(item, text)"
             >
-              <div class="flex items-center gap-2 text-sm">
-                <SeverityBadge
-                  v-if="aiFindingSeverity(item.severity ?? null)"
-                  :level="aiFindingSeverity(item.severity ?? null)!"
-                />
-                <span class="font-mono text-muted-foreground">{{
-                  item.id
-                }}</span>
-              </div>
-              <div
-                class="col-span-2 row-start-2 min-w-0 text-sm @2xl:col-span-1 @2xl:col-start-2 @2xl:row-start-1"
-              >
-                <button
-                  type="button"
-                  class="flex items-start gap-1 text-left text-foreground-strong wrap-anywhere hover:underline"
-                  :aria-expanded="expanded.has(item.id)"
-                  @click="toggle(item)"
+              <template #action>
+                <Button
+                  v-if="props.canAnswer"
+                  variant="outline"
+                  size="sm"
+                  :aria-label="`${g.key === 'investigate' ? 'Skip' : 'Investigate'} ${item.id}`"
+                  @click="choose(item, g.key)"
                 >
-                  <ChevronRight
-                    class="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform"
-                    :class="{ 'rotate-90': expanded.has(item.id) }"
-                    aria-hidden="true"
-                  />
-                  <span class="min-w-0">{{
-                    item.summary || "(no summary)"
-                  }}</span>
-                </button>
-                <p class="pl-5 text-muted-foreground wrap-anywhere">
-                  {{ sliceTitle(item) }}
-                </p>
-                <p
-                  v-if="g.key === 'skip' && item.suggestion"
-                  class="pl-5 text-muted-foreground first-letter:uppercase"
-                >
-                  {{ item.suggestion.rule }}
-                </p>
-              </div>
-              <Button
-                v-if="props.canAnswer"
-                variant="outline"
-                size="sm"
-                class="col-start-2 row-start-1 @2xl:col-start-3"
-                :aria-label="`${g.key === 'investigate' ? 'Skip' : 'Investigate'} ${item.id}`"
-                @click="choose(item, g.key)"
-              >
-                {{ g.key === "investigate" ? "Skip" : "Investigate" }}
-              </Button>
-            </div>
-            <div
-              v-if="expanded.has(item.id)"
-              class="mt-3 flex flex-col gap-3 text-sm pl-5 @2xl:ml-34"
-            >
-              <p
-                v-if="explanation(item)"
-                class="max-w-prose leading-relaxed wrap-anywhere"
-              >
-                {{ explanation(item) }}
-              </p>
-              <p class="text-muted-foreground">
-                Attack type {{ item.focus ?? "unknown"
-                }}<template v-if="item.confidence"
-                  >, confidence {{ item.confidence }}</template
-                >
-              </p>
-              <div v-if="related(item).length > 0">
-                <p class="font-medium">Looks similar to</p>
-                <ul>
-                  <li v-for="r in related(item)" :key="r.id">
-                    <span class="font-mono text-muted-foreground">{{
-                      r.id
-                    }}</span>
-                    {{ r.summary }}
-                  </li>
-                </ul>
-              </div>
-              <div v-if="props.canAnswer" class="flex flex-col gap-1">
-                <Label :for="`${id}-note-${item.id}`"
-                  >Note for the scan on {{ item.id }}</Label
-                >
-                <Textarea
-                  :id="`${id}-note-${item.id}`"
-                  :model-value="notes[item.id] ?? ''"
-                  placeholder="The model reads this when it investigates"
-                  rows="2"
-                  class="max-w-prose text-sm"
-                  @update:model-value="(text) => setNote(item, text)"
-                />
-              </div>
-            </div>
+                  {{ g.key === "investigate" ? "Skip" : "Investigate" }}
+                </Button>
+              </template>
+            </CheckpointItem>
           </li>
         </ul>
       </template>

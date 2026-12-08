@@ -78,6 +78,7 @@ export const APIErrors = {
   FigureVersionNotCurrent: "FigureVersionNotCurrent",
   AiScansNotEnabled: "AiScansNotEnabled",
   AiScanNotActive: "AiScanNotActive",
+  AiScanHypothesisNotQueued: "AiScanHypothesisNotQueued",
   AiScanEndpointAddressNotAllowed: "AiScanEndpointAddressNotAllowed",
   AiScanEndpointUnavailable: "AiScanEndpointUnavailable",
   AiScanEndpointConsentRequired: "AiScanEndpointConsentRequired",

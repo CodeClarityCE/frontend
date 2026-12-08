@@ -55,21 +55,20 @@ export function startingChoices(view: View): Choices {
   );
 }
 
-/** A hypothesis typed into the add or redirect form; an empty sliceId keeps the current slice. */
+/** A hypothesis typed into the add form. */
 export interface HypothesisInput {
   sliceId: string;
   attackFocus: string;
   reason: string;
 }
 
-/** Free text a person adds: hypotheses (triage), a redirect (iteration) and notes by item id. */
+/** Free text a person adds: hypotheses (triage) and notes by item id. */
 export interface Steering {
   added: HypothesisInput[];
-  redirect: HypothesisInput | null;
   notes: Record<string, string>;
 }
 
-export const NO_STEERING: Steering = { added: [], redirect: null, notes: {} };
+export const NO_STEERING: Steering = { added: [], notes: {} };
 
 // Items a guidance note may target; the service refuses notes on coverage gaps.
 export const takesNote = (item: Item): boolean => item.type !== "gap";
@@ -85,15 +84,6 @@ function guidanceOf(
       text: notes[i.id]!.trim(),
     }));
   return out.length > 0 ? out : undefined;
-}
-
-function redirectOf(r: HypothesisInput): CheckpointDecision["redirect"] {
-  const out: NonNullable<CheckpointDecision["redirect"]> = {
-    attackFocus: r.attackFocus,
-    reason: r.reason.trim(),
-  };
-  if (r.sliceId) out.sliceId = r.sliceId;
-  return out;
 }
 
 /** True for a triage view that names its picks; one stored by an older service does not. */
@@ -147,12 +137,6 @@ export function steeringProblem(
       ? "Pick at least one hypothesis, or stop the scan"
       : null;
   }
-  if (view.kind !== "iteration" || !view.hypothesis) return null;
-  if (choices[view.hypothesis] !== "redirect") return null;
-  const r = steering.redirect;
-  if (!r?.attackFocus || r.reason.trim() === "") {
-    return "Pick an attack focus and write a reason";
-  }
   return null;
 }
 
@@ -166,7 +150,7 @@ function markOf(view: View, item: Item, chosen: string): CheckpointMark | null {
   return untouched && view.kind !== "iteration" ? null : "typed";
 }
 
-// A mark per decided item, and "typed" on everything a person wrote (add:<i>, guidance:<i>, redirect).
+// A mark per decided item, and "typed" on everything a person wrote (add:<i>, guidance:<i>).
 function marksOf(
   view: View,
   items: Item[],
@@ -180,7 +164,6 @@ function marksOf(
   }
   (d.add ?? []).forEach((_, n) => (marks[`add:${n}`] = "typed"));
   (d.guidance ?? []).forEach((_, n) => (marks[`guidance:${n}`] = "typed"));
-  if (d.redirect) marks.redirect = "typed";
   return marks;
 }
 
@@ -214,9 +197,6 @@ export function buildDecision(
   } else if (view.kind === "iteration") {
     const current = items[0];
     if (current) d.action = choice(current);
-    if (d.action === "redirect" && steering.redirect) {
-      d.redirect = redirectOf(steering.redirect);
-    }
   } else if (view.kind === "findings") {
     d.accepted = ids(picked("accept"));
     d.rejected = ids(picked("reject"));
@@ -264,7 +244,6 @@ const OPTIONS: Record<string, AnswerOption[]> = {
 export const ITERATION_OPTIONS: AnswerOption[] = [
   { value: "continue", label: "Investigate it" },
   { value: "stop", label: "Skip it" },
-  { value: "redirect", label: "Investigate something else instead" },
   { value: "stop-all", label: "Skip it and everything after it" },
 ];
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./helpers/a11y.mjs";
 import {
@@ -6,6 +6,7 @@ import {
   aiScanDetail,
   AiScansPage,
   checkpoint,
+  hypothesis,
 } from "./pages/ai-scans.page.mjs";
 
 // An hour and twelve minutes after the running scans below started.
@@ -127,23 +128,16 @@ test.describe("AI scan Live tab", () => {
           lastResponseAt: "2026-12-01T10:12:48.000Z",
         },
       });
-    const hypothesis = (key: string, summary: string) => ({
-      key,
-      summary,
-      focus: "authentication",
-      severity: "high",
-      confidence: "medium",
-      status: "proposed",
-      slice: { key: "S1", title: "HTTP server" },
-    });
-    const first = hypothesis("H1", "Login has no rate limit");
+    const proposed = (key: string, summary: string) =>
+      hypothesis(key, { summary, status: "proposed" });
+    const first = proposed("H1", "Login has no rate limit");
     const scans = new AiScansPage(page);
     await scans.signInWithScans({
       scanReads: [triage(10, 1), triage(11, 2)],
       checkpoints: [checkpoint({ kind: "recon", decision: { kind: "recon" } })],
       hypothesisReads: [
         [first],
-        [first, hypothesis("H2", "Owner can leave the organization")],
+        [first, proposed("H2", "Owner can leave the organization")],
       ],
     });
     await scans.gotoScan("?tab=live");
@@ -307,6 +301,111 @@ test.describe("AI scan Live tab", () => {
     await page.clock.runFor(60_000);
     expect(scans.reads.scan).toBe(3);
     expect(scans.reads.checkpoints).toBe(3);
+  });
+});
+
+test.describe("AI scan investigation queue", () => {
+  const rows = [
+    hypothesis("H1", { queue: 2 }),
+    hypothesis("H2", { status: "not-picked" }),
+    hypothesis("H3", { status: "stopped", passes: 6, stop: "nothing-new" }),
+    hypothesis("H4", { status: "iterating" }),
+    hypothesis("H9", { queue: 1 }),
+  ];
+  const companion = { ...running, mode: "companion" };
+
+  async function open(
+    page: Page,
+    options: Parameters<AiScansPage["signInWithScans"]>[0] = {},
+  ) {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      scan: companion,
+      checkpoints: [checkpoint()],
+      hypothesisReads: [rows],
+      role: 2,
+      ...options,
+    });
+    await scans.gotoScan("?tab=live");
+    const queue = page.getByRole("region", { name: "Investigation queue" });
+    await expect(queue).toBeVisible();
+    return { scans, queue };
+  }
+
+  test("shows what runs now, what comes next in order and what is done", async ({
+    page,
+  }) => {
+    const { queue } = await open(page);
+    await expect(
+      queue.getByRole("list", { name: "Investigating now" }),
+    ).toContainText("H4 Summary of H4");
+    const next = queue
+      .getByRole("list", { name: "Up next (2)" })
+      .getByRole("listitem");
+    await expect(next).toHaveCount(2);
+    await expect(next.nth(0)).toContainText("H9");
+    await expect(next.nth(1)).toContainText("H1");
+    await expect(queue).not.toContainText("H2");
+    await queue.getByRole("button", { name: "Done (1)" }).click();
+    await expect(queue.getByRole("list", { name: "Done" })).toContainText(
+      "6 passes, nothing new came up",
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test("skips the running and a queued hypothesis, and takes one back", async ({
+    page,
+  }) => {
+    const { scans, queue } = await open(page);
+    await queue.getByRole("button", { name: "Skip H4" }).click();
+    await expect(queue).toContainText(
+      "Stops after this pass, skipped by Mo Derator",
+    );
+    await queue.getByRole("button", { name: "Skip H9" }).click();
+    await expect(queue).toContainText(
+      "Will not be investigated, skipped by Mo Derator",
+    );
+    await expectNoAxeViolations(page);
+    await queue.getByRole("button", { name: "Undo skipping H9" }).click();
+    await expect(queue.getByRole("button", { name: "Skip H9" })).toBeVisible();
+    expect(scans.skips).toEqual([
+      { key: "H4", skipped: true },
+      { key: "H9", skipped: true },
+      { key: "H9", skipped: false },
+    ]);
+  });
+
+  test("says when the scan is already done with a hypothesis", async ({
+    page,
+  }) => {
+    const { queue } = await open(page, {
+      skipError: {
+        status_code: 409,
+        status: "failure",
+        error_code: "AiScanHypothesisNotQueued",
+        error_message: "Too late",
+      },
+    });
+    await queue.getByRole("button", { name: "Skip H4" }).click();
+    await expect(
+      page.getByText("The scan is already done with H4"),
+    ).toBeVisible();
+  });
+
+  test("a member sees the queue without Skip", async ({ page }) => {
+    const { queue } = await open(page, { role: 3 });
+    await expect(queue).toContainText("H4 Summary of H4");
+    await expect(queue.getByRole("button", { name: /Skip/ })).toHaveCount(0);
+  });
+
+  test("fits a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { queue } = await open(page);
+    await expect(queue.getByRole("button", { name: "Skip H4" })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 });
 

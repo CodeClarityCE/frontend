@@ -15,6 +15,7 @@ import {
   type AiScanCheckpoint,
   AiScanCheckpointStatus,
   type AiScanDetail,
+  isActiveScan,
 } from "../ai-scan.entity";
 import {
   currentStep,
@@ -27,6 +28,7 @@ import { AiScansRepository } from "../ai-scans.repository";
 
 import AiScanHypotheses from "./AiScanHypotheses.vue";
 import AiScanProgressLine from "./AiScanProgressLine.vue";
+import AiScanQueue from "./AiScanQueue.vue";
 import CheckpointAnswer from "./CheckpointAnswer.vue";
 
 // The Live tab: current step, progress line and the timeline of answered checkpoints.
@@ -107,6 +109,16 @@ const activity = computed(() =>
     : modelActivity(props.scan, checkpoints.value, new Date()),
 );
 
+// Once triage picked, while the passes run; a waiting checkpoint shows its own list.
+const showQueue = computed(
+  () =>
+    isActiveScan(props.scan.status) &&
+    checkpoints.value !== null &&
+    !waiting.value &&
+    props.scan.progress?.hypothesesLeft !== undefined &&
+    props.scan.progress.hypothesesCap === undefined,
+);
+
 // The triage checkpoint's own table already lists every hypothesis.
 const showHypotheses = computed(
   () =>
@@ -175,6 +187,14 @@ const decisionLine = (d: TimelineDecision): string => {
         :scan="props.scan"
       />
     </div>
+
+    <AiScanQueue
+      v-if="showQueue"
+      :org-id="props.orgId"
+      :project-id="props.projectId"
+      :scan="props.scan"
+      :can-skip="canAnswer"
+    />
 
     <section
       v-if="waiting"

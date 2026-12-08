@@ -2,6 +2,7 @@ import {
   type AiScan,
   type AiScanCheckpoint,
   AiScanCheckpointStatus,
+  type AiScanHypothesis,
   AiScanMode,
   AiScanStatus,
   type CheckpointKind,
@@ -49,6 +50,39 @@ export function currentStep(
   const triage = triageProgress(scan);
   if (triage) return `Triage: slice ${triage.current} of ${triage.total}`;
   return STEP_LABELS[stage] ?? (stage || "Starting");
+}
+
+/** The chosen hypotheses: the one being investigated, those to come in order, and those done. */
+export function hypothesisQueue(
+  hypotheses: AiScanHypothesis[],
+): Record<"now" | "next" | "done", AiScanHypothesis[]> {
+  const of = (status: string): AiScanHypothesis[] =>
+    hypotheses.filter((h) => h.status === status);
+  return {
+    now: of("iterating"),
+    next: of("picked").sort((a, b) => (a.queue ?? 0) - (b.queue ?? 0)),
+    done: of("stopped"),
+  };
+}
+
+// Why a hypothesis's passes ended.
+const STOP_LABELS: Record<string, string> = {
+  "verifier-accepted": "the verifier accepted a finding",
+  "nothing-new": "nothing new came up",
+  "pass-max": "all passes used",
+  "user-stopped": "stopped by a person",
+};
+
+/** How a hypothesis ended, like "6 passes, nothing new came up". */
+export function endedText(
+  h: Pick<AiScanHypothesis, "passes" | "stop" | "skipped_by">,
+): string {
+  const passes = `${h.passes} ${h.passes === 1 ? "pass" : "passes"}`;
+  if (h.stop === "user-skipped") {
+    const by = h.skipped_by ? ` by ${h.skipped_by.name}` : "";
+    return h.passes === 0 ? `Skipped${by}` : `Skipped${by} after ${passes}`;
+  }
+  return [passes, STOP_LABELS[h.stop ?? ""]].filter(Boolean).join(", ");
 }
 
 /** How far triage is while it runs; null in any other step. */
@@ -237,10 +271,7 @@ function counts(cp: AiScanCheckpoint): string {
   ];
   const text = parts.filter(([n]) => n).map(([n, word]) => `${n} ${word}`);
   if (d?.kind === "iteration") {
-    const action =
-      d.action === "redirect"
-        ? "Redirected"
-        : (ITERATION_ACTIONS[d.action ?? ""] ?? d.action ?? "");
+    const action = ITERATION_ACTIONS[d.action ?? ""] ?? d.action ?? "";
     text.unshift(`${cp.view.hypothesis ?? ""}: ${action}`);
   }
   return text.join(", ");
@@ -333,11 +364,7 @@ function iteration(
   cp: AiScanCheckpoint,
 ): void {
   const hypothesis = cp.view.hypothesis ?? "";
-  const text =
-    d.action === "redirect" && d.redirect
-      ? `Redirected to ${list.where(d.redirect.attackFocus, d.redirect.sliceId)} (${d.redirect.reason})`
-      : (ITERATION_ACTIONS[d.action ?? ""] ?? d.action ?? "");
-  list.about(hypothesis, text);
+  list.about(hypothesis, ITERATION_ACTIONS[d.action ?? ""] ?? d.action ?? "");
 }
 
 function findings(list: DecisionList, d: StoredDecision): void {

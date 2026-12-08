@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AiScanCheckpoint,
   AiScanCheckpointStatus,
+  type AiScanHypothesis,
   AiScanMode,
   AiScanStatus,
   type CheckpointKind,
@@ -10,12 +11,44 @@ import {
 import {
   costText,
   currentStep,
+  endedText,
+  hypothesisQueue,
   modelActivity,
   progressLine,
   timelineEntry,
   tokensText,
   triageProgress,
 } from "./ai-scan-live";
+
+describe("hypothesisQueue", () => {
+  it("lists the one being investigated, those to come in queue order and those done", () => {
+    const h = (key: string, status: string, queue: number | null = null) =>
+      ({ key, status, queue }) as AiScanHypothesis;
+    const queue = hypothesisQueue([
+      h("H1", "picked", 2),
+      h("H2", "not-picked"),
+      h("H3", "stopped"),
+      h("H4", "iterating"),
+      h("H9", "picked", 1),
+    ]);
+    expect(queue.now.map((x) => x.key)).toEqual(["H4"]);
+    expect(queue.next.map((x) => x.key)).toEqual(["H9", "H1"]);
+    expect(queue.done.map((x) => x.key)).toEqual(["H3"]);
+  });
+});
+
+describe("endedText", () => {
+  const mo = { id: "u1", name: "Mo Derator" };
+  it.each([
+    [6, "nothing-new", null, "6 passes, nothing new came up"],
+    [0, "user-skipped", mo, "Skipped by Mo Derator"],
+    [1, "user-skipped", mo, "Skipped by Mo Derator after 1 pass"],
+    [2, "user-skipped", null, "Skipped after 2 passes"],
+    [3, null, null, "3 passes"],
+  ])("%i passes ended by %s", (passes, stop, skipped_by, text) => {
+    expect(endedText({ passes, stop, skipped_by })).toBe(text);
+  });
+});
 
 describe("currentStep", () => {
   it("names the iteration pass and the hypothesis it is on", () => {
@@ -391,7 +424,7 @@ describe("timelineEntry", () => {
     ]);
   });
 
-  it("names a redirect, removed slices and reviewed findings", () => {
+  it("names a skipped rest, removed slices and reviewed findings", () => {
     const text = (
       kind: CheckpointKind,
       decision: Record<string, unknown>,
@@ -404,16 +437,6 @@ describe("timelineEntry", () => {
         }),
         AiScanMode.COMPANION,
       ).decisions.map((d) => d.text);
-    expect(
-      text("iteration", {
-        action: "redirect",
-        redirect: {
-          sliceId: "S1",
-          attackFocus: "xss",
-          reason: "Try the template",
-        },
-      }),
-    ).toEqual(["Redirected to xss in HTTP server (Try the template)"]);
     expect(text("iteration", { action: "stop-all" })).toEqual([
       "Skip all that are left",
     ]);

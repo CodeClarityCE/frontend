@@ -112,6 +112,19 @@ export class AiScansRepository extends BaseRepository {
     return response.data;
   }
 
+  /** Skips a queued or running hypothesis, or takes that back before it took effect. */
+  async skipHypothesis(
+    options: ScanOptions & { scanId: string; key: string; skipped: boolean },
+  ): Promise<void> {
+    await this.putRequest<unknown, { skipped: boolean }>({
+      data: { skipped: options.skipped },
+      url: this.buildUrl(
+        `${this.base(options)}/${options.scanId}/hypotheses/${options.key}/skip`,
+      ),
+      ...this.handlers(options),
+    });
+  }
+
   /** Answers a waiting checkpoint; the first answer wins and a later one gets 409. */
   async answerCheckpoint(
     options: ScanOptions & {

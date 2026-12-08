@@ -13,10 +13,8 @@ const props = defineProps<{
   legend: string;
   slices: { id: string; title: string }[];
   catalog: string[];
-  // Label of the empty slice choice, when keeping the current slice is allowed.
-  sameSlice?: string;
-  // Shows a submit button with this label.
-  submit?: string;
+  // The submit button's label.
+  submit: string;
 }>();
 const emit = defineEmits<{ submit: [] }>();
 const model = defineModel<HypothesisInput>({ required: true });
@@ -24,7 +22,7 @@ const model = defineModel<HypothesisInput>({ required: true });
 const id = useId();
 const complete = computed(
   () =>
-    (model.value.sliceId !== "" || props.sameSlice !== undefined) &&
+    model.value.sliceId !== "" &&
     model.value.attackFocus !== "" &&
     model.value.reason.trim() !== "",
 );
@@ -41,9 +39,6 @@ const complete = computed(
           v-model="model.sliceId"
           class="h-8 py-0 text-sm"
         >
-          <NativeSelectOption v-if="props.sameSlice !== undefined" value="">
-            {{ props.sameSlice }}
-          </NativeSelectOption>
           <NativeSelectOption
             v-for="s in props.slices"
             :key="s.id"
@@ -76,7 +71,7 @@ const complete = computed(
         class="text-sm"
       />
     </div>
-    <div v-if="props.submit">
+    <div>
       <Button
         variant="outline"
         size="sm"

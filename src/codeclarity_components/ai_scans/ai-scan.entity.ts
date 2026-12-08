@@ -64,6 +64,14 @@ export interface AiScanHypothesis {
   severity: string | null;
   confidence: string | null;
   status: string;
+  // Its place among those still to start, from 1.
+  queue: number | null;
+  // Set once its passes ended.
+  passes: number;
+  stop: string | null;
+  // Set when a person asked to skip it; it may not have taken effect yet.
+  skipped_on: string | null;
+  skipped_by: { id: string; name: string } | null;
   slice: { key: string; title: string };
 }
 
@@ -88,7 +96,7 @@ interface CheckpointItem {
   why?: Record<string, unknown>;
 }
 
-/** The four checkpoint kinds the service stops at. */
+/** The checkpoint kinds; only a scan an older service left waiting still asks at iteration. */
 export type CheckpointKind = "recon" | "triage" | "iteration" | "findings";
 
 /** What a checkpoint showed, as the service stored it. */
@@ -125,7 +133,6 @@ export interface CheckpointDecision {
   // triage: investigate only the accepted and added hypotheses.
   exact?: boolean;
   action?: string;
-  redirect?: { sliceId?: string; attackFocus: string; reason: string };
   accepted?: string[];
   rejected?: string[];
   guidance?: { target: { kind: string; id: string }; text: string }[];

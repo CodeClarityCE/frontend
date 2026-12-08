@@ -64,7 +64,7 @@ function about(h: AiScanHypothesis): string {
     `${h.slice.key} ${h.slice.title}`,
     h.severity && `Severity ${h.severity} (estimated)`,
     h.confidence && `Confidence ${h.confidence}`,
-    STATUS_LABELS[h.status],
+    h.stop === "user-skipped" ? "Skipped" : STATUS_LABELS[h.status],
   ]
     .filter(Boolean)
     .join(", ");

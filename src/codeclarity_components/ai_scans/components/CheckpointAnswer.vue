@@ -66,7 +66,7 @@ const view = computed(() => props.checkpoint.view);
 const rows = computed(() => answerRows(view.value));
 const choices = ref<Choices>(startingChoices(props.checkpoint.view));
 
-// Free text: hypotheses added at triage, a redirect at iteration, guidance notes by item id.
+// Free text: hypotheses added at triage and guidance notes by item id.
 const blankHypothesis = (sliceId: string): HypothesisInput => ({
   sliceId,
   attackFocus: "",
@@ -75,12 +75,10 @@ const blankHypothesis = (sliceId: string): HypothesisInput => ({
 const slices = computed(() => view.value.slices ?? []);
 const added = ref<HypothesisInput[]>([]);
 const draft = ref(blankHypothesis(slices.value[0]?.id ?? ""));
-const redirect = ref(blankHypothesis(""));
 const notes = ref<Record<string, string>>({});
 const openNotes = ref(new Set<string>());
 const steering = computed<Steering>(() => ({
   added: added.value,
-  redirect: redirect.value,
   notes: notes.value,
 }));
 const problem = computed(() =>
@@ -100,14 +98,6 @@ function openNote(id: string): void {
 const sliceTitle = (id: string): string =>
   slices.value.find((s) => s.id === id)?.title ?? id;
 
-// The iterated hypothesis, when its select is set to redirect.
-const redirecting = computed(() => {
-  const v = view.value;
-  if (v.kind !== "iteration" || !v.hypothesis) return null;
-  if (choices.value[v.hypothesis] !== "redirect") return null;
-  return v.items.find((i) => i.id === v.hypothesis) ?? null;
-});
-
 // What the button does: a pick list counts what is investigated, a table its decisions.
 const picking = computed(() => isPickList(view.value));
 const picks = computed(() =>
@@ -116,7 +106,6 @@ const picks = computed(() =>
 const ITERATION_LABELS: Record<string, (id: string) => string> = {
   continue: (id) => `Investigate ${id}`,
   stop: (id) => `Skip ${id}`,
-  redirect: () => "Investigate this instead",
   "stop-all": () => "Skip all that are left",
 };
 const applyLabel = computed(() => {
@@ -241,8 +230,7 @@ const header = computed(() => {
     return "Triage checkpoint. Choose which suspected vulnerabilities the scan investigates.";
   }
   if (v.kind !== "iteration") return HEADERS[v.kind];
-  const passes = v.passMax ? `, up to ${v.passMax} passes,` : "";
-  return `Iteration checkpoint. Should the scan investigate ${v.hypothesis ?? "this"}? It then works on it${passes} without asking again.`;
+  return `Iteration checkpoint. Should the scan investigate ${v.hypothesis ?? "this"}? It then goes on through all that are left without asking again.`;
 });
 
 // What each id letter stands for, for the item types on this checkpoint.
@@ -501,14 +489,6 @@ const rowKey = (r: AnswerRow): string => r.item.id;
     </nav>
 
     <template v-if="props.canAnswer">
-      <CheckpointHypothesisForm
-        v-if="redirecting"
-        v-model="redirect"
-        :legend="`Instead of ${redirecting.id}`"
-        :slices="slices"
-        :catalog="view.catalog"
-        :same-slice="`Same slice (${sliceTitle(redirecting.slice ?? '')})`"
-      />
       <template v-if="view.kind === 'triage'">
         <ul
           v-if="added.length > 0"

@@ -224,36 +224,6 @@ describe("buildDecision steering", () => {
     });
   });
 
-  it("redirects the iterated hypothesis, marked typed, on its slice unless another is picked", () => {
-    const redirect = { sliceId: "", attackFocus: "injection", reason: "SQL" };
-    expect(
-      buildDecision(
-        iteration,
-        { H1: "redirect" },
-        { ...NO_STEERING, redirect },
-      ),
-    ).toEqual({
-      kind: "iteration",
-      action: "redirect",
-      redirect: { attackFocus: "injection", reason: "SQL" },
-      marks: { H1: "typed", redirect: "typed" },
-    });
-    expect(
-      buildDecision(
-        iteration,
-        { H1: "redirect" },
-        { ...NO_STEERING, redirect: { ...redirect, sliceId: "S1" } },
-      ).redirect,
-    ).toEqual({ sliceId: "S1", attackFocus: "injection", reason: "SQL" });
-  });
-
-  it("leaves the redirect out when another action is picked", () => {
-    const redirect = { sliceId: "", attackFocus: "injection", reason: "SQL" };
-    expect(
-      buildDecision(iteration, { H1: "stop" }, { ...NO_STEERING, redirect }),
-    ).toEqual({ kind: "iteration", action: "stop", marks: { H1: "typed" } });
-  });
-
   it("sends a guidance note per item that has one, aimed at the item's type", () => {
     const notes = { F1: " Also logged unescaped ", H1: "  " };
     const d = buildDecision(iteration, startingChoices(iteration), {
@@ -339,42 +309,6 @@ describe("a triage pick list", () => {
     expect(buildDecision(triage, startingChoices(triage))).not.toHaveProperty(
       "exact",
     );
-  });
-});
-
-describe("steeringProblem", () => {
-  it("asks for an attack focus and a reason before a redirect applies", () => {
-    const empty = { sliceId: "", attackFocus: "", reason: "" };
-    expect(
-      steeringProblem(
-        iteration,
-        { H1: "redirect" },
-        {
-          ...NO_STEERING,
-          redirect: empty,
-        },
-      ),
-    ).toBe("Pick an attack focus and write a reason");
-    expect(
-      steeringProblem(
-        iteration,
-        { H1: "redirect" },
-        {
-          ...NO_STEERING,
-          redirect: { ...empty, attackFocus: "injection", reason: "SQL" },
-        },
-      ),
-    ).toBeNull();
-    expect(
-      steeringProblem(
-        iteration,
-        { H1: "continue" },
-        {
-          ...NO_STEERING,
-          redirect: empty,
-        },
-      ),
-    ).toBeNull();
   });
 });
 

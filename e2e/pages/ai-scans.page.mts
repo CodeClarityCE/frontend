@@ -182,6 +182,28 @@ function ok(data: unknown): Record<string, unknown> {
   return { status_code: 200, status: "success", data };
 }
 
+/** A hypothesis as the list endpoint returns it: waiting for its turn unless overridden. */
+export function hypothesis(
+  key: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    key,
+    summary: `Summary of ${key}`,
+    focus: "authentication",
+    severity: "high",
+    confidence: "medium",
+    status: "picked",
+    queue: null,
+    passes: 0,
+    stop: null,
+    skipped_on: null,
+    skipped_by: null,
+    slice: { key: "S1", title: "HTTP server" },
+    ...overrides,
+  };
+}
+
 /** The project page and AI scan pages, with the AI scan endpoints answered from fixtures. */
 export class AiScansPage extends ProjectPage {
   readonly section: Locator;
@@ -190,6 +212,8 @@ export class AiScansPage extends ProjectPage {
   readonly created: Record<string, unknown>[] = [];
   /** Scans a stop or cancel was posted for. */
   readonly stops: string[] = [];
+  /** Skips and undos sent, in order. */
+  readonly skips: { key: string; skipped: boolean }[] = [];
   /** Checkpoint answers posted, with the checkpoint id they were posted to. */
   readonly answers: (Record<string, unknown> & { checkpoint: string })[] = [];
   /** How often the list, the scan, its checkpoints and hypotheses were read. */
@@ -214,6 +238,8 @@ export class AiScansPage extends ProjectPage {
       checkpointReads?: Record<string, unknown>[][];
       /** The hypothesis list's reads in turn, the last one kept */
       hypothesisReads?: Record<string, unknown>[][];
+      /** Answers a skip with this API error instead of 200 */
+      skipError?: Record<string, unknown>;
       /** Answers a checkpoint answer with this API error instead of 201 */
       answerError?: Record<string, unknown>;
       findings?: Record<string, unknown>[];
@@ -309,9 +335,23 @@ export class AiScansPage extends ProjectPage {
         if (rest === `/${SCAN}/hypotheses`) {
           this.reads.hypotheses++;
           const turns = options.hypothesisReads ?? [[]];
+          const rows =
+            turns[Math.min(this.reads.hypotheses, turns.length) - 1]!;
           return route.fulfill({
-            json: ok(turns[Math.min(this.reads.hypotheses, turns.length) - 1]),
+            json: ok(rows.map((h) => this.withSkip(h))),
           });
+        }
+        const skip = /^\/scan-1\/hypotheses\/([^/]+)\/skip$/.exec(rest);
+        if (skip && request.method() === "PUT") {
+          if (options.skipError) {
+            return route.fulfill({
+              status: Number(options.skipError["status_code"] ?? 409),
+              json: options.skipError,
+            });
+          }
+          const { skipped } = request.postDataJSON() as { skipped: boolean };
+          this.skips.push({ key: skip[1]!, skipped });
+          return route.fulfill({ status: 200, json: {} });
         }
         const answer = /^\/scan-1\/checkpoints\/([^/]+)\/answer$/.exec(rest);
         if (answer && request.method() === "POST") {
@@ -380,6 +420,17 @@ export class AiScansPage extends ProjectPage {
         return route.fulfill({ status: 404, json: { status: "failure" } });
       },
     );
+  }
+
+  // A hypothesis with the last skip or undo sent for it applied.
+  private withSkip(h: Record<string, unknown>): Record<string, unknown> {
+    const last = this.skips.filter((s) => s.key === h["key"]).at(-1);
+    if (!last) return h;
+    return {
+      ...h,
+      skipped_on: last.skipped ? "2026-12-01T10:13:00.000Z" : null,
+      skipped_by: last.skipped ? { id: "user-1", name: "Mo Derator" } : null,
+    };
   }
 
   async gotoScan(query = ""): Promise<void> {

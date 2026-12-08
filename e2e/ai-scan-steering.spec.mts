@@ -211,42 +211,6 @@ test.describe("Steering a checkpoint with free text", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test("redirects an iteration only once a focus and reason are given", async ({
-    page,
-  }) => {
-    const scans = await open(page, iteration, "iteration");
-    await page
-      .getByRole("radio", { name: "Investigate something else instead" })
-      .click();
-    const form = page.getByRole("group", { name: "Instead of H1" });
-    const apply = page.getByRole("button", {
-      name: "Investigate this instead",
-    });
-    await expect(apply).toBeDisabled();
-    await expect(page.getByText("Pick an attack focus")).toBeVisible();
-
-    await form.getByRole("combobox", { name: "Slice" }).selectOption("S2");
-    await form
-      .getByRole("combobox", { name: "Attack focus" })
-      .selectOption("xss");
-    await form
-      .getByRole("textbox", { name: "Reason" })
-      .fill("The reset page reflects the token");
-    await expectNoAxeViolations(page);
-    await apply.click();
-    await expect.poll(() => scans.answers.length).toBe(1);
-    expect(scans.answers[0]!["decision"]).toEqual({
-      kind: "iteration",
-      action: "redirect",
-      redirect: {
-        sliceId: "S2",
-        attackFocus: "xss",
-        reason: "The reset page reflects the token",
-      },
-      marks: { H1: "typed", redirect: "typed" },
-    });
-  });
-
   test("leaves a guidance note on any item", async ({ page }) => {
     const scans = await open(page, iteration, "iteration");
     await page.getByRole("button", { name: "Up next (1)" }).click();

@@ -185,7 +185,7 @@ const router = createRouter({
       name: "aiScan",
       component: AiScanView as Component,
       props: true,
-      meta: { pageQuery: ["show_refuted", "show_reviewed", "new_only"] },
+      meta: { pageQuery: ["show"] },
     },
     {
       path: "/project/:projectId/ai-scans/:scanId/findings/:findingKey",

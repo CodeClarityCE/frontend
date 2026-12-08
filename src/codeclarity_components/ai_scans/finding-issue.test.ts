@@ -17,6 +17,7 @@ const finding: FindingDetail = {
   line: 42,
   verdict: "accepted",
   unverified: false,
+  verifier_summary: "q reaches the SQL text.",
   citation_flags: [],
   overlap: [],
   review_state: FindingReviewState.UNREVIEWED,

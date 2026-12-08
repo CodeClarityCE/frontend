@@ -32,7 +32,6 @@ import {
   answerRows,
   buildDecision,
   type Choices,
-  findingsSummary,
   type HypothesisInput,
   investigated,
   isPickList,
@@ -41,6 +40,7 @@ import {
   steeringProblem,
   takesNote,
 } from "../checkpoint-answer";
+import { findingsSummary } from "../finding-groups";
 
 import CheckpointFindings from "./CheckpointFindings.vue";
 import CheckpointHypothesisForm from "./CheckpointHypothesisForm.vue";
@@ -232,7 +232,7 @@ const header = computed(() => {
     return "Triage checkpoint. Choose which suspected vulnerabilities the scan investigates.";
   }
   if (v.kind === "findings") {
-    return `${findingsSummary(v)}. The investigation is over: say whether you agree, then the scan finishes. What you leave for later stays unreviewed in the Findings tab.`;
+    return `${findingsSummary(v.items)}. The investigation is over: say whether you agree, then the scan finishes. What you leave for later stays unreviewed in the Findings tab.`;
   }
   if (v.kind !== "iteration") return HEADERS[v.kind];
   return `Iteration checkpoint. Should the scan investigate ${v.hypothesis ?? "this"}? It then goes on through all that are left without asking again.`;

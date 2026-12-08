@@ -64,6 +64,8 @@ export function findingRow(
     line: 42,
     verdict: "accepted",
     unverified: false,
+    verifier_summary:
+      "Confirmed: the query string reaches the SQL text without escaping.",
     citation_flags: [],
     overlap: [{ key: "F11", by: "model" }],
     review_state: "unreviewed",
@@ -208,7 +210,6 @@ export function hypothesis(
 /** The project page and AI scan pages, with the AI scan endpoints answered from fixtures. */
 export class AiScansPage extends ProjectPage {
   readonly section: Locator;
-  readonly findingRequests: string[] = [];
   readonly reviews: Record<string, unknown>[] = [];
   readonly created: Record<string, unknown>[] = [];
   /** Scans a stop or cancel was posted for. */
@@ -244,7 +245,6 @@ export class AiScansPage extends ProjectPage {
       /** Answers a checkpoint answer with this API error instead of 201 */
       answerError?: Record<string, unknown>;
       findings?: Record<string, unknown>[];
-      hidden?: { refuted_unverified: number; reviewed: number };
       finding?: Record<string, unknown>;
       reviewError?: Record<string, unknown>;
       /** Answers the record download with this API error instead of the archive */
@@ -369,17 +369,7 @@ export class AiScansPage extends ProjectPage {
           return route.fulfill({ status: 201, json: {} });
         }
         if (rest === `/${SCAN}/findings`) {
-          this.findingRequests.push(url.search);
-          const newOnly = url.searchParams.get("new_only") === "true";
-          return route.fulfill({
-            json: ok({
-              findings: newOnly
-                ? findings.filter((f) => f["is_new"] === true)
-                : findings,
-              hidden: options.hidden ?? { refuted_unverified: 3, reviewed: 1 },
-              new_count: findings.filter((f) => f["is_new"] === true).length,
-            }),
-          });
+          return route.fulfill({ json: ok({ findings }) });
         }
         if (rest === `/${SCAN}/sarif`) {
           return route.fulfill({
@@ -446,9 +436,14 @@ export class AiScansPage extends ProjectPage {
     );
   }
 
-  /** The findings table on the scan page. */
+  /** The Findings tab's content. */
   get findings(): Locator {
-    return this.page.getByRole("table", { name: "Findings" });
+    return this.page.getByRole("tabpanel", { name: "Findings" });
+  }
+
+  /** The three review choices of a listed finding. */
+  findingReview(key: string): Locator {
+    return this.findings.getByRole("group", { name: `Review of ${key}` });
   }
 
   /** The Live tab's table of a waiting checkpoint. */
@@ -464,6 +459,8 @@ export class AiScansPage extends ProjectPage {
   }
 
   findingRow(key: string): Locator {
-    return this.findings.getByRole("row").filter({ hasText: key });
+    return this.findings
+      .getByRole("listitem")
+      .filter({ has: this.page.getByText(key, { exact: true }) });
   }
 }

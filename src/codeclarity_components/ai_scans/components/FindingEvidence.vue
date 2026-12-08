@@ -14,6 +14,8 @@ const props = defineProps<{
   linkBase: string | null;
   // Keeps heading ids unique on the page.
   idPrefix: string;
+  // Shows each quote as its location until it is opened.
+  foldQuotes?: boolean;
 }>();
 
 function link(file: string, line: number | null): string | null {
@@ -48,7 +50,9 @@ function link(file: string, line: number | null): string | null {
         <span v-else class="break-all font-mono">{{
           locationText(step.file, step.line)
         }}</span>
-        <span v-if="step.note">{{ " " + step.note }}</span>
+        <span v-if="step.note" class="wrap-anywhere">{{
+          " " + step.note
+        }}</span>
       </li>
     </ol>
   </section>
@@ -64,29 +68,31 @@ function link(file: string, line: number | null): string | null {
     >
       Citations
     </h2>
-    <figure
+    <details
       v-for="(citation, index) in props.citations"
       :key="index"
-      class="flex flex-col gap-1"
+      :open="!props.foldQuotes"
     >
-      <figcaption class="font-mono text-xs text-muted-foreground">
-        {{ citation.file }}:{{ citation.start_line }}-{{ citation.end_line }}
-      </figcaption>
-      <p
-        v-if="citation.flag"
-        class="flex items-center gap-1 text-xs text-warning"
+      <summary
+        class="cursor-pointer font-mono text-xs break-all text-muted-foreground hover:text-foreground"
       >
-        <TriangleAlert aria-hidden="true" class="size-3" />
-        Citation {{ index + 1 }}: {{ citation.flag }}
-      </p>
+        {{ citation.file }}:{{ citation.start_line }}-{{ citation.end_line }}
+        <span
+          v-if="citation.flag"
+          class="inline-flex items-center gap-1 font-sans text-warning"
+        >
+          <TriangleAlert aria-hidden="true" class="size-3 shrink-0" />
+          This quote does not match the cited lines
+        </span>
+      </summary>
       <pre
         tabindex="0"
-        class="overflow-x-auto rounded-control bg-muted p-3 text-xs"
+        class="mt-1 overflow-x-auto rounded-control bg-muted p-3 text-xs"
       ><code><span
         v-for="(text, offset) in citation.lines"
         :key="offset"
         class="block"
       ><span class="mr-3 inline-block w-8 select-none text-right text-muted-foreground">{{ citation.start_line + offset }}</span>{{ text }}</span></code></pre>
-    </figure>
+    </details>
   </section>
 </template>

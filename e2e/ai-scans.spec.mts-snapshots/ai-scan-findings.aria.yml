@@ -13,48 +13,44 @@
     - tab "Live"
     - tab "Details"
   - tabpanel "Findings":
-    - checkbox "Show refuted and unverified (3)"
-    - text: Show refuted and unverified (3)
-    - checkbox "Show reviewed (1)"
-    - text: Show reviewed (1)
-    - checkbox "Only new (1)"
-    - text: Only new (1)
-    - table "Findings":
-      - rowgroup:
-        - row "Finding Severity Location Verifier Review":
-          - columnheader "Finding"
-          - columnheader "Severity"
-          - columnheader "Location"
-          - columnheader "Verifier"
-          - columnheader "Review"
-      - rowgroup:
-        - 'row /F3 New Preview Order search builds SQL from the query string SQL Injection \(CWE-\d+\) · A03: Injection also F7, F9 ~ F11 Estimated severity High Confidence high src\/routes\/orders\.ts:\d+ Verifier accepted Unreviewed/':
-          - 'cell /F3 New Preview Order search builds SQL from the query string SQL Injection \(CWE-\d+\) · A03: Injection also F7, F9 ~ F11/':
-            - text: ""
+    - 'heading "2 findings: 2 confirmed by the verifier" [level=2]'
+    - paragraph: 1 still to review. Severities are the model's estimates.
+    - group "Findings to show":
+      - button "All (2)" [pressed]
+      - button "To review (1)"
+      - button "New (1)"
+    - region "Confirmed by the verifier (2)":
+      - heading "Confirmed by the verifier (2)" [level=3]
+      - paragraph: A separate check of the code agreed that these are real.
+      - list "Confirmed by the verifier":
+        - listitem:
+          - text: High F3
+          - paragraph:
             - link "Order search builds SQL from the query string":
               - /url: /project/proj-2/ai-scans/scan-1/findings/F3
-            - paragraph: "/SQL Injection \\(CWE-\\d+\\) · A03: Injection/"
-            - paragraph: also F7, F9
-            - paragraph: ~ F11
-          - cell "Estimated severity High Confidence high"
-          - cell /src\/routes\/orders\.ts:\d+/:
+            - text: New
+          - paragraph: "Verifier: the query string reaches the SQL text without escaping."
+          - paragraph:
             - link /src\/routes\/orders\.ts:\d+/:
               - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L42
-          - cell "Verifier accepted"
-          - cell "Unreviewed"
-        - 'row /F5 Preview Download path joins a user file name without a check Path Traversal \(CWE-\d+\) · A01: Broken Access Control Estimated severity Medium Confidence medium src\/routes\/files\.ts:\d+ Verifier accepted Citation 2: quoted lines not found Confirmed Reviewed in the scan of Nov \d+, \d+/':
-          - 'cell /F5 Preview Download path joins a user file name without a check Path Traversal \(CWE-\d+\) · A01: Broken Access Control/':
-            - text: ""
+          - paragraph: /SQL Injection \(CWE-\d+\) · confidence high · reported 3 times/
+          - group "Review of F3":
+            - button "Confirmed"
+            - button "False positive"
+            - button "Decide later" [pressed]
+        - listitem:
+          - text: Medium F5
+          - paragraph:
             - link "Download path joins a user file name without a check":
               - /url: /project/proj-2/ai-scans/scan-1/findings/F5
-            - paragraph: "/Path Traversal \\(CWE-\\d+\\) · A01: Broken Access Control/"
-          - cell "Estimated severity Medium Confidence medium"
-          - cell /src\/routes\/files\.ts:\d+/:
+          - paragraph: "Verifier: the query string reaches the SQL text without escaping."
+          - paragraph:
             - link /src\/routes\/files\.ts:\d+/:
               - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/files.ts#L18
-          - 'cell "Verifier accepted Citation 2: quoted lines not found"':
-            - text: ""
-            - paragraph: "Citation 2: quoted lines not found"
-          - cell /Confirmed Reviewed in the scan of Nov \d+, \d+/:
-            - text: ""
-            - paragraph: /Reviewed in the scan of Nov \d+, \d+/
+          - paragraph: /Path Traversal \(CWE-\d+\) · confidence medium/
+          - paragraph: One quote does not match its cited lines
+          - group "Review of F5":
+            - button "Confirmed" [pressed]
+            - button "False positive"
+            - button "Decide later"
+          - paragraph: /Reviewed in the scan of Nov \d+, \d+/

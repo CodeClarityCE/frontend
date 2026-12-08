@@ -230,18 +230,13 @@ export interface FindingRow {
   line: number | null;
   verdict: string | null;
   unverified: boolean;
+  verifier_summary: string | null;
   citation_flags: string[];
   overlap: { key: string; by: "rule" | "model" }[];
   review_state: FindingReviewState;
   review_expires_on: string | null;
   carried_from_scan_on: string | null;
   is_new: boolean | null;
-}
-
-export interface FindingList {
-  findings: FindingRow[];
-  hidden: { refuted_unverified: number; reviewed: number };
-  new_count: number;
 }
 
 export interface FindingReview {
@@ -273,12 +268,6 @@ export interface FindingDetail extends FindingRow {
     verifier: string | null;
   };
   reviews: FindingReview[];
-}
-
-export interface FindingFilters {
-  show_refuted?: boolean;
-  show_reviewed?: boolean;
-  new_only?: boolean;
 }
 
 export interface NewFindingReview {

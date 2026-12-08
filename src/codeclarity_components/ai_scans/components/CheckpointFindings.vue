@@ -9,9 +9,13 @@ import type { AiScanCheckpoint } from "../ai-scan.entity";
 import {
   type Choices,
   FINDING_OPTIONS,
-  findingGroups,
   whyEvidence,
 } from "../checkpoint-answer";
+import {
+  findingGroups,
+  flaggedQuotes,
+  VERDICT_GROUPS,
+} from "../finding-groups";
 
 import CheckpointItem from "./CheckpointItem.vue";
 
@@ -25,32 +29,11 @@ const emit = defineEmits<{ explained: []; code: [item: Item] }>();
 
 const id = useId();
 const groups = computed(() => {
-  const by = findingGroups(props.view);
-  return [
-    {
-      key: "confirmed",
-      title: "Confirmed by the verifier",
-      about: "A separate check of the code agreed that these are real.",
-      items: by.confirmed,
-    },
-    {
-      key: "refuted",
-      title: "Refuted by the verifier",
-      about: "A separate check of the code found that these do not hold.",
-      items: by.refuted,
-    },
-    {
-      key: "unverified",
-      title: "Not verified",
-      about: "These have no verdict, so read them before you decide.",
-      items: by.unverified,
-    },
-  ]
-    .filter((g) => g.items.length > 0)
-    .map((g) => ({
-      ...g,
-      rows: g.items.map((item) => ({ item, why: whyEvidence(item.why) })),
-    }));
+  const by = findingGroups(props.view.items);
+  return VERDICT_GROUPS.filter((g) => by[g.key].length > 0).map((g) => ({
+    ...g,
+    rows: by[g.key].map((item) => ({ item, why: whyEvidence(item.why) })),
+  }));
 });
 
 const opened = ref<Record<string, boolean>>({});
@@ -64,11 +47,6 @@ function choose(item: Item, value: unknown): void {
   if (typeof value !== "string" || value === "") return;
   choices.value = { ...choices.value, [item.id]: value };
 }
-
-const flagText = (n: number): string =>
-  n === 1
-    ? "One quote does not match its cited lines, so the scan suggests no decision"
-    : `${n} quotes do not match their cited lines, so the scan suggests no decision`;
 </script>
 
 <template>
@@ -81,7 +59,7 @@ const flagText = (n: number): string =>
     >
       <div class="p-3">
         <h4 :id="`${id}-${g.key}`" class="font-medium text-foreground-strong">
-          {{ g.title }} ({{ g.items.length }})
+          {{ g.title }} ({{ g.rows.length }})
         </h4>
         <p class="text-sm text-muted-foreground">{{ g.about }}</p>
       </div>
@@ -97,7 +75,8 @@ const flagText = (n: number): string =>
           >
             <template #about>
               <p v-if="why.verdict" class="mt-1 max-w-prose wrap-anywhere">
-                <span class="font-medium">Verifier:</span> {{ why.verdict }}
+                <span class="font-medium">Verifier:</span>
+                {{ why.verdict }}
               </p>
               <p class="mt-1 text-xs text-muted-foreground wrap-anywhere">
                 <span class="font-mono">{{ item.location }}</span>
@@ -113,7 +92,8 @@ const flagText = (n: number): string =>
                   aria-hidden="true"
                   class="mt-0.5 size-3 shrink-0"
                 />
-                {{ flagText(why.flagged) }}
+                {{ flaggedQuotes(why.flagged) }}, so the scan suggests no
+                decision
               </p>
             </template>
             <template v-if="props.canAnswer" #decision>

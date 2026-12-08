@@ -12,8 +12,7 @@ import type {
   AiScanMode,
   CheckpointAnswer,
   FindingDetail,
-  FindingFilters,
-  FindingList,
+  FindingRow,
   NewFindingReview,
 } from "./ai-scan.entity";
 
@@ -142,20 +141,17 @@ export class AiScansRepository extends BaseRepository {
     });
   }
 
-  /** The scan's findings the filters keep, with what each toggle would add. */
+  /** Every finding of the scan, with the verifier's verdict and the review state. */
   async listFindings(
-    options: ScanOptions & { scanId: string; filters: FindingFilters },
-  ): Promise<FindingList> {
-    const queryParams: Record<string, string> = {};
-    for (const [key, on] of Object.entries(options.filters)) {
-      if (on) queryParams[key] = "true";
-    }
-    const response = await this.getRequest<{ data: FindingList }>({
-      queryParams,
+    options: ScanOptions & { scanId: string },
+  ): Promise<FindingRow[]> {
+    const response = await this.getRequest<{
+      data: { findings: FindingRow[] };
+    }>({
       url: this.buildUrl(`${this.base(options)}/${options.scanId}/findings`),
       ...this.handlers(options),
     });
-    return response.data;
+    return response.data.findings;
   }
 
   /** One finding by its key or id; a merged member answers with its root. */

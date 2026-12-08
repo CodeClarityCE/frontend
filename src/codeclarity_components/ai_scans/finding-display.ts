@@ -26,21 +26,6 @@ export function locationUrl(
   return `${linkBase}${path}${line === null ? "" : `#L${line}`}`;
 }
 
-/** The verifier badge's words. */
-export function verifierLabel(
-  finding: Pick<FindingRow, "verdict" | "unverified">,
-): string {
-  if (finding.unverified || finding.verdict === null) return "Unverified";
-  return finding.verdict === "refuted"
-    ? "Verifier refuted"
-    : "Verifier accepted";
-}
-
-/** Overlap marks such as "= F2" for a rule match and "~ F11" for the model's. */
-export function overlapMarks(finding: Pick<FindingRow, "overlap">): string[] {
-  return finding.overlap.map((o) => `${o.by === "rule" ? "=" : "~"} ${o.key}`);
-}
-
 /** "SQL Injection (CWE-89)", the CWE alone, or null. */
 export function weaknessText(
   finding: Pick<FindingRow, "weakness" | "cwe">,

@@ -1,90 +1,126 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
-import { Checkbox } from "@/shadcn/ui/checkbox";
-import { Label } from "@/shadcn/ui/label";
 import { Skeleton } from "@/shadcn/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/shadcn/ui/toggle-group";
 
-import type {
-  AiScanDetail,
-  FindingFilters,
-  FindingList,
+import {
+  type AiScanDetail,
+  FindingReviewState,
+  type FindingRow,
+  isActiveScan,
 } from "../ai-scan.entity";
 import { AiScansRepository } from "../ai-scans.repository";
+import {
+  findingGroups,
+  findingsSummary,
+  VERDICT_GROUPS,
+} from "../finding-groups";
 
 import AiScanFindingRow from "./AiScanFindingRow.vue";
 
-// The scan's findings; the toggles live in the URL so a reload keeps them.
+// The scan's findings by the verifier's verdict; the filter lives in the URL so a reload keeps it.
 const props = defineProps<{
   orgId: string;
   projectId: string;
   scan: AiScanDetail;
 }>();
 
-const FILTERS = ["show_refuted", "show_reviewed", "new_only"] as const;
-type FilterKey = (typeof FILTERS)[number];
+const FILTERS = [
+  { value: "all", label: "All", empty: "" },
+  {
+    value: "to_review",
+    label: "To review",
+    empty: "Every finding is reviewed.",
+  },
+  {
+    value: "new",
+    label: "New",
+    empty: "An earlier scan already reported every finding.",
+  },
+] as const;
+type Filter = (typeof FILTERS)[number]["value"];
 
+const id = useId();
 const route = useRoute();
 const router = useRouter();
 const repository = new AiScansRepository();
-const list = ref<FindingList | null>(null);
+const findings = ref<FindingRow[] | null>(null);
 const error = ref(false);
 
-function filters(): FindingFilters {
-  return Object.fromEntries(
-    FILTERS.map((key) => [key, route.query[key] === "true"]),
-  );
-}
-
-// Follows a click at once; the URL catches up after the navigation.
-const shown = reactive<Record<FilterKey, boolean>>(
-  Object.fromEntries(
-    FILTERS.map((key) => [key, route.query[key] === "true"]),
-  ) as Record<FilterKey, boolean>,
+const filter = computed<Filter>(
+  () => FILTERS.find((f) => f.value === route.query.show)?.value ?? "all",
 );
 
-function isOn(key: FilterKey): boolean {
-  return shown[key];
+function setFilter(value: unknown): void {
+  const next = FILTERS.find((f) => f.value === value)?.value;
+  if (!next) return;
+  void router.replace({
+    query: { ...route.query, show: next === "all" ? undefined : next },
+  });
 }
 
-function toggle(key: FilterKey, on: boolean | "indeterminate"): void {
-  shown[key] = on === true;
-  const query = Object.fromEntries(
-    FILTERS.map((k) => [k, shown[k] ? "true" : undefined]),
+function matches(finding: FindingRow, by: Filter): boolean {
+  if (by === "to_review")
+    return finding.review_state === FindingReviewState.UNREVIEWED;
+  return by === "all" || finding.is_new === true;
+}
+const count = (by: Filter): number =>
+  (findings.value ?? []).filter((f) => matches(f, by)).length;
+
+// Picked when the list loads or the filter changes, so a row stays in place once reviewed.
+const shownIds = ref(new Set<string>());
+watch([findings, filter], () => {
+  shownIds.value = new Set(
+    (findings.value ?? [])
+      .filter((f) => matches(f, filter.value))
+      .map((f) => f.id),
   );
-  void router.replace({ query: { ...route.query, ...query } });
+});
+
+const groups = computed(() => {
+  const by = findingGroups(
+    (findings.value ?? []).filter((f) => shownIds.value.has(f.id)),
+  );
+  return VERDICT_GROUPS.map((g) => ({ ...g, findings: by[g.key] })).filter(
+    (g) => g.findings.length > 0,
+  );
+});
+const toReview = computed(() => count("to_review"));
+
+function setReviewed(finding: FindingRow, state: FindingReviewState): void {
+  finding.review_state = state;
+  finding.review_expires_on = null;
+  finding.carried_from_scan_on = null;
 }
 
 async function load(): Promise<void> {
   error.value = false;
   try {
-    list.value = await repository.listFindings({
+    findings.value = await repository.listFindings({
       orgId: props.orgId,
       projectId: props.projectId,
       scanId: props.scan.id,
-      filters: filters(),
       handleBusinessErrors: true,
     });
   } catch {
     error.value = true;
   }
 }
-watch(() => [props.scan.id, ...FILTERS.map((key) => route.query[key])], load, {
-  immediate: true,
-});
+watch(() => [props.scan.id, props.scan.status], load, { immediate: true });
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="@container flex flex-col gap-4">
     <Alert v-if="error" variant="destructive" class="flex flex-col gap-3">
       <AlertDescription>The findings could not be loaded.</AlertDescription>
       <Button variant="outline" class="w-fit" @click="load">Try again</Button>
     </Alert>
     <div
-      v-else-if="!list"
+      v-else-if="!findings"
       role="status"
       aria-label="Loading the findings"
       class="flex flex-col gap-2"
@@ -92,67 +128,66 @@ watch(() => [props.scan.id, ...FILTERS.map((key) => route.query[key])], load, {
       <Skeleton class="h-10 w-full" />
       <Skeleton class="h-10 w-full" />
     </div>
+    <p v-else-if="findings.length === 0" class="text-sm text-muted-foreground">
+      {{
+        isActiveScan(props.scan.status)
+          ? "No findings yet."
+          : "This scan reported no findings."
+      }}
+    </p>
     <template v-else>
-      <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <div class="flex items-center gap-2">
-          <Checkbox
-            id="ai-findings-refuted"
-            :model-value="isOn('show_refuted')"
-            @update:model-value="(on) => toggle('show_refuted', on)"
-          />
-          <Label for="ai-findings-refuted">
-            Show refuted and unverified ({{ list.hidden.refuted_unverified }})
-          </Label>
+      <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <h2 class="text-lg font-semibold">{{ findingsSummary(findings) }}</h2>
+          <p class="text-sm text-muted-foreground">
+            {{
+              toReview > 0 ? `${toReview} still to review.` : "All reviewed."
+            }}
+            Severities are the model's estimates.
+          </p>
         </div>
-        <div class="flex items-center gap-2">
-          <Checkbox
-            id="ai-findings-reviewed"
-            :model-value="isOn('show_reviewed')"
-            @update:model-value="(on) => toggle('show_reviewed', on)"
-          />
-          <Label for="ai-findings-reviewed">
-            Show reviewed ({{ list.hidden.reviewed }})
-          </Label>
-        </div>
-        <div class="flex items-center gap-2">
-          <Checkbox
-            id="ai-findings-new"
-            :model-value="isOn('new_only')"
-            @update:model-value="(on) => toggle('new_only', on)"
-          />
-          <Label for="ai-findings-new">Only new ({{ list.new_count }})</Label>
-        </div>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          aria-label="Findings to show"
+          :model-value="filter"
+          @update:model-value="setFilter"
+        >
+          <ToggleGroupItem v-for="f in FILTERS" :key="f.value" :value="f.value">
+            {{ f.label }} ({{ count(f.value) }})
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
-      <p
-        v-if="list.findings.length === 0"
-        class="text-sm text-muted-foreground"
-      >
-        No findings to show. The toggles above list the ones hidden by default.
+      <p v-if="groups.length === 0" class="text-sm text-muted-foreground">
+        {{ FILTERS.find((f) => f.value === filter)?.empty }}
       </p>
-      <div v-else class="overflow-x-auto rounded-card border">
-        <table aria-label="Findings" class="w-full text-sm">
-          <thead class="bg-muted text-left text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" class="px-3 py-2 font-medium">Finding</th>
-              <th scope="col" class="px-3 py-2 font-medium">Severity</th>
-              <th scope="col" class="px-3 py-2 font-medium">Location</th>
-              <th scope="col" class="px-3 py-2 font-medium">Verifier</th>
-              <th scope="col" class="px-3 py-2 font-medium">Review</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y">
+      <section
+        v-for="g in groups"
+        :key="g.key"
+        :aria-labelledby="`${id}-${g.key}`"
+        class="rounded-card border"
+      >
+        <div class="p-3">
+          <h3 :id="`${id}-${g.key}`" class="font-medium text-foreground-strong">
+            {{ g.title }} ({{ g.findings.length }})
+          </h3>
+          <p class="text-sm text-muted-foreground">{{ g.about }}</p>
+        </div>
+        <ul :aria-label="g.title" class="divide-y border-t">
+          <li v-for="finding in g.findings" :key="finding.id" class="p-3">
             <AiScanFindingRow
-              v-for="finding in list.findings"
-              :key="finding.id"
               :finding="finding"
+              :org-id="props.orgId"
               :project-id="props.projectId"
               :scan-id="props.scan.id"
               :link-base="props.scan.link_base"
+              @reviewed="(state) => setReviewed(finding, state)"
             />
-          </tbody>
-        </table>
-      </div>
+          </li>
+        </ul>
+      </section>
     </template>
   </div>
 </template>

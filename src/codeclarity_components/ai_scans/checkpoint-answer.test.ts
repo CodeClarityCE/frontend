@@ -4,8 +4,6 @@ import type { AiScanCheckpoint, CheckpointKind } from "./ai-scan.entity";
 import {
   answerRows,
   buildDecision,
-  findingGroups,
-  findingsSummary,
   investigated,
   isPickList,
   iterationItems,
@@ -311,46 +309,6 @@ describe("a triage pick list", () => {
     expect(buildDecision(triage, startingChoices(triage))).not.toHaveProperty(
       "exact",
     );
-  });
-});
-
-describe("findingGroups", () => {
-  const item = (id: string, verdict: string, severity = "medium") => ({
-    id,
-    type: "finding",
-    summary: id,
-    verdict,
-    severity,
-  });
-
-  it("groups by verdict, most severe first, whatever is suggested", () => {
-    const groups = findingGroups({
-      items: [
-        item("F1", "refuted"),
-        item("F2", "confirmed", "low"),
-        item("F3", "confirmed", "high"),
-        item("F4", "not verified"),
-        item("F5", ""),
-      ],
-    });
-    expect(groups.confirmed.map((i) => i.id)).toEqual(["F3", "F2"]);
-    expect(groups.refuted.map((i) => i.id)).toEqual(["F1"]);
-    expect(groups.unverified.map((i) => i.id)).toEqual(["F4", "F5"]);
-  });
-
-  it.each([
-    [
-      ["confirmed", "confirmed", "refuted"],
-      "3 findings: 2 confirmed by the verifier, 1 refuted",
-    ],
-    [["refuted"], "1 finding: 1 refuted by the verifier"],
-    [
-      ["confirmed", ""],
-      "2 findings: 1 confirmed by the verifier, 1 not verified",
-    ],
-  ])("sums up %j", (verdicts, text) => {
-    const items = verdicts.map((v, i) => item(`F${i + 1}`, v));
-    expect(findingsSummary({ items })).toBe(text);
   });
 });
 

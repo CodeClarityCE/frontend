@@ -5,6 +5,7 @@ import type {
   CheckpointMark,
   FindingDetail,
 } from "./ai-scan.entity";
+import { bySeverity, verdictReason } from "./finding-groups";
 
 type View = AiScanCheckpoint["view"];
 type Item = View["items"][number];
@@ -242,36 +243,6 @@ export const FINDING_OPTIONS: AnswerOption[] = [
   { value: "none", label: "Decide later" },
 ];
 
-/** A findings checkpoint's items by the verifier's verdict, most severe first. */
-export function findingGroups(
-  view: Pick<View, "items">,
-): Record<"confirmed" | "refuted" | "unverified", Item[]> {
-  const groups: ReturnType<typeof findingGroups> = {
-    confirmed: [],
-    refuted: [],
-    unverified: [],
-  };
-  for (const item of [...view.items].sort(bySeverity)) {
-    if (item.verdict === "confirmed") groups.confirmed.push(item);
-    else if (item.verdict === "refuted") groups.refuted.push(item);
-    else groups.unverified.push(item);
-  }
-  return groups;
-}
-
-/** The result in a line, like "5 findings: 3 confirmed by the verifier, 2 refuted". */
-export function findingsSummary(view: Pick<View, "items">): string {
-  const { confirmed, refuted, unverified } = findingGroups(view);
-  const n = view.items.length;
-  const parts = [
-    confirmed.length > 0 && `${confirmed.length} confirmed by the verifier`,
-    refuted.length > 0 &&
-      `${refuted.length} refuted${confirmed.length > 0 ? "" : " by the verifier"}`,
-    unverified.length > 0 && `${unverified.length} not verified`,
-  ].filter(Boolean);
-  return `${n} ${n === 1 ? "finding" : "findings"}: ${parts.join(", ")}`;
-}
-
 /** What a person can decide about the next hypothesis. */
 export const ITERATION_OPTIONS: AnswerOption[] = [
   { value: "continue", label: "Investigate it" },
@@ -298,25 +269,6 @@ export const sliceTitleOf = (
   view: Pick<View, "slices">,
   id: string | undefined,
 ): string => (view.slices ?? []).find((s) => s.id === id)?.title ?? "";
-
-const SEVERITY_RANK: Record<string, number> = {
-  critical: 0,
-  high: 1,
-  medium: 2,
-  low: 3,
-};
-const CONFIDENCE_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
-
-const rank = (table: Record<string, number>, value?: string): number =>
-  table[value?.toLowerCase() ?? ""] ?? 9;
-
-// By severity, then by confidence; ties keep the view's order.
-function bySeverity(a: Item, b: Item): number {
-  return (
-    rank(SEVERITY_RANK, a.severity) - rank(SEVERITY_RANK, b.severity) ||
-    rank(CONFIDENCE_RANK, a.confidence) - rank(CONFIDENCE_RANK, b.confidence)
-  );
-}
 
 // Suggestions first, then by severity and confidence.
 function byAttention(a: Item, b: Item): number {
@@ -425,9 +377,7 @@ export function whyEvidence(
   }
   return {
     explanation: text(w.explanation),
-    verdict: text(
-      w.verdict?.replace(/^(confirmed|refuted|not verified):\s*/i, ""),
-    ),
+    verdict: text(w.verdict && verdictReason(w.verdict)),
     flagged: flags.size,
     description: text(w.description),
     entryPoints: w.entryPoints ?? [],

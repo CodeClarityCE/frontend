@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { ArrowLeft, ClipboardCopy } from "@lucide/vue";
+import {
+  ArrowLeft,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  ClipboardCopy,
+  TriangleAlert,
+} from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
@@ -19,16 +26,21 @@ import { successToast } from "@/utils/toasts";
 
 import type { AiScanDetail, FindingDetail } from "./ai-scan.entity";
 import { AiScansRepository } from "./ai-scans.repository";
+import ExplanationText from "./components/ExplanationText.vue";
 import FindingEvidence from "./components/FindingEvidence.vue";
 import FindingReviewPanel from "./components/FindingReviewPanel.vue";
 import {
   aiFindingSeverity,
   locationText,
   locationUrl,
-  overlapMarks,
-  verifierLabel,
   weaknessText,
 } from "./finding-display";
+import {
+  flaggedQuotes,
+  VERDICT_GROUPS,
+  verdictKey,
+  verdictReason,
+} from "./finding-groups";
 import { findingIssueMarkdown } from "./finding-issue";
 
 // One AI scan finding: what it is, where, how it was found, and its review.
@@ -90,6 +102,17 @@ const level = computed(() =>
   finding.value ? aiFindingSeverity(finding.value.severity) : null,
 );
 
+const VERDICT_LOOKS = {
+  confirmed: { icon: CircleCheck, tone: "text-success" },
+  refuted: { icon: CircleX, tone: "text-neutral" },
+  unverified: { icon: CircleHelp, tone: "text-warning" },
+};
+const verdict = computed(() => {
+  const key = verdictKey(finding.value?.verdict);
+  const title = VERDICT_GROUPS.find((g) => g.key === key)?.title;
+  return { ...VERDICT_LOOKS[key], title };
+});
+
 function link(file: string, line: number | null): string | null {
   return locationUrl(linkBase.value, file, line);
 }
@@ -142,7 +165,7 @@ async function copyAsIssue(): Promise<void> {
     </div>
     <template v-else>
       <PageHeading>
-        <span class="flex flex-wrap items-center gap-2">
+        <span class="flex flex-wrap items-center gap-2 wrap-anywhere">
           <span class="font-mono">{{ finding.key }}</span>
           {{ finding.summary ?? "(no summary)" }}
           <PreviewBadge />
@@ -162,17 +185,15 @@ async function copyAsIssue(): Promise<void> {
           <span v-else>not given</span>
         </span>
         <span>Confidence {{ finding.confidence ?? "not given" }}</span>
-        <span>{{ verifierLabel(finding) }}</span>
         <span v-if="weaknessText(finding)">{{ weaknessText(finding) }}</span>
         <span v-if="finding.owasp">{{ finding.owasp }}</span>
         <span v-if="finding.is_new" class="font-semibold">New</span>
         <span v-if="finding.also.length > 0" class="text-muted-foreground">
-          also {{ finding.also.join(", ") }}
+          Also reported as {{ finding.also.join(", ") }}
         </span>
-        <span
-          v-if="finding.overlap.length > 0"
-          class="font-mono text-muted-foreground"
-          >{{ overlapMarks(finding).join(" ") }}</span
+        <span v-if="finding.overlap.length > 0" class="text-muted-foreground"
+          >Looks similar to
+          {{ finding.overlap.map((o) => o.key).join(", ") }}</span
         >
       </div>
       <p v-if="finding.file" class="font-mono text-sm">
@@ -189,7 +210,64 @@ async function copyAsIssue(): Promise<void> {
         }}</span>
       </p>
 
-      <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <!-- Verdict, review, evidence: in that order on a phone, with the review beside them on a computer. -->
+      <div
+        class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]"
+      >
+        <section
+          aria-labelledby="finding-verifier-heading"
+          class="flex flex-col gap-2 rounded-card border p-4 text-sm wrap-anywhere"
+        >
+          <h2
+            id="finding-verifier-heading"
+            class="flex items-center gap-2 text-lg font-semibold"
+          >
+            <component
+              :is="verdict.icon"
+              aria-hidden="true"
+              class="size-5 shrink-0"
+              :class="verdict.tone"
+            />
+            {{ verdict.title }}
+          </h2>
+          <p v-if="finding.verifier" class="max-w-prose">
+            {{ verdictReason(finding.verifier.summary) }}
+          </p>
+          <p v-else class="max-w-prose">
+            This finding has no verdict, so read it before you decide.
+          </p>
+          <p
+            v-if="finding.citation_flags.length > 0"
+            class="flex items-start gap-1 text-warning"
+          >
+            <TriangleAlert aria-hidden="true" class="mt-0.5 size-4 shrink-0" />
+            {{ flaggedQuotes(finding.citation_flags.length) }}
+          </p>
+          <template v-if="finding.verifier?.reason">
+            <ExplanationText
+              v-if="fullReason"
+              :text="finding.verifier.reason"
+            />
+            <Button
+              v-else
+              variant="link"
+              class="h-auto w-fit p-0"
+              @click="fullReason = true"
+            >
+              Show the full reason
+            </Button>
+          </template>
+        </section>
+
+        <FindingReviewPanel
+          class="lg:sticky lg:top-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto"
+          :org-id="orgId"
+          :project-id="props.projectId"
+          :scan-id="props.scanId"
+          :finding="finding"
+          @reviewed="load"
+        />
+
         <div class="flex min-w-0 flex-col gap-6">
           <FindingEvidence
             :explanation="finding.explanation"
@@ -197,31 +275,8 @@ async function copyAsIssue(): Promise<void> {
             :citations="finding.citations"
             :link-base="linkBase"
             id-prefix="finding"
+            fold-quotes
           />
-
-          <section
-            v-if="finding.verifier"
-            aria-labelledby="finding-verifier-heading"
-            class="flex flex-col gap-2"
-          >
-            <h2 id="finding-verifier-heading" class="text-lg font-semibold">
-              Verifier
-            </h2>
-            <p class="text-sm">{{ finding.verifier.summary }}</p>
-            <template v-if="finding.verifier.reason">
-              <p v-if="fullReason" class="text-sm text-muted-foreground">
-                {{ finding.verifier.reason }}
-              </p>
-              <Button
-                v-else
-                variant="link"
-                class="h-auto w-fit p-0"
-                @click="fullReason = true"
-              >
-                Show the full reason
-              </Button>
-            </template>
-          </section>
 
           <section
             aria-labelledby="finding-found-heading"
@@ -265,14 +320,6 @@ async function copyAsIssue(): Promise<void> {
             </dl>
           </section>
         </div>
-
-        <FindingReviewPanel
-          :org-id="orgId"
-          :project-id="props.projectId"
-          :scan-id="props.scanId"
-          :finding="finding"
-          @reviewed="load"
-        />
       </div>
     </template>
   </div>

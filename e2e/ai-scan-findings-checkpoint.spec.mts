@@ -210,7 +210,9 @@ test.describe("AI scan findings checkpoint", () => {
       sheet.getByRole("list", { name: "Source to sink" }),
     ).toContainText("src/routes/orders.ts:30 req.query.q is read");
     await expect(sheet).toContainText("return db.query(sql + q);");
-    await expect(sheet).toContainText("Citation 1: quoted lines not found");
+    await expect(sheet).toContainText(
+      "This quote does not match the cited lines",
+    );
     await expectNoAxeViolations(page);
     await page.keyboard.press("Escape");
 

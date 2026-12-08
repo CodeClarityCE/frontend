@@ -14,9 +14,9 @@ import ExplanationText from "./ExplanationText.vue";
 
 type View = AiScanCheckpoint["view"];
 
-// One checkpoint item: severity, summary and slice, with its reasoning and note opened in place.
+// One checkpoint item or queued hypothesis: severity, summary and slice, with its reasoning and note opened in place.
 const props = defineProps<{
-  view: View;
+  view: Pick<View, "items" | "slices">;
   item: View["items"][number];
   canAnswer: boolean;
   caption?: string | undefined;

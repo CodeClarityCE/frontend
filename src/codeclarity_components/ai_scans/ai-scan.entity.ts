@@ -64,6 +64,8 @@ export interface AiScanHypothesis {
   severity: string | null;
   confidence: string | null;
   status: string;
+  // Why it is suspected; only for those chosen for investigation.
+  reason: string | null;
   // Its place among those still to start, from 1.
   queue: number | null;
   // Set once its passes ended.

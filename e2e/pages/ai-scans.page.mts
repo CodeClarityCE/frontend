@@ -194,6 +194,7 @@ export function hypothesis(
     severity: "high",
     confidence: "medium",
     status: "picked",
+    reason: `Reasoning of ${key}`,
     queue: null,
     passes: 0,
     stop: null,

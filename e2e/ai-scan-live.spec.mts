@@ -338,7 +338,7 @@ test.describe("AI scan investigation queue", () => {
     const { queue } = await open(page);
     await expect(
       queue.getByRole("list", { name: "Investigating now" }),
-    ).toContainText("H4 Summary of H4");
+    ).toContainText("Summary of H4");
     const next = queue
       .getByRole("list", { name: "Up next (2)" })
       .getByRole("listitem");
@@ -351,6 +351,28 @@ test.describe("AI scan investigation queue", () => {
       "6 passes, nothing new came up",
     );
     await expectNoAxeViolations(page);
+  });
+
+  test("opens a hypothesis to its reasoning, and keeps it open across refreshes", async ({
+    page,
+  }) => {
+    const { scans, queue } = await open(page);
+    await expect(queue).not.toContainText("Reasoning of");
+    await queue.getByRole("button", { name: "Summary of H9" }).click();
+    await expect(queue).toContainText("Reasoning of H9");
+    await expect(queue).toContainText(
+      "Attack type authentication, confidence medium",
+    );
+    await expectNoAxeViolations(page);
+    const before = scans.reads.hypotheses;
+    await expect
+      .poll(() => scans.reads.hypotheses, { timeout: 10_000 })
+      .toBeGreaterThan(before);
+    await expect(queue).toContainText("Reasoning of H9");
+
+    await queue.getByRole("button", { name: "Done (1)" }).click();
+    await queue.getByRole("button", { name: "Summary of H3" }).click();
+    await expect(queue).toContainText("Reasoning of H3");
   });
 
   test("skips the running and a queued hypothesis, and takes one back", async ({
@@ -394,7 +416,7 @@ test.describe("AI scan investigation queue", () => {
 
   test("a member sees the queue without Skip", async ({ page }) => {
     const { queue } = await open(page, { role: 3 });
-    await expect(queue).toContainText("H4 Summary of H4");
+    await expect(queue).toContainText("Summary of H4");
     await expect(queue.getByRole("button", { name: /Skip/ })).toHaveCount(0);
   });
 

@@ -12,9 +12,15 @@ import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast } from "@/utils/toasts";
 
-import type { AiScan, AiScanHypothesis } from "../ai-scan.entity";
+import type {
+  AiScan,
+  AiScanCheckpoint,
+  AiScanHypothesis,
+} from "../ai-scan.entity";
 import { endedText, hypothesisQueue } from "../ai-scan-live";
 import { AiScansRepository } from "../ai-scans.repository";
+
+import CheckpointItem from "./CheckpointItem.vue";
 
 // The chosen hypotheses while the passes run: now, up next and done, with Skip and its undo.
 const props = defineProps<{
@@ -23,6 +29,8 @@ const props = defineProps<{
   scan: AiScan;
   canSkip: boolean;
 }>();
+
+type CheckpointRow = AiScanCheckpoint["view"]["items"][number];
 
 const repository = new AiScansRepository();
 const hypotheses = ref<AiScanHypothesis[]>([]);
@@ -91,15 +99,27 @@ async function skip(h: AiScanHypothesis, skipped: boolean): Promise<void> {
   saving.value = null;
 }
 
-function about(h: AiScanHypothesis): string {
-  return [
-    `${h.slice.key} ${h.slice.title}`,
-    h.severity && `Severity ${h.severity} (estimated)`,
-    h.confidence && `Confidence ${h.confidence}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
+// Rows opened to their reasoning, by hypothesis.
+const opened = ref<Record<string, boolean>>({});
+
+// A hypothesis in the shape a checkpoint row shows.
+const view = computed(() => ({
+  items: [],
+  slices: hypotheses.value.map((h) => ({
+    id: h.slice.key,
+    title: h.slice.title,
+  })),
+}));
+const itemOf = (h: AiScanHypothesis): CheckpointRow => ({
+  id: h.key,
+  type: "hypothesis",
+  summary: h.summary ?? h.focus,
+  slice: h.slice.key,
+  focus: h.focus,
+  ...(h.severity && { severity: h.severity }),
+  ...(h.confidence && { confidence: h.confidence }),
+  ...(h.reason && { why: { explanation: h.reason } }),
+});
 
 // A skip that has not taken effect yet.
 function pending(h: AiScanHypothesis): string {
@@ -114,7 +134,7 @@ function pending(h: AiScanHypothesis): string {
   <section
     v-if="failed || groups.length > 0 || queue.done.length > 0"
     aria-labelledby="ai-scan-queue-heading"
-    class="flex flex-col gap-4 rounded-card border p-4"
+    class="@container flex flex-col gap-4 rounded-card border p-4"
   >
     <div class="flex flex-col gap-1">
       <h3
@@ -139,31 +159,30 @@ function pending(h: AiScanHypothesis): string {
         {{ g.title }}
       </h4>
       <ol :aria-labelledby="`ai-scan-queue-${g.key}`" class="divide-y">
-        <li
-          v-for="h in g.items"
-          :key="h.key"
-          class="flex items-start justify-between gap-3 py-2 text-sm"
-        >
-          <div class="min-w-0">
-            <p class="wrap-anywhere">
-              <span class="font-medium">{{ h.key }}</span>
-              {{ h.summary ?? h.focus }}
-            </p>
-            <p class="text-muted-foreground">{{ about(h) }}</p>
-            <p v-if="h.skipped_on" class="font-medium">{{ pending(h) }}</p>
-          </div>
-          <Button
-            v-if="props.canSkip"
-            variant="outline"
-            size="sm"
-            :disabled="saving !== null"
-            :aria-label="
-              h.skipped_on ? `Undo skipping ${h.key}` : `Skip ${h.key}`
-            "
-            @click="skip(h, !h.skipped_on)"
+        <li v-for="h in g.items" :key="h.key" class="py-3">
+          <CheckpointItem
+            :open="opened[h.key] ?? false"
+            note=""
+            :view="view"
+            :item="itemOf(h)"
+            :can-answer="false"
+            :caption="h.skipped_on ? pending(h) : undefined"
+            @update:open="(v) => (opened[h.key] = v)"
           >
-            {{ h.skipped_on ? "Undo" : "Skip" }}
-          </Button>
+            <template v-if="props.canSkip" #action>
+              <Button
+                variant="outline"
+                size="sm"
+                :disabled="saving !== null"
+                :aria-label="
+                  h.skipped_on ? `Undo skipping ${h.key}` : `Skip ${h.key}`
+                "
+                @click="skip(h, !h.skipped_on)"
+              >
+                {{ h.skipped_on ? "Undo" : "Skip" }}
+              </Button>
+            </template>
+          </CheckpointItem>
         </li>
       </ol>
     </div>
@@ -181,12 +200,16 @@ function pending(h: AiScanHypothesis): string {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <ul aria-label="Done" class="divide-y">
-          <li v-for="h in queue.done" :key="h.key" class="py-2 text-sm">
-            <p class="wrap-anywhere">
-              <span class="font-medium">{{ h.key }}</span>
-              {{ h.summary ?? h.focus }}
-            </p>
-            <p class="text-muted-foreground">{{ endedText(h) }}</p>
+          <li v-for="h in queue.done" :key="h.key" class="py-3">
+            <CheckpointItem
+              :open="opened[h.key] ?? false"
+              note=""
+              :view="view"
+              :item="itemOf(h)"
+              :can-answer="false"
+              :caption="endedText(h)"
+              @update:open="(v) => (opened[h.key] = v)"
+            />
           </li>
         </ul>
       </CollapsibleContent>

@@ -262,8 +262,10 @@ export function iterationItems(view: View): {
 }
 
 /** A slice's title, or nothing when the view does not name it. */
-export const sliceTitleOf = (view: View, id: string | undefined): string =>
-  (view.slices ?? []).find((s) => s.id === id)?.title ?? "";
+export const sliceTitleOf = (
+  view: Pick<View, "slices">,
+  id: string | undefined,
+): string => (view.slices ?? []).find((s) => s.id === id)?.title ?? "";
 
 const SEVERITY_RANK: Record<string, number> = {
   critical: 0,

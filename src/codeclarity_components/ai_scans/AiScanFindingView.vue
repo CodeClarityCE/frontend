@@ -24,19 +24,24 @@ import { useUserStore } from "@/stores/user";
 import { copyToClipboard } from "@/utils/clipboard";
 import { successToast } from "@/utils/toasts";
 
-import type { AiScanDetail, FindingDetail } from "./ai-scan.entity";
+import type { AiScanDetail, FindingDetail, FindingRow } from "./ai-scan.entity";
 import { AiScansRepository } from "./ai-scans.repository";
 import ExplanationText from "./components/ExplanationText.vue";
+import FindingAdvice from "./components/FindingAdvice.vue";
 import FindingEvidence from "./components/FindingEvidence.vue";
+import FindingQuote from "./components/FindingQuote.vue";
 import FindingReviewPanel from "./components/FindingReviewPanel.vue";
 import {
   aiFindingSeverity,
+  keyCitation,
   locationText,
   locationUrl,
   weaknessText,
 } from "./finding-display";
 import {
   flaggedQuotes,
+  listedKeys,
+  nextToReview,
   VERDICT_GROUPS,
   verdictKey,
   verdictReason,
@@ -64,6 +69,8 @@ const finding = ref<FindingDetail | null>(null);
 const scan = ref<AiScanDetail | null>(null);
 const error = ref(false);
 const fullReason = ref(false);
+// The scan's other findings, for the links to them; the page works without.
+const listed = ref<FindingRow[]>([]);
 
 async function load(): Promise<void> {
   if (!orgId.value || !auth.getAuthenticated) return;
@@ -75,10 +82,17 @@ async function load(): Promise<void> {
     handleBusinessErrors: true,
   };
   try {
-    const [loadedFinding, loadedScan] = await Promise.all([
+    const [loadedFinding, loadedScan, loadedList] = await Promise.all([
       repository.getFinding({ ...base, finding: props.findingKey }),
       repository.getScan(base),
+      repository.listFindings(base).catch(() => []),
     ]);
+    // Another finding starts at its top, as a new page would.
+    if (finding.value && loadedFinding.key !== finding.value.key) {
+      fullReason.value = false;
+      window.scrollTo({ top: 0 });
+    }
+    listed.value = loadedList;
     finding.value = loadedFinding;
     scan.value = loadedScan;
     // A merged member's key opens its root finding.
@@ -100,6 +114,25 @@ watch([orgId, () => props.findingKey], load, { immediate: true });
 const linkBase = computed(() => scan.value?.link_base ?? null);
 const level = computed(() =>
   finding.value ? aiFindingSeverity(finding.value.severity) : null,
+);
+
+const next = computed(() =>
+  finding.value ? nextToReview(listed.value, finding.value.key) : null,
+);
+const similar = computed(() =>
+  finding.value
+    ? listedKeys(
+        finding.value.overlap.map((o) => o.key),
+        listed.value,
+        finding.value.key,
+      )
+    : [],
+);
+const keyQuote = computed(() =>
+  finding.value ? keyCitation(finding.value) : null,
+);
+const otherQuotes = computed(
+  () => finding.value?.citations.filter((c) => c !== keyQuote.value) ?? [],
 );
 
 const VERDICT_LOOKS = {
@@ -129,9 +162,8 @@ async function copyAsIssue(): Promise<void> {
   }).href;
   const text = findingIssueMarkdown(finding.value, {
     findingUrl: new URL(path, window.location.origin).toString(),
-    locationUrl: finding.value.file
-      ? link(finding.value.file, finding.value.line)
-      : null,
+    linkBase: linkBase.value,
+    commit: scan.value?.source_commit ?? null,
   });
   if (await copyToClipboard(text))
     successToast("Copied the finding as an issue");
@@ -191,10 +223,24 @@ async function copyAsIssue(): Promise<void> {
         <span v-if="finding.also.length > 0" class="text-muted-foreground">
           Also reported as {{ finding.also.join(", ") }}
         </span>
-        <span v-if="finding.overlap.length > 0" class="text-muted-foreground"
-          >Looks similar to
-          {{ finding.overlap.map((o) => o.key).join(", ") }}</span
-        >
+        <span v-if="similar.length > 0" class="text-muted-foreground">
+          Looks similar to
+          <template v-for="(key, index) in similar" :key="key"
+            ><template v-if="index > 0">, </template
+            ><RouterLink
+              :to="{
+                name: 'aiScanFinding',
+                params: {
+                  projectId: props.projectId,
+                  scanId: props.scanId,
+                  findingKey: key,
+                },
+              }"
+              class="underline underline-offset-4 hover:no-underline"
+              >{{ key }}</RouterLink
+            ></template
+          >
+        </span>
       </div>
       <p v-if="finding.file" class="font-mono text-sm">
         <a
@@ -260,19 +306,38 @@ async function copyAsIssue(): Promise<void> {
         </section>
 
         <FindingReviewPanel
+          :key="finding.id"
           class="lg:sticky lg:top-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto"
           :org-id="orgId"
           :project-id="props.projectId"
           :scan-id="props.scanId"
           :finding="finding"
+          :next="next"
           @reviewed="load"
         />
 
         <div class="flex min-w-0 flex-col gap-6">
+          <FindingAdvice v-if="finding.advice" :advice="finding.advice" />
+          <section
+            v-if="keyQuote"
+            aria-labelledby="finding-code-heading"
+            class="flex flex-col gap-2"
+          >
+            <h2 id="finding-code-heading" class="text-lg font-semibold">
+              Affected code
+            </h2>
+            <FindingQuote
+              :key="finding.id"
+              :citation="keyQuote"
+              :link-base="linkBase"
+              open
+            />
+          </section>
           <FindingEvidence
+            :key="finding.id"
             :explanation="finding.explanation"
             :source-to-sink="finding.source_to_sink"
-            :citations="finding.citations"
+            :citations="otherQuotes"
             :link-base="linkBase"
             id-prefix="finding"
             fold-quotes

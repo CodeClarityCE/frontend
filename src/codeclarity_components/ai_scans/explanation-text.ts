@@ -62,6 +62,10 @@ function kindOf(word: string): TextSpan["kind"] {
   return code ? "code" : "text";
 }
 
+// A call with its arguments, like "find({ id: x })", with at most one call inside another.
+// eslint-disable-next-line security/detect-unsafe-regex -- every repeat is bounded and the two branches never start alike
+const CALL = /(`[^`]+`|@?[\w$.]{1,80}\((?:[^()`]|\([^()`]{0,100}\)){0,100}\))/;
+
 function spans(text: string): TextSpan[] {
   const out: TextSpan[] = [];
   const push = (kind: TextSpan["kind"], part: string): void => {
@@ -70,10 +74,14 @@ function spans(text: string): TextSpan[] {
     if (kind === "text" && last?.kind === "text") last.text += part;
     else out.push({ kind, text: part });
   };
-  for (const quoted of text.split(/(`[^`]+`)/)) {
+  for (const quoted of text.split(CALL)) {
     if (quoted.length > 2 && quoted.startsWith("`") && quoted.endsWith("`")) {
       const code = quoted.slice(1, -1);
       push(kindOf(code) === "file" ? "file" : "code", code);
+      continue;
+    }
+    if (CALL.test(quoted)) {
+      push("code", quoted);
       continue;
     }
     for (const word of quoted.split(/(\s+)/)) {

@@ -250,6 +250,14 @@ export interface FindingReview {
   created_on: string;
 }
 
+/** The verifier's help with acting on a finding it confirmed. */
+export interface FindingAdvice {
+  attacker: string | null;
+  impact: string | null;
+  fix: string | null;
+  test: string | null;
+}
+
 export interface FindingDetail extends FindingRow {
   explanation: string | null;
   source_to_sink: { file: string; line: number; note: string | null }[];
@@ -261,6 +269,8 @@ export interface FindingDetail extends FindingRow {
     flag: string | null;
   }[];
   verifier: { summary: string; reason: string | null } | null;
+  // Null for a refuted finding and in scans from before advice.
+  advice: FindingAdvice | null;
   how_found: {
     slice: { key: string; title: string } | null;
     hypothesis: { key: string; summary: string | null; focus: string } | null;

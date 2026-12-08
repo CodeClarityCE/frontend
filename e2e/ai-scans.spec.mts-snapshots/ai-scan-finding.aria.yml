@@ -3,7 +3,9 @@
     - /url: /project/proj-2/ai-scans/scan-1
   - heading "F3 Order search builds SQL from the query string Preview" [level=1]
   - button "Copy as issue"
-  - text: "/Estimated severity High Confidence high SQL Injection \\(CWE-\\d+\\) A03: Injection New Also reported as F7, F9 Looks similar to F11/"
+  - text: "/Estimated severity High Confidence high SQL Injection \\(CWE-\\d+\\) A03: Injection New Also reported as F7, F9 Looks similar to/"
+  - link "F11":
+    - /url: /project/proj-2/ai-scans/scan-1/findings/F11
   - paragraph:
     - link /src\/routes\/orders\.ts:\d+/:
       - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L42
@@ -24,7 +26,33 @@
       - option "False positive"
       - option "Accepted risk"
     - button "Save review"
-  - paragraph: The q parameter reaches a raw query, so a crafted value changes the SQL.
+  - region "What to do":
+    - heading "What to do" [level=2]
+    - paragraph: Written by the model from the code it read. Nothing was run, so check the fix before you use it.
+    - heading "Who can attack" [level=3]
+    - paragraph: Anyone who can open the order search, without an account.
+    - heading "Impact" [level=3]
+    - paragraph: They can read every order of every customer.
+    - heading "Suggested fix" [level=3]
+    - paragraph:
+      - text: Pass q to
+      - code: db.query()
+      - text: as a parameter in
+      - code: src/db/orders.ts
+      - text: .
+    - heading "Test to add" [level=3]
+    - paragraph: Search for a single quote and expect an empty result, not an error.
+  - region "Affected code":
+    - heading "Affected code" [level=2]
+    - group:
+      - text: /src\/db\/orders\.ts:\d+-\d+/
+      - code: "/\\d+ export function search\\(q: string\\) \\{ \\d+ return db\\.query\\(`SELECT \\* FROM orders WHERE name = '\\$\\{q\\}'`\\);/"
+      - 'link /Open in the repository: src\/db\/orders\.ts:\d+-\d+/':
+        - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/db/orders.ts#L11
+        - text: ""
+  - region "Explanation":
+    - heading "Explanation" [level=2]
+    - paragraph: The q parameter reaches a raw query, so a crafted value changes the SQL.
   - region "Source to sink":
     - heading "Source to sink" [level=2]
     - list "Source to sink":
@@ -39,8 +67,11 @@
   - region "Citations":
     - heading "Citations" [level=2]
     - group:
-      - text: /src\/db\/orders\.ts:\d+-\d+/
-      - code: "/\\d+ export function search\\(q: string\\) \\{ \\d+ return db\\.query\\(`SELECT \\* FROM orders WHERE name = '\\$\\{q\\}'`\\);/"
+      - text: /src\/routes\/orders\.ts:\d+-\d+/
+      - code: /\d+ const q = String\(req\.query\.q\);/
+      - 'link /Open in the repository: src\/routes\/orders\.ts:\d+-\d+/':
+        - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L30
+        - text: ""
   - region "How it was found":
     - heading "How it was found" [level=2]
     - term: Slice

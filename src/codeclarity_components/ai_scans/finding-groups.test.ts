@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { FindingReviewState, type FindingRow } from "./ai-scan.entity";
 import {
   findingGroups,
   findingsSummary,
+  listedKeys,
+  nextToReview,
   verdictReason,
 } from "./finding-groups";
 
@@ -53,5 +56,35 @@ describe("verdictReason", () => {
     ["", ""],
   ])("reads %j as %j", (summary, reason) => {
     expect(verdictReason(summary)).toBe(reason);
+  });
+});
+
+describe("links between findings", () => {
+  const row = (
+    key: string,
+    verdict: string,
+    review: FindingReviewState,
+    also: string[] = [],
+  ): FindingRow =>
+    ({ key, verdict, review_state: review, also }) as unknown as FindingRow;
+  const { CONFIRMED, UNREVIEWED } = FindingReviewState;
+  const rows = [
+    row("F1", "refuted", UNREVIEWED),
+    row("F2", "accepted", UNREVIEWED),
+    row("F3", "accepted", CONFIRMED, ["F4", "F5"]),
+  ];
+
+  it("goes to the next unreviewed finding in list order, then starts over", () => {
+    expect(nextToReview(rows, "F2")?.key).toBe("F1");
+    expect(nextToReview(rows, "F1")?.key).toBe("F2");
+    expect(nextToReview(rows.slice(1), "F2")).toBeNull();
+  });
+
+  it("names each similar finding once, by its listed key", () => {
+    expect(listedKeys(["F3", "F4", "F5", "F9"], rows, "F2")).toEqual([
+      "F3",
+      "F9",
+    ]);
+    expect(listedKeys(["F4"], rows, "F3")).toEqual([]);
   });
 });

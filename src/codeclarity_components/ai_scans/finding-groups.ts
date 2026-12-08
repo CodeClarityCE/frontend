@@ -1,5 +1,7 @@
 // Findings by the verifier's verdict, for the findings checkpoint and the Findings tab.
 
+import { FindingReviewState, type FindingRow } from "./ai-scan.entity";
+
 interface Judged {
   severity?: string | null | undefined;
   confidence?: string | null | undefined;
@@ -93,4 +95,31 @@ export function flaggedQuotes(n: number): string {
 /** The verifier's sentence without the verdict it often starts with, which is shown beside it. */
 export function verdictReason(summary: string): string {
   return summary.replace(/^(confirmed|refuted|not verified):\s*/i, "");
+}
+
+/** The unreviewed finding after this one in the list's order, starting over at its end. */
+export function nextToReview(
+  findings: FindingRow[],
+  key: string,
+): FindingRow | null {
+  const groups = findingGroups(findings);
+  const listed = VERDICT_GROUPS.flatMap((g) => groups[g.key]);
+  const at = listed.findIndex((f) => f.key === key);
+  return (
+    [...listed.slice(at + 1), ...listed.slice(0, Math.max(at, 0))].find(
+      (f) => f.review_state === FindingReviewState.UNREVIEWED,
+    ) ?? null
+  );
+}
+
+/** The listed findings these keys stand for; keys merged into one finding count once. */
+export function listedKeys(
+  keys: string[],
+  findings: FindingRow[],
+  self: string,
+): string[] {
+  const roots = keys.map(
+    (key) => findings.find((f) => f.also.includes(key))?.key ?? key,
+  );
+  return [...new Set(roots)].filter((key) => key !== self);
 }

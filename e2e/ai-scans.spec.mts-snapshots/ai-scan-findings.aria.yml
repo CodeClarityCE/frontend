@@ -15,6 +15,7 @@
   - tabpanel "Findings":
     - 'heading "2 findings: 2 confirmed by the verifier" [level=2]'
     - paragraph: 1 still to review. Severities are the model's estimates.
+    - paragraph: 1 of 3 suspected flaws were investigated (1 not picked, 1 rejected).
     - group "Findings to show":
       - button "All (2)" [pressed]
       - button "To review (1)"

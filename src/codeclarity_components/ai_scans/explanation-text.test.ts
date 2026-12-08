@@ -63,4 +63,13 @@ describe("explanationBlocks", () => {
   it("keeps the model's own line breaks", () => {
     expect(explanationBlocks("First.\n\nSecond.")).toHaveLength(2);
   });
+
+  it("keeps a call and its arguments together, but not prose in brackets", () => {
+    const [block] = explanationBlocks(
+      "It calls findOneBy({ id: analyzerId }) and (later) has(role, of(user)) in the service (get, list).",
+    );
+    expect(
+      block!.items[0]!.filter((s) => s.kind === "code").map((s) => s.text),
+    ).toEqual(["findOneBy({ id: analyzerId })", "has(role, of(user))"]);
+  });
 });

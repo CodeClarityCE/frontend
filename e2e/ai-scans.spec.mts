@@ -12,6 +12,7 @@ import {
   AiScansPage,
   findingDetail,
   findingRow,
+  hypothesis,
 } from "./pages/ai-scans.page.mjs";
 
 test.beforeEach(async ({ page }) => {
@@ -494,7 +495,15 @@ test.describe("AI scan findings", () => {
     page,
   }) => {
     const scans = new AiScansPage(page);
-    await scans.signInWithScans();
+    await scans.signInWithScans({
+      hypothesisReads: [
+        [
+          hypothesis("H1", { status: "stopped", stop: "nothing-new" }),
+          hypothesis("H2", { status: "not-picked" }),
+          hypothesis("H3", { status: "rejected" }),
+        ],
+      ],
+    });
     await scans.gotoScan();
 
     await expect(
@@ -502,6 +511,9 @@ test.describe("AI scan findings", () => {
         name: "2 findings: 2 confirmed by the verifier",
       }),
     ).toBeVisible();
+    await expect(scans.findings).toContainText(
+      "1 of 3 suspected flaws were investigated (1 not picked, 1 rejected).",
+    );
     await expect(scans.findings).toContainText("1 still to review.");
 
     const f3 = scans.findingRow("F3");
@@ -708,11 +720,19 @@ test.describe("AI scan findings", () => {
 
   test("says when the scan reported nothing", async ({ page }) => {
     const scans = new AiScansPage(page);
-    await scans.signInWithScans({ findings: [] });
+    await scans.signInWithScans({
+      findings: [],
+      hypothesisReads: [
+        [
+          hypothesis("H1", { status: "stopped", stop: "nothing-new" }),
+          hypothesis("H2", { status: "not-picked" }),
+        ],
+      ],
+    });
     await scans.gotoScan();
 
     await expect(scans.findings).toContainText(
-      "This scan reported no findings.",
+      "This scan reported no findings. 1 of 2 suspected flaws were investigated (1 not picked).",
     );
   });
 });
@@ -745,11 +765,31 @@ test.describe("AI scan finding page", () => {
       steps.getByRole("link", { name: "src/db/orders.ts:12" }),
     ).toHaveAttribute("href", /\/blob\/4f2c1a9.*\/src\/db\/orders\.ts#L12$/);
 
+    // The code at fault is open near the top; the other quotes open on request.
+    const code = page.getByRole("region", { name: "Affected code" });
+    await expect(
+      code.getByText("export function search(q: string) {"),
+    ).toBeVisible();
+    await expect(
+      code.getByRole("link", {
+        name: "Open in the repository: src/db/orders.ts:11-12",
+      }),
+    ).toHaveAttribute("href", /\/blob\/4f2c1a9.*\/src\/db\/orders\.ts#L11$/);
     const citations = page.getByRole("region", { name: "Citations" });
-    const quote = citations.getByText("export function search(q: string) {");
+    const quote = citations.getByText("const q = String(req.query.q);");
     await expect(quote).toBeHidden();
-    await citations.getByText("src/db/orders.ts:11-12").click();
+    await citations.getByText("src/routes/orders.ts:30-30").click();
     await expect(quote).toBeVisible();
+
+    const advice = page.getByRole("region", { name: "What to do" });
+    await expect(advice.getByRole("heading", { level: 3 })).toHaveText([
+      "Who can attack",
+      "Impact",
+      "Suggested fix",
+      "Test to add",
+    ]);
+    await expect(advice).toContainText("Pass q to db.query() as a parameter");
+    await expect(advice).toContainText("check the fix before you use it");
 
     const verifier = page.getByRole("region", {
       name: "Confirmed by the verifier",
@@ -773,6 +813,54 @@ test.describe("AI scan finding page", () => {
     await expectNoAxeViolations(page);
     await expectPageSweep(page);
     await expectMainSnapshot(page, "ai-scan-finding");
+  });
+
+  test("a finding without advice or a matched quote leaves both out", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      finding: findingDetail({ advice: null, citations: [] }),
+    });
+    await scans.gotoFinding();
+
+    await expect(
+      page.getByRole("region", { name: "How it was found" }),
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "What to do" })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole("region", { name: "Affected code" }),
+    ).toHaveCount(0);
+  });
+
+  test("links to similar findings and to the next one to review", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      findings: [
+        findingRow(),
+        findingRow({
+          id: "finding-10",
+          key: "F10",
+          also: ["F11"],
+          summary: "Order export builds SQL too",
+        }),
+      ],
+    });
+    await scans.gotoFinding();
+
+    const url = "/project/proj-2/ai-scans/scan-1/findings/F10";
+    // F11 was merged into F10, so the link names F10.
+    await expect(
+      page.getByRole("link", { name: "F10", exact: true }),
+    ).toHaveAttribute("href", url);
+    const next = page
+      .getByRole("region", { name: "Review", exact: true })
+      .getByRole("link", { name: "F10 Order export builds SQL too" });
+    await expect(next).toHaveAttribute("href", url);
   });
 
   test("the review stays in view while the evidence scrolls", async ({
@@ -846,7 +934,11 @@ test.describe("AI scan finding page", () => {
     expect(text).toContain(
       "## AI scan finding F3: Order search builds SQL from the query string",
     );
-    expect(text).toContain("1. `src/routes/orders.ts:30` req.query.q is read");
+    expect(text).toMatch(
+      /1\. \[`src\/routes\/orders\.ts:30`\]\(https:.*#L30\) req\.query\.q is read/,
+    );
+    expect(text).toContain("### Suggested fix");
+    expect(text).toContain("export function search(q: string) {");
     expect(text).toContain(
       "The query string reaches the SQL text without escaping.",
     );

@@ -1,6 +1,6 @@
 import { SEVERITY_LEVELS, type SeverityLevel } from "@/utils/severity";
 
-import type { FindingRow } from "./ai-scan.entity";
+import type { FindingDetail, FindingRow } from "./ai-scan.entity";
 
 /** The finding's estimated severity on the shared ramp, or null when the model gave none. */
 export function aiFindingSeverity(
@@ -33,4 +33,16 @@ export function weaknessText(
   if (finding.weakness && finding.cwe)
     return `${finding.weakness} (${finding.cwe})`;
   return finding.weakness ?? finding.cwe;
+}
+
+/** The quote that shows the flaw best: the one at the finding's line, else the next one in its file. */
+export function keyCitation(
+  finding: Pick<FindingDetail, "file" | "line" | "citations">,
+): FindingDetail["citations"][number] | null {
+  const matched = finding.citations.filter((c) => c.flag === null);
+  const line = finding.line ?? 0;
+  const inFile = matched
+    .filter((c) => c.file === finding.file && c.end_line >= line)
+    .sort((a, b) => a.start_line - b.start_line);
+  return inFile[0] ?? matched[0] ?? null;
 }

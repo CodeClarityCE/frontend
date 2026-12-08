@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { TriangleAlert } from "@lucide/vue";
-
 import type { FindingDetail } from "../ai-scan.entity";
 import { locationText, locationUrl } from "../finding-display";
 
 import ExplanationText from "./ExplanationText.vue";
+import FindingQuote from "./FindingQuote.vue";
 
 // A finding's explanation, source to sink and citations: on the finding page and in a checkpoint's why sheet.
 const props = defineProps<{
@@ -24,7 +23,19 @@ function link(file: string, line: number | null): string | null {
 </script>
 
 <template>
-  <ExplanationText v-if="props.explanation" :text="props.explanation" />
+  <section
+    v-if="props.explanation"
+    :aria-labelledby="`${props.idPrefix}-explanation-heading`"
+    class="flex flex-col gap-2"
+  >
+    <h2
+      :id="`${props.idPrefix}-explanation-heading`"
+      class="text-lg font-semibold"
+    >
+      Explanation
+    </h2>
+    <ExplanationText :text="props.explanation" />
+  </section>
 
   <section
     v-if="props.sourceToSink.length > 0"
@@ -68,31 +79,12 @@ function link(file: string, line: number | null): string | null {
     >
       Citations
     </h2>
-    <details
+    <FindingQuote
       v-for="(citation, index) in props.citations"
       :key="index"
+      :citation="citation"
+      :link-base="props.linkBase"
       :open="!props.foldQuotes"
-    >
-      <summary
-        class="cursor-pointer font-mono text-xs break-all text-muted-foreground hover:text-foreground"
-      >
-        {{ citation.file }}:{{ citation.start_line }}-{{ citation.end_line }}
-        <span
-          v-if="citation.flag"
-          class="inline-flex items-center gap-1 font-sans text-warning"
-        >
-          <TriangleAlert aria-hidden="true" class="size-3 shrink-0" />
-          This quote does not match the cited lines
-        </span>
-      </summary>
-      <pre
-        tabindex="0"
-        class="mt-1 overflow-x-auto rounded-control bg-muted p-3 text-xs"
-      ><code><span
-        v-for="(text, offset) in citation.lines"
-        :key="offset"
-        class="block"
-      ><span class="mr-3 inline-block w-8 select-none text-right text-muted-foreground">{{ citation.start_line + offset }}</span>{{ text }}</span></code></pre>
-    </details>
+    />
   </section>
 </template>

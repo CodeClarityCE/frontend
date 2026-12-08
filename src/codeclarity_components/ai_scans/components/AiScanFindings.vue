@@ -9,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/shadcn/ui/toggle-group";
 
 import {
   type AiScanDetail,
+  type AiScanHypothesis,
   FindingReviewState,
   type FindingRow,
   isActiveScan,
@@ -19,6 +20,7 @@ import {
   findingsSummary,
   VERDICT_GROUPS,
 } from "../finding-groups";
+import { coverageText } from "../scan-coverage";
 
 import AiScanFindingRow from "./AiScanFindingRow.vue";
 
@@ -50,6 +52,10 @@ const router = useRouter();
 const repository = new AiScansRepository();
 const findings = ref<FindingRow[] | null>(null);
 const error = ref(false);
+const hypotheses = ref<AiScanHypothesis[]>([]);
+const coverage = computed(() =>
+  isActiveScan(props.scan.status) ? null : coverageText(hypotheses.value),
+);
 
 const filter = computed<Filter>(
   () => FILTERS.find((f) => f.value === route.query.show)?.value ?? "all",
@@ -111,6 +117,24 @@ async function load(): Promise<void> {
   }
 }
 watch(() => [props.scan.id, props.scan.status], load, { immediate: true });
+
+// The list is complete without the coverage line, so a failed read only leaves it out.
+async function loadCoverage(): Promise<void> {
+  if (isActiveScan(props.scan.status)) return;
+  try {
+    hypotheses.value = await repository.listHypotheses({
+      orgId: props.orgId,
+      projectId: props.projectId,
+      scanId: props.scan.id,
+      handleBusinessErrors: true,
+    });
+  } catch {
+    hypotheses.value = [];
+  }
+}
+watch(() => [props.scan.id, props.scan.status], loadCoverage, {
+  immediate: true,
+});
 </script>
 
 <template>
@@ -134,6 +158,7 @@ watch(() => [props.scan.id, props.scan.status], load, { immediate: true });
           ? "No findings yet."
           : "This scan reported no findings."
       }}
+      {{ coverage }}
     </p>
     <template v-else>
       <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -144,6 +169,9 @@ watch(() => [props.scan.id, props.scan.status], load, { immediate: true });
               toReview > 0 ? `${toReview} still to review.` : "All reviewed."
             }}
             Severities are the model's estimates.
+          </p>
+          <p v-if="coverage" class="text-sm text-muted-foreground">
+            {{ coverage }}
           </p>
         </div>
         <ToggleGroup

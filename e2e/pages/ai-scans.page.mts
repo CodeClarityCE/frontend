@@ -121,11 +121,24 @@ export function findingDetail(
         ],
         flag: null,
       },
+      {
+        file: "src/routes/orders.ts",
+        start_line: 30,
+        end_line: 30,
+        lines: ["const q = String(req.query.q);"],
+        flag: null,
+      },
     ],
     verifier: {
       summary: "The query string reaches the SQL text without escaping.",
       reason:
         "Tracing search() shows q is interpolated into the template literal and passed to db.query.",
+    },
+    advice: {
+      attacker: "Anyone who can open the order search, without an account.",
+      impact: "They can read every order of every customer.",
+      fix: "Pass q to db.query() as a parameter in src/db/orders.ts.",
+      test: "Search for a single quote and expect an empty result, not an error.",
     },
     how_found: {
       slice: { key: "S2", title: "Orders API" },

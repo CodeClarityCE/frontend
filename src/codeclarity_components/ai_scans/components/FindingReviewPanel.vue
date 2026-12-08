@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 
 import { isOrgAdmin } from "@/codeclarity_components/organizations/organization.entity";
 import { Button } from "@/shadcn/ui/button";
@@ -15,6 +16,7 @@ import {
   type FindingDetail,
   type FindingReview,
   FindingReviewState,
+  type FindingRow,
   type NewFindingReview,
   REVIEW_STATE_LABELS,
 } from "../ai-scan.entity";
@@ -26,6 +28,8 @@ const props = defineProps<{
   projectId: string;
   scanId: string;
   finding: FindingDetail;
+  // The next finding without a review, if any.
+  next: FindingRow | null;
 }>();
 const emit = defineEmits<{ reviewed: [] }>();
 
@@ -160,6 +164,21 @@ function historyLine(review: FindingReview): string {
         Save review
       </Button>
     </form>
+    <p v-if="props.next" class="text-sm">
+      Next to review:
+      <RouterLink
+        :to="{
+          name: 'aiScanFinding',
+          params: {
+            projectId: props.projectId,
+            scanId: props.scanId,
+            findingKey: props.next.key,
+          },
+        }"
+        class="font-medium underline underline-offset-4 wrap-anywhere hover:no-underline"
+        >{{ props.next.key }} {{ props.next.summary }}</RouterLink
+      >
+    </p>
 
     <template v-if="props.finding.reviews.length > 0">
       <h3 id="finding-review-history" class="text-sm font-semibold">History</h3>

@@ -28,6 +28,11 @@ const id = useId();
 const severity = computed(() => aiFindingSeverity(props.item.severity ?? null));
 const explanation = computed(() => whyEvidence(props.item.why).explanation);
 
+// A note reaches later probes; after the findings checkpoint there are none.
+const takesNotes = computed(
+  () => props.canAnswer && props.item.type !== "finding",
+);
+
 // The items this one was said to repeat, by name.
 const related = computed(() => {
   const ids = (props.item.overlap ?? []).map((o) => o.replace(/^[=~] /, ""));
@@ -63,7 +68,10 @@ const related = computed(() => {
             props.item.summary || "(no summary)"
           }}</span>
         </button>
-        <p class="pl-5 text-muted-foreground wrap-anywhere">
+        <div v-if="$slots['about']" class="pl-5">
+          <slot name="about" />
+        </div>
+        <p v-else class="pl-5 text-muted-foreground wrap-anywhere">
           {{ sliceTitleOf(props.view, props.item.slice) }}
         </p>
         <p
@@ -97,7 +105,8 @@ const related = computed(() => {
           </li>
         </ul>
       </div>
-      <div v-if="props.canAnswer" class="flex flex-col gap-1">
+      <slot name="more" />
+      <div v-if="takesNotes" class="flex flex-col gap-1">
         <Label :for="`${id}-note`"
           >Note for the scan on {{ props.item.id }}</Label
         >

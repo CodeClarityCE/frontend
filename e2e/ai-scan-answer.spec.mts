@@ -177,82 +177,6 @@ test.describe("Answering a checkpoint", () => {
     expect(scans.answers[0]!["why_count"]).toBe(1);
   });
 
-  test("the why sheet shows a finding's explanation, source to sink and citations", async ({
-    page,
-  }) => {
-    const findings = checkpoint({
-      id: "cp-9",
-      seq: 9,
-      kind: "findings",
-      status: "waiting",
-      decision: null,
-      answered_by: null,
-      answered_on: null,
-      view: {
-        ...(checkpoint()["view"] as object),
-        seq: 9,
-        kind: "findings",
-        items: [
-          {
-            id: "F3",
-            type: "finding",
-            summary: "Order search builds SQL from the query string",
-            severity: "high",
-            confidence: "high",
-            verdict: "confirmed",
-            location: "src/db/orders.ts:12",
-            also: ["F7"],
-            suggestion: {
-              action: "accept",
-              rule: "verifier confirmed, citations clean",
-            },
-            why: {
-              explanation: "The q parameter reaches a raw query.",
-              sourceToSink: [
-                {
-                  file: "src/routes/orders.ts",
-                  line: 30,
-                  description: "req.query.q is read",
-                },
-              ],
-              citations: [
-                {
-                  file: "src/db/orders.ts",
-                  startLine: 12,
-                  endLine: 12,
-                  quote: "return db.query(sql + q);",
-                },
-              ],
-              citationFlags: [
-                { citation: 0, flag: "quote-mismatch", detail: "" },
-              ],
-            },
-          },
-        ],
-      },
-    });
-    const scans = await openWaiting(page, {
-      scan: waitingScan("findings"),
-      checkpoints: [findings],
-    });
-    const row = scans.answerTable.getByRole("row").nth(1);
-    await expect(row).toContainText("F3, also F7");
-    await expect(row).toContainText("src/db/orders.ts:12");
-    await expect(
-      row.getByRole("combobox", { name: "Decision for F3" }),
-    ).toHaveValue("accept");
-
-    await row.getByRole("button", { name: "Why F3" }).click();
-    const sheet = page.getByRole("dialog", { name: "F3" });
-    await expect(sheet).toContainText("The q parameter reaches a raw query.");
-    await expect(
-      sheet.getByRole("list", { name: "Source to sink" }),
-    ).toContainText("src/routes/orders.ts:30 req.query.q is read");
-    await expect(sheet).toContainText("return db.query(sql + q);");
-    await expect(sheet).toContainText("Citation 1: quoted lines not found");
-    await expectNoAxeViolations(page);
-  });
-
   test("a second answer gets 409 and the checkpoint is swapped with a toast", async ({
     page,
   }) => {
@@ -300,23 +224,22 @@ test.describe("Answering a checkpoint", () => {
     page,
   }) => {
     const items = Array.from({ length: 25 }, (_, i) => ({
-      id: `F${i + 1}`,
-      type: "finding",
-      summary: `Finding number ${i + 1}`,
-      severity: "low",
+      id: `S${i + 1}`,
+      type: "slice",
+      summary: `Slice number ${i + 1}`,
     }));
-    const findings = checkpoint({
-      id: "cp-9",
-      kind: "findings",
+    const recon = checkpoint({
+      id: "cp-1",
+      kind: "recon",
       status: "waiting",
       decision: null,
       answered_by: null,
       answered_on: null,
-      view: { ...(checkpoint()["view"] as object), kind: "findings", items },
+      view: { ...(checkpoint()["view"] as object), kind: "recon", items },
     });
     const scans = await openWaiting(page, {
-      scan: waitingScan("findings"),
-      checkpoints: [findings],
+      scan: waitingScan("recon"),
+      checkpoints: [recon],
     });
     const rows = scans.answerTable.getByRole("row");
     await expect(rows).toHaveCount(21);
@@ -325,16 +248,16 @@ test.describe("Answering a checkpoint", () => {
       .getByRole("button", { name: "Next" })
       .click();
     await expect(rows).toHaveCount(6);
-    await expect(rows.nth(5)).toContainText("F25");
+    await expect(rows.nth(5)).toContainText("S25");
     await scans.answerTable
-      .getByRole("combobox", { name: "Decision for F25" })
-      .selectOption("reject");
+      .getByRole("combobox", { name: "Decision for S25" })
+      .selectOption("remove");
     await page.getByRole("button", { name: "Apply 25 decisions" }).click();
     await expect.poll(() => scans.answers.length).toBe(1);
     expect(scans.answers[0]!["decision"]).toEqual({
-      kind: "findings",
-      rejected: ["F25"],
-      marks: { F25: "typed" },
+      kind: "recon",
+      remove: ["S25"],
+      marks: { S25: "typed" },
     });
   });
 

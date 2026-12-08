@@ -4,6 +4,8 @@ import type { AiScanCheckpoint, CheckpointKind } from "./ai-scan.entity";
 import {
   answerRows,
   buildDecision,
+  findingGroups,
+  findingsSummary,
   investigated,
   isPickList,
   iterationItems,
@@ -312,6 +314,46 @@ describe("a triage pick list", () => {
   });
 });
 
+describe("findingGroups", () => {
+  const item = (id: string, verdict: string, severity = "medium") => ({
+    id,
+    type: "finding",
+    summary: id,
+    verdict,
+    severity,
+  });
+
+  it("groups by verdict, most severe first, whatever is suggested", () => {
+    const groups = findingGroups({
+      items: [
+        item("F1", "refuted"),
+        item("F2", "confirmed", "low"),
+        item("F3", "confirmed", "high"),
+        item("F4", "not verified"),
+        item("F5", ""),
+      ],
+    });
+    expect(groups.confirmed.map((i) => i.id)).toEqual(["F3", "F2"]);
+    expect(groups.refuted.map((i) => i.id)).toEqual(["F1"]);
+    expect(groups.unverified.map((i) => i.id)).toEqual(["F4", "F5"]);
+  });
+
+  it.each([
+    [
+      ["confirmed", "confirmed", "refuted"],
+      "3 findings: 2 confirmed by the verifier, 1 refuted",
+    ],
+    [["refuted"], "1 finding: 1 refuted by the verifier"],
+    [
+      ["confirmed", ""],
+      "2 findings: 1 confirmed by the verifier, 1 not verified",
+    ],
+  ])("sums up %j", (verdicts, text) => {
+    const items = verdicts.map((v, i) => item(`F${i + 1}`, v));
+    expect(findingsSummary({ items })).toBe(text);
+  });
+});
+
 describe("answerRows", () => {
   it("puts suggestions first, then severity and confidence", () => {
     const rows = answerRows(
@@ -372,24 +414,21 @@ describe("answerRows", () => {
 
   it("offers each kind's actions and names the suggestion's rule", () => {
     const [row] = answerRows(
-      view("findings", [
+      view("triage", [
         {
-          id: "F1",
-          type: "finding",
-          summary: "SQL from the query",
-          suggestion: {
-            action: "accept",
-            rule: "verifier confirmed, citations clean",
-          },
+          id: "H2",
+          type: "hypothesis",
+          summary: "Admin pages reachable",
+          suggestion: { action: "reject", rule: "same slice and focus as H1" },
         },
       ]),
     );
     expect(row!.options).toEqual([
-      { value: "none", label: "Leave unreviewed" },
-      { value: "accept", label: "Accept: Confirmed" },
-      { value: "reject", label: "Reject: False positive" },
+      { value: "none", label: "Let the scan pick" },
+      { value: "accept", label: "Accept: iterate" },
+      { value: "reject", label: "Reject" },
     ]);
-    expect(row!.caption).toBe("verifier confirmed, citations clean");
+    expect(row!.caption).toBe("same slice and focus as H1");
   });
 });
 
@@ -417,6 +456,7 @@ describe("whyEvidence", () => {
     expect(
       whyEvidence({
         explanation: "q reaches the SQL text",
+        verdict: "Confirmed: q is not escaped",
         sourceToSink: [
           { file: "src/routes/orders.ts", line: 30, description: "q is read" },
         ],
@@ -432,6 +472,8 @@ describe("whyEvidence", () => {
       }),
     ).toEqual({
       explanation: "q reaches the SQL text",
+      verdict: "q is not escaped",
+      flagged: 1,
       description: null,
       entryPoints: [],
       sourceToSink: [
@@ -452,6 +494,8 @@ describe("whyEvidence", () => {
   it("is empty when the item has no why", () => {
     expect(whyEvidence(undefined)).toEqual({
       explanation: null,
+      verdict: null,
+      flagged: 0,
       description: null,
       entryPoints: [],
       sourceToSink: [],

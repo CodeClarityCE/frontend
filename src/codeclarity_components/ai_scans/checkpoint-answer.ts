@@ -233,12 +233,44 @@ const OPTIONS: Record<string, AnswerOption[]> = {
     { value: "accept", label: "Accept: iterate" },
     { value: "reject", label: "Reject" },
   ],
-  finding: [
-    { value: "none", label: "Leave unreviewed" },
-    { value: "accept", label: "Accept: Confirmed" },
-    { value: "reject", label: "Reject: False positive" },
-  ],
 };
+
+/** What a person can say about a finding; "none" leaves it unreviewed for later. */
+export const FINDING_OPTIONS: AnswerOption[] = [
+  { value: "accept", label: "Confirmed" },
+  { value: "reject", label: "False positive" },
+  { value: "none", label: "Decide later" },
+];
+
+/** A findings checkpoint's items by the verifier's verdict, most severe first. */
+export function findingGroups(
+  view: Pick<View, "items">,
+): Record<"confirmed" | "refuted" | "unverified", Item[]> {
+  const groups: ReturnType<typeof findingGroups> = {
+    confirmed: [],
+    refuted: [],
+    unverified: [],
+  };
+  for (const item of [...view.items].sort(bySeverity)) {
+    if (item.verdict === "confirmed") groups.confirmed.push(item);
+    else if (item.verdict === "refuted") groups.refuted.push(item);
+    else groups.unverified.push(item);
+  }
+  return groups;
+}
+
+/** The result in a line, like "5 findings: 3 confirmed by the verifier, 2 refuted". */
+export function findingsSummary(view: Pick<View, "items">): string {
+  const { confirmed, refuted, unverified } = findingGroups(view);
+  const n = view.items.length;
+  const parts = [
+    confirmed.length > 0 && `${confirmed.length} confirmed by the verifier`,
+    refuted.length > 0 &&
+      `${refuted.length} refuted${confirmed.length > 0 ? "" : " by the verifier"}`,
+    unverified.length > 0 && `${unverified.length} not verified`,
+  ].filter(Boolean);
+  return `${n} ${n === 1 ? "finding" : "findings"}: ${parts.join(", ")}`;
+}
 
 /** What a person can decide about the next hypothesis. */
 export const ITERATION_OPTIONS: AnswerOption[] = [
@@ -345,6 +377,10 @@ export function answerRows(view: View): AnswerRow[] {
 /** What the `why` sheet shows, in the finding page's shapes. */
 export interface WhyEvidence {
   explanation: string | null;
+  // The verifier's reason, without the verdict word it starts with.
+  verdict: string | null;
+  // How many citations the check could not match.
+  flagged: number;
   description: string | null;
   entryPoints: string[];
   sourceToSink: FindingDetail["source_to_sink"];
@@ -360,6 +396,7 @@ const FLAG_WORDS: Record<string, string> = {
 
 interface ViewWhy {
   explanation?: string;
+  verdict?: string;
   description?: string;
   entryPoints?: string[];
   sourceToSink?: { file: string; line: number; description?: string }[];
@@ -388,6 +425,10 @@ export function whyEvidence(
   }
   return {
     explanation: text(w.explanation),
+    verdict: text(
+      w.verdict?.replace(/^(confirmed|refuted|not verified):\s*/i, ""),
+    ),
+    flagged: flags.size,
     description: text(w.description),
     entryPoints: w.entryPoints ?? [],
     sourceToSink: (w.sourceToSink ?? []).map((s) => ({

@@ -32,6 +32,7 @@ import {
   answerRows,
   buildDecision,
   type Choices,
+  findingsSummary,
   type HypothesisInput,
   investigated,
   isPickList,
@@ -41,6 +42,7 @@ import {
   takesNote,
 } from "../checkpoint-answer";
 
+import CheckpointFindings from "./CheckpointFindings.vue";
 import CheckpointHypothesisForm from "./CheckpointHypothesisForm.vue";
 import CheckpointIteration from "./CheckpointIteration.vue";
 import CheckpointPicks from "./CheckpointPicks.vue";
@@ -48,7 +50,7 @@ import CheckpointWhySheet from "./CheckpointWhySheet.vue";
 
 type Item = AiScanCheckpoint["view"]["items"][number];
 
-// A waiting checkpoint and the Apply bar: a pick list at triage, one hypothesis at iteration, else a table.
+// A waiting checkpoint and the Apply bar: a pick list at triage, one hypothesis at iteration, findings by verdict, else a table.
 const props = defineProps<{
   orgId: string;
   projectId: string;
@@ -118,6 +120,11 @@ const applyLabel = computed(() => {
     const label = ITERATION_LABELS[choices.value[view.value.hypothesis ?? ""]!];
     if (label) return label(view.value.hypothesis ?? "");
   }
+  if (view.value.kind === "findings") {
+    const n = Object.values(choices.value).filter((c) => c !== "none").length;
+    if (n === 0) return "Finish without reviewing";
+    return `Save ${n} ${n === 1 ? "review" : "reviews"} and finish`;
+  }
   const n = decisionCount.value;
   return `Apply ${n} ${n === 1 ? "decision" : "decisions"}`;
 });
@@ -169,17 +176,17 @@ const shownRows = computed(() =>
   ]),
 );
 
-type Column = "exposure" | "severity" | "confidence" | "verdict" | "overlap";
-const COLUMNS: Record<Exclude<CheckpointKind, "iteration">, Column[]> = {
+// Checkpoints shown as a table; a triage one only when an older service stored it.
+type TableKind = Exclude<CheckpointKind, "iteration" | "findings">;
+type Column = "exposure" | "severity" | "confidence" | "overlap";
+const COLUMNS: Record<TableKind, Column[]> = {
   recon: ["exposure"],
   triage: ["severity", "confidence", "overlap"],
-  findings: ["severity", "confidence", "verdict", "overlap"],
 };
 const COLUMN_LABELS: Record<Column, string> = {
   exposure: "Exposure",
   severity: "Severity (estimated)",
   confidence: "Confidence",
-  verdict: "Verifier",
   overlap: "Overlap",
 };
 // Who can reach a slice, in words.
@@ -190,7 +197,9 @@ const EXPOSURE_LABELS: Record<string, string> = {
   "library-input": "Library input",
 };
 const columns = computed(() =>
-  view.value.kind === "iteration" ? [] : COLUMNS[view.value.kind],
+  view.value.kind === "iteration" || view.value.kind === "findings"
+    ? []
+    : COLUMNS[view.value.kind],
 );
 
 function cell(item: Item, column: Column): string {
@@ -203,31 +212,27 @@ function cell(item: Item, column: Column): string {
 // A gap's summary already names its file.
 function pathParts(item: Item): string[] {
   if (item.type === "gap") return [];
-  const path = item.location ?? item.entryPoints ?? "";
+  const path = item.entryPoints ?? "";
   return path === "" ? [] : path.split(/(?<=\/)/);
 }
-
-const idText = (item: Item): string =>
-  item.also && item.also.length > 0
-    ? `${item.id}, also ${item.also.join(" ")}`
-    : item.id;
 
 const hasWhy = (item: Item): boolean =>
   !!item.why && Object.keys(item.why).length > 0;
 
 // What applying does, per checkpoint kind.
-const HEADERS: Record<Exclude<CheckpointKind, "iteration">, string> = {
+const HEADERS: Record<TableKind, string> = {
   recon:
     "Recon checkpoint. The scan will look for vulnerabilities in the slices you keep.",
   triage:
     "Triage checkpoint. Applying sends the accepted hypotheses to iteration; the scan picks among the rest by its rules.",
-  findings:
-    "Findings checkpoint. Applying stores Confirmed and False positive reviews, then the scan finishes.",
 };
 const header = computed(() => {
   const v = view.value;
   if (picking.value) {
     return "Triage checkpoint. Choose which suspected vulnerabilities the scan investigates.";
+  }
+  if (v.kind === "findings") {
+    return `${findingsSummary(v)}. The investigation is over: say whether you agree, then the scan finishes. What you leave for later stays unreviewed in the Findings tab.`;
   }
   if (v.kind !== "iteration") return HEADERS[v.kind];
   return `Iteration checkpoint. Should the scan investigate ${v.hypothesis ?? "this"}? It then goes on through all that are left without asking again.`;
@@ -240,7 +245,10 @@ const ID_MEANINGS: [type: string, meaning: string][] = [
     "hypothesis",
     "Each hypothesis (H) is a suspected vulnerability in one slice.",
   ],
-  ["finding", "Each finding (F) is a vulnerability the scan reports."],
+  [
+    "finding",
+    "Each finding (F) is a possible vulnerability the scan reported.",
+  ],
   ["gap", "Coverage gaps (C) are files no slice includes."],
 ];
 const idMeanings = computed(() =>
@@ -329,6 +337,15 @@ const rowKey = (r: AnswerRow): string => r.item.id;
       @explained="whyCount++"
     />
 
+    <CheckpointFindings
+      v-else-if="view.kind === 'findings'"
+      v-model:choices="choices"
+      :view="view"
+      :can-answer="props.canAnswer"
+      @explained="whyCount++"
+      @code="openWhy"
+    />
+
     <!-- Too narrow for columns, each row stacks: summary, then details, then the decision. -->
     <div v-else class="@container">
       <Table class="@max-3xl:block">
@@ -355,7 +372,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
           >
             <TableCell class="whitespace-nowrap py-3 align-top font-mono">
               <span :class="duplicate ? 'pl-4' : undefined">{{
-                idText(row.item)
+                row.item.id
               }}</span>
             </TableCell>
             <TableCell class="w-full py-3 align-top @max-3xl:col-span-2">
@@ -465,7 +482,7 @@ const rowKey = (r: AnswerRow): string => r.item.id;
     </div>
 
     <nav
-      v-if="!picking && view.kind !== 'iteration' && pageCount > 1"
+      v-if="!picking && columns.length > 0 && pageCount > 1"
       aria-label="Checkpoint pages"
       class="flex items-center gap-2 text-sm"
     >

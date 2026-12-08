@@ -31,6 +31,7 @@ import AiScanBanner from "./components/AiScanBanner.vue";
 import AiScanDetails from "./components/AiScanDetails.vue";
 import AiScanFindings from "./components/AiScanFindings.vue";
 import AiScanLive from "./components/AiScanLive.vue";
+import AiScanStepper from "./components/AiScanStepper.vue";
 import AiScanStopButton from "./components/AiScanStopButton.vue";
 import { useActivePolling } from "./use-active-polling";
 
@@ -196,6 +197,7 @@ async function exportSarif(): Promise<void> {
       </PageHeading>
 
       <AiScanBanner />
+      <AiScanStepper v-if="isActiveScan(scan.status)" :scan="scan" />
 
       <Tabs :model-value="activeTab" @update:model-value="selectTab">
         <TabsList aria-label="AI scan" class="w-fit">

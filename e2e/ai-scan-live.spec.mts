@@ -76,7 +76,7 @@ test.describe("AI scan Live tab", () => {
 
     const live = page.getByRole("tabpanel", { name: "Live" });
     await expect(live).toContainText(
-      "Iteration pass 2/12 on H4: Search input reaches SQL",
+      "Investigation: pass 2/12 on H4: Search input reaches SQL",
     );
     await expect(
       live.getByRole("list", { name: "Progress" }).getByRole("listitem"),
@@ -288,7 +288,7 @@ test.describe("AI scan Live tab", () => {
     });
     await scans.gotoScan("?tab=live");
     const live = page.getByRole("tabpanel", { name: "Live" });
-    await expect(live).toContainText("Iteration pass 2/12");
+    await expect(live).toContainText("Investigation: pass 2/12");
     expect(scans.reads.scan).toBe(1);
 
     await page.clock.runFor(5_000);
@@ -451,10 +451,10 @@ test.describe("AI scans section polling", () => {
     await scans.goto("proj-2");
 
     const row = scans.section.getByRole("listitem");
-    await expect(row).toContainText("Iteration pass 2/12 on H4");
+    await expect(row).toContainText("Investigation: pass 2/12 on H4");
     await page.clock.runFor(5_000);
     await expect(row).toContainText("Finished");
-    await expect(row).not.toContainText("Iteration pass");
+    await expect(row).not.toContainText("Investigation: pass");
 
     await page.clock.runFor(60_000);
     expect(scans.reads.list).toBe(2);

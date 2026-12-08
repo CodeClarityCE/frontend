@@ -13,13 +13,13 @@ import {
 
 // What each service step does, in a few words.
 const STEP_LABELS: Record<string, string> = {
-  snapshot: "Copying the source",
+  snapshot: "Recon: copying the source",
   recon: "Recon: splitting the project into slices",
-  triage: "Triage: picking the hypotheses to iterate",
-  pass: "Iteration pass",
-  verify: "Verifying findings",
-  merge: "Merging duplicate findings",
-  citations: "Checking citations",
+  triage: "Triage: picking the hypotheses to investigate",
+  pass: "Investigation",
+  verify: "Investigation: verifying findings",
+  merge: "Findings: merging duplicates",
+  citations: "Findings: checking citations",
   apply: "Applying the checkpoint's decisions",
   finish: "Finishing",
   stop: "Stopping after the current step",
@@ -41,7 +41,7 @@ export function currentStep(
   }
   const p = scan.progress;
   if (stage === "pass" && p?.currentPass !== undefined) {
-    let text = `Iteration pass ${p.currentPass}`;
+    let text = `Investigation: pass ${p.currentPass}`;
     if (p.maxPasses !== undefined) text += `/${p.maxPasses}`;
     if (p.hypothesis)
       text += ` on ${p.hypothesis.key}: ${p.hypothesis.summary}`;

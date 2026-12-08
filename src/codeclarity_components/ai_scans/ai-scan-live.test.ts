@@ -62,7 +62,7 @@ describe("currentStep", () => {
           hypothesis: { key: "H4", summary: "Search input reaches SQL" },
         },
       }),
-    ).toBe("Iteration pass 2/3 on H4: Search input reaches SQL");
+    ).toBe("Investigation: pass 2/3 on H4: Search input reaches SQL");
   });
 
   it("counts the slice triage is on", () => {
@@ -99,8 +99,8 @@ describe("currentStep", () => {
     const step = (stage: string): string | null =>
       currentStep({ status: AiScanStatus.RUNNING, stage, progress: null });
     expect(step("recon")).toBe("Recon: splitting the project into slices");
-    expect(step("verify")).toBe("Verifying findings");
-    expect(step("pass")).toBe("Iteration pass");
+    expect(step("verify")).toBe("Investigation: verifying findings");
+    expect(step("pass")).toBe("Investigation");
     expect(step("something-new")).toBe("something-new");
   });
 

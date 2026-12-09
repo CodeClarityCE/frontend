@@ -1,5 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import aiScanConsentText from "./contracts/ai-scan-consent-text.json" with { type: "json" };
+import aiScanEndpointList from "./contracts/ai-scan-endpoint-list.json" with { type: "json" };
+import aiScanEndpointListHosted from "./contracts/ai-scan-endpoint-list-hosted.json" with { type: "json" };
+import aiScanEndpointPreflight from "./contracts/ai-scan-endpoint-preflight.json" with { type: "json" };
 import analysis from "./contracts/analysis.json" with { type: "json" };
 import authUser from "./contracts/auth-user.json" with { type: "json" };
 import availableUpdates from "./contracts/available-updates.json" with { type: "json" };
@@ -23,6 +27,13 @@ import ticketDetail from "./contracts/ticket-detail.json" with { type: "json" };
 import updateGroupSuggestions from "./contracts/update-group-suggestions.json" with { type: "json" };
 import updateGroups from "./contracts/update-groups.json" with { type: "json" };
 import { shapeDiff } from "./helpers/shape.mjs";
+import {
+  aiScanEndpoint,
+  anthropicEndpoint,
+  consentText,
+  endpointList,
+  preflightResult,
+} from "./pages/ai-scan-endpoints.page.mjs";
 import { AnalysesPage } from "./pages/analyses.page.mjs";
 import { exceptionList, exceptionRow } from "./pages/org-exceptions.page.mjs";
 import { OrgMembersPage } from "./pages/org-members.page.mjs";
@@ -440,5 +451,44 @@ test("exception list fixture matches GET /org/:org/exceptions", () => {
   ].map((key) => `$.data[].${key}`);
   expect(
     shapeDiff(fixture, exceptionListContract.response, { nullable }),
+  ).toEqual([]);
+});
+
+// Hand-written contracts (no capture yet), compared directly.
+test("AI scan endpoint list fixture matches GET /org/:org/ai_scan_endpoints", () => {
+  const fixture = endpointList([aiScanEndpoint()]);
+  expect(
+    shapeDiff(fixture, aiScanEndpointList.response, {
+      nullable: ["$.data[].status_error"],
+    }),
+  ).toEqual([]);
+});
+
+test("AI scan endpoint preflight fixture matches POST .../verify", () => {
+  const fixture = { data: preflightResult() };
+  expect(
+    shapeDiff(fixture, aiScanEndpointPreflight.response, {
+      nullable: ["$.data.error"],
+    }),
+  ).toEqual([]);
+});
+
+test("hosted AI scan endpoint fixture matches GET /org/:org/ai_scan_endpoints", () => {
+  const fixture = endpointList([anthropicEndpoint({ status: "unchecked" })]);
+  expect(
+    shapeDiff(fixture, aiScanEndpointListHosted.response, {
+      nullable: [
+        "$.data[].status_error",
+        "$.data[].context_length",
+        "$.data[].consent.withdrawn_on",
+        "$.data[].consent.withdrawn_by",
+      ],
+    }),
+  ).toEqual([]);
+});
+
+test("consent text fixture matches GET .../consent_text", () => {
+  expect(
+    shapeDiff({ data: consentText() }, aiScanConsentText.response),
   ).toEqual([]);
 });

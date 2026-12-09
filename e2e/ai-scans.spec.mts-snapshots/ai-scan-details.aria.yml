@@ -1,0 +1,38 @@
+- main:
+  - link "web-frontend":
+    - /url: /project/proj-2
+  - heading /AI scan of Dec 1, \d+ Preview Finished/ [level=1]
+  - button "Export SARIF"
+  - note "About AI scan findings":
+    - paragraph:
+      - text: AI scan findings are suggestions from a language model and need your review. In our only test, it found 1 of 6 known vulnerabilities in one project.
+      - link "How AI scans work":
+        - /url: https://doc.codeclarity.io/docs/ai-scans
+  - tablist "AI scan":
+    - tab "Findings"
+    - tab "Live"
+    - tab "Details" [selected]
+  - tabpanel "Details":
+    - term: Mode
+    - definition: Companion
+    - term: Status
+    - definition: Finished
+    - term: Scanned commit
+    - definition:
+      - code: 4f2c1a9
+      - link "View the analysis":
+        - /url: /results?analysis_id=analysis-7&project_id=proj-2
+    - term: Latest analysis commit
+    - definition:
+      - code: 9a8b7c6
+      - paragraph: The latest analysis is at a newer commit; findings are not re-checked.
+    - term: Queued
+    - definition: /Dec 1, \d+, 9:\d+ AM/
+    - term: Started
+    - definition: /Dec 1, \d+, 9:\d+ AM/
+    - term: Ended
+    - definition: /Dec 1, \d+, 1:\d+ PM/
+    - term: Scan record
+    - definition:
+      - button "Download record"
+      - paragraph: Contains your source code as sent to the model.

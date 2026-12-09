@@ -1,0 +1,38 @@
+- main:
+  - link "Projects":
+    - /url: /projects
+  - heading "web-frontend" [level=1]
+  - link "New analysis":
+    - /url: /analyses/add?id=proj-2
+  - button "Export"
+  - button "Settings"
+  - region "Updates":
+    - heading "Updates" [level=2]
+    - link "Open in Updates":
+      - /url: /updates?project=proj-2
+    - region "Available updates":
+      - region "Low 1":
+        - heading "Low 1" [level=2]
+        - list "Low impact updates":
+          - listitem:
+            - heading "lodash" [level=3]:
+              - button "lodash"
+            - paragraph: /\d+\.\d+\.\d+, \d+\.\d+\.\d+ to \d+\.\d+\.\d+/
+            - text: Low impact 1 project
+            - link "Fixes 2 vulnerabilities":
+              - /url: /org/org-123/vulnerabilities/CVE-2021-23337
+            - button /Hold lodash \d+\.\d+\.\d+/
+  - region "AI scans Preview":
+    - heading "AI scans Preview" [level=2]
+    - button "New AI scan"
+    - list:
+      - listitem:
+        - link /AI scan of Dec 1, \d+/:
+          - /url: /project/proj-2/ai-scans/scan-1
+        - text: Finished 2 findings (1 new)
+      - listitem:
+        - link /AI scan of Nov \d+, \d+/:
+          - /url: /project/proj-2/ai-scans/scan-0
+        - text: Running
+        - button /Stop the AI scan of Nov \d+, \d+/: Stop
+        - text: "Triage: picking the hypotheses to investigate 0 findings"

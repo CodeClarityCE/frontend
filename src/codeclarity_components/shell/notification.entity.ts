@@ -6,12 +6,16 @@ enum NotificationType {
   Error = "error",
 }
 
+// Copy of the API's NotificationContentType; the umbrella type-sync check fails CI when a value is missing.
+/** @public type-sync copy of an API enum: every API value stays */
 export enum NotificationContentType {
   NewVersion = "new_version",
   FixAvailable = "fix_available",
   VulnSummary = "vuln_summary",
   VulnerabilitySummary = "vulnerability_summary",
   PackageUpdate = "package_update",
+  AiScanFinished = "ai_scan_finished",
+  AiScanCheckpoint = "ai_scan_checkpoint",
 }
 
 export interface NotificationContent {
@@ -31,6 +35,10 @@ export interface NotificationContent {
   analysis_id?: string;
   project_id?: string;
   release_notes_url?: string;
+  ai_scan_id?: string;
+  checkpoint_id?: string;
+  kind?: string;
+  waiting_since?: string;
   package?: string;
   version?: string;
   fixed_version?: string;

@@ -25,6 +25,8 @@ function orgTitleFromRoute(to: RouteLocationNormalized): string {
 const fixedNames: Record<string, string> = {
   home: "Dashboard",
   tickets: "Tickets",
+  aiScan: "AI scan",
+  aiScanFinding: "AI scan finding",
   updates: "Dependency updates",
   login: "Sign in",
   signup: "Sign up",

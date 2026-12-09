@@ -1,0 +1,12 @@
+{
+  "endpoint": "POST /org/:org/ai_scan_endpoints/verify",
+  "note": "Hand-written from the API DTO; recapture once capture.mts covers it.",
+  "response": {
+    "data": {
+      "ok": true,
+      "error": null,
+      "version": "0.13.1",
+      "context_length": 131072
+    }
+  }
+}

@@ -11,6 +11,7 @@ import {
 import { RouterLink } from "vue-router";
 
 import { PageHeading } from "@/base_components/page";
+import AiScansSection from "@/codeclarity_components/ai_scans/AiScansSection.vue";
 import { isOrgAdmin } from "@/codeclarity_components/organizations/organization.entity";
 import type { Project } from "@/codeclarity_components/projects/project.entity";
 import { ProjectRepository } from "@/codeclarity_components/projects/project.repository";
@@ -140,6 +141,13 @@ watch([orgId, () => props.projectId], load, { immediate: true });
         </div>
         <UpdatesList :project-id="project.id" />
       </section>
+
+      <AiScansSection
+        v-if="orgId"
+        :org-id="orgId"
+        :project-id="project.id"
+        :hosted-allowed="project.allow_hosted_ai_scans !== false"
+      />
 
       <ProjectSettingsDialog
         v-if="settingsOpen && orgId"

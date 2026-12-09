@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpCircle, FileText, ShieldAlert } from "@lucide/vue";
+import { ArrowUpCircle, FileText, ScanSearch, ShieldAlert } from "@lucide/vue";
 
 import { DataTable, type DataTableColumn } from "@/base_components/data-table";
 import { StatusBadge } from "@/base_components/page";
@@ -76,6 +76,11 @@ const columns: DataTableColumn<TicketSummary>[] = [
         />
         <FileText
           v-else-if="row.type === TicketType.LICENSE"
+          aria-hidden="true"
+          class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+        />
+        <ScanSearch
+          v-else-if="row.type === TicketType.AI_FINDING"
           aria-hidden="true"
           class="mt-0.5 size-4 shrink-0 text-muted-foreground"
         />

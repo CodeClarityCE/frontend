@@ -101,6 +101,7 @@ function setReviewed(finding: FindingRow, state: FindingReviewState): void {
   finding.review_state = state;
   finding.review_expires_on = null;
   finding.carried_from_scan_on = null;
+  finding.found_again = false;
 }
 
 async function load(): Promise<void> {

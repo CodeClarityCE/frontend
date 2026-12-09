@@ -55,6 +55,10 @@ const needsStatement = computed(
 const needsExpiry = computed(
   () => state.value === FindingReviewState.ACCEPTED_RISK,
 );
+// Fixed takes an optional note, such as the commit or pull request that fixed it.
+const takesNote = computed(
+  () => needsStatement.value || state.value === FindingReviewState.FIXED,
+);
 
 // Why the form cannot be sent, in the words shown under it.
 function formProblem(): string | null {
@@ -71,7 +75,7 @@ async function save(): Promise<void> {
   problem.value = formProblem();
   if (problem.value || saving.value) return;
   const data: NewFindingReview = { state: state.value };
-  if (needsStatement.value) data.note = note.value.trim();
+  if (takesNote.value && note.value.trim()) data.note = note.value.trim();
   if (needsExpiry.value) data.expires_on = expiresOn.value;
   saving.value = true;
   try {
@@ -99,6 +103,8 @@ async function save(): Promise<void> {
 
 function historyLine(review: FindingReview): string {
   const label = REVIEW_STATE_LABELS[review.state];
+  if (review.source === "found_again" && review.carried_from_scan_on)
+    return `Found again by this scan after being marked fixed in the scan of ${formatShortDate(review.carried_from_scan_on)}`;
   if (review.source === "carry_over" && review.carried_from_scan_on)
     return `${label}. Reviewed in the scan of ${formatShortDate(review.carried_from_scan_on)}`;
   if (review.source === "expiry")
@@ -121,7 +127,15 @@ function historyLine(review: FindingReview): string {
         until {{ formatShortDate(props.finding.review_expires_on) }}
       </template>
     </p>
-    <p v-if="props.finding.carried_from_scan_on" class="text-sm">
+    <p
+      v-if="props.finding.found_again && props.finding.carried_from_scan_on"
+      class="text-sm text-warning"
+    >
+      Marked fixed in the scan of
+      {{ formatShortDate(props.finding.carried_from_scan_on) }}, and found again
+      by this scan. Check whether the fix was undone or incomplete.
+    </p>
+    <p v-else-if="props.finding.carried_from_scan_on" class="text-sm">
       Reviewed in the scan of
       {{ formatShortDate(props.finding.carried_from_scan_on) }}; you can change
       it.
@@ -145,11 +159,25 @@ function historyLine(review: FindingReview): string {
           Accepted risk needs an organisation admin.
         </p>
       </div>
-      <div v-if="needsStatement" class="flex flex-col gap-1">
-        <label for="finding-review-note" class="text-sm font-medium"
-          >Statement</label
+      <div v-if="takesNote" class="flex flex-col gap-1">
+        <label for="finding-review-note" class="text-sm font-medium">{{
+          needsStatement ? "Statement" : "Note (optional)"
+        }}</label>
+        <p
+          v-if="!needsStatement"
+          id="finding-review-note-hint"
+          class="text-xs text-muted-foreground"
         >
-        <Textarea id="finding-review-note" v-model="note" maxlength="2000" />
+          Such as the commit or pull request that fixed it.
+        </p>
+        <Textarea
+          id="finding-review-note"
+          v-model="note"
+          maxlength="2000"
+          :aria-describedby="
+            needsStatement ? undefined : 'finding-review-note-hint'
+          "
+        />
       </div>
       <div v-if="needsExpiry" class="flex flex-col gap-1">
         <label for="finding-review-expiry" class="text-sm font-medium"

@@ -1,3 +1,5 @@
+import type { TicketStatus } from "@/codeclarity_components/tickets/tickets.entity";
+
 // Copies of the API's AI scan enums; the umbrella type-sync check fails CI when a value is missing.
 /** @public type-sync copy of an API enum: every API value stays */
 export enum AiScanStatus {
@@ -28,6 +30,7 @@ export enum FindingReviewState {
   CONFIRMED = "confirmed",
   FALSE_POSITIVE = "false_positive",
   ACCEPTED_RISK = "accepted_risk",
+  FIXED = "fixed",
 }
 
 /** The progress line the service keeps on the scan row; counts it cannot know yet are left out. */
@@ -236,6 +239,8 @@ export interface FindingRow {
   review_state: FindingReviewState;
   review_expires_on: string | null;
   carried_from_scan_on: string | null;
+  // This scan found again what an earlier scan's finding was marked fixed for.
+  found_again: boolean;
   is_new: boolean | null;
 }
 
@@ -245,7 +250,7 @@ export interface FindingReview {
   note: string | null;
   expires_on: string | null;
   author: { id: string; name: string } | null;
-  source: "user" | "carry_over" | "expiry" | "checkpoint";
+  source: "user" | "carry_over" | "expiry" | "checkpoint" | "found_again";
   carried_from_scan_on: string | null;
   created_on: string;
 }
@@ -271,6 +276,8 @@ export interface FindingDetail extends FindingRow {
   verifier: { summary: string; reason: string | null } | null;
   // Null for a refuted finding and in scans from before advice.
   advice: FindingAdvice | null;
+  // The ticket tracking this finding, possibly made in an earlier scan.
+  ticket: { id: string; title: string; status: TicketStatus } | null;
   how_found: {
     slice: { key: string; title: string } | null;
     hypothesis: { key: string; summary: string | null; focus: string } | null;
@@ -300,6 +307,7 @@ export const REVIEW_STATE_LABELS: Record<FindingReviewState, string> = {
   [FindingReviewState.CONFIRMED]: "Confirmed",
   [FindingReviewState.FALSE_POSITIVE]: "False positive",
   [FindingReviewState.ACCEPTED_RISK]: "Accepted risk",
+  [FindingReviewState.FIXED]: "Fixed",
 };
 
 /** True while the scan can still change. */

@@ -946,6 +946,145 @@ test.describe("AI scan finding page", () => {
   });
 });
 
+test.describe("Tracking an AI scan finding", () => {
+  test("Create ticket makes a ticket with the issue text and then links to it", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+
+    await page.getByRole("button", { name: "Create ticket" }).click();
+
+    await expect(page.getByText("Ticket created")).toBeVisible();
+    expect(scans.tickets).toHaveLength(1);
+    expect(scans.tickets[0]).toContain(
+      "## AI scan finding F3: Order search builds SQL from the query string",
+    );
+    expect(scans.tickets[0]).toContain("### Suggested fix");
+    const main = page.getByRole("main");
+    await expect(main).toContainText(
+      /Tracked by the ticket\s*Order search builds SQL from the query string/,
+    );
+    await expect(
+      main.getByRole("link", {
+        name: "Order search builds SQL from the query string",
+      }),
+    ).toHaveAttribute("href", "/tickets/ticket-9");
+    await expect(
+      page.getByRole("button", { name: "Create ticket" }),
+    ).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test("a finding a ticket tracks, from this scan or an earlier one, shows it", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      finding: findingDetail({
+        ticket: {
+          id: "ticket-4",
+          title: "Fix order search",
+          status: "RESOLVED",
+        },
+      }),
+    });
+    await scans.gotoFinding();
+
+    const main = page.getByRole("main");
+    await expect(main).toContainText(
+      /Tracked by the ticket\s*Fix order search/,
+    );
+    await expect(main).toContainText("Resolved");
+    await expect(
+      page.getByRole("button", { name: "Create ticket" }),
+    ).toHaveCount(0);
+  });
+
+  test("marks a finding fixed with an optional note", async ({ page }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans();
+    await scans.gotoFinding();
+
+    const review = page.getByRole("region", { name: "Review" });
+    await review.getByLabel("Review state").selectOption("fixed");
+    await expect(review.getByLabel("Note (optional)")).toBeVisible();
+    await review.getByRole("button", { name: "Save review" }).click();
+    await expect(page.getByText("Review saved")).toBeVisible();
+
+    await review.getByLabel("Note (optional)").fill("Fixed in 4f2a91c");
+    await review.getByRole("button", { name: "Save review" }).click();
+    await expect.poll(() => scans.reviews.length).toBe(2);
+    expect(scans.reviews).toEqual([
+      { state: "fixed" },
+      { state: "fixed", note: "Fixed in 4f2a91c" },
+    ]);
+    await expectNoAxeViolations(page);
+  });
+
+  test("says when a later scan found again what was marked fixed", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      findings: [
+        findingRow({
+          found_again: true,
+          carried_from_scan_on: "2026-11-20T09:00:00.000Z",
+        }),
+      ],
+      finding: findingDetail({
+        found_again: true,
+        carried_from_scan_on: "2026-11-20T09:00:00.000Z",
+        reviews: [
+          {
+            id: "r-3",
+            state: "unreviewed",
+            note: "Fixed in 4f2a91c",
+            expires_on: null,
+            author: { id: "user-1", name: "John Doe" },
+            source: "found_again",
+            carried_from_scan_on: "2026-11-20T09:00:00.000Z",
+            created_on: "2026-12-01T13:31:00.000Z",
+          },
+        ],
+      }),
+    });
+    await scans.gotoFinding();
+
+    const review = page.getByRole("region", { name: "Review" });
+    await expect(review).toContainText(
+      /Marked fixed in the scan of .*, and found again by this scan/,
+    );
+    await expect(
+      review.getByRole("list", { name: "Review history" }),
+    ).toContainText(
+      /Found again by this scan after being marked fixed in the scan of .*Fixed in 4f2a91c/,
+    );
+
+    await scans.gotoScan();
+    await expect(page.getByRole("main")).toContainText(
+      /Found again: marked fixed in the scan of/,
+    );
+  });
+
+  test("a fixed finding says so in the list instead of offering choices", async ({
+    page,
+  }) => {
+    const scans = new AiScansPage(page);
+    await scans.signInWithScans({
+      findings: [findingRow({ review_state: "fixed" })],
+    });
+    await scans.gotoScan();
+
+    await expect(page.getByRole("group", { name: "Review of F3" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("main")).toContainText("Fixed");
+  });
+});
+
 test.describe("Reviewing an AI scan finding", () => {
   test("confirms a finding", async ({ page }) => {
     const scans = new AiScansPage(page);

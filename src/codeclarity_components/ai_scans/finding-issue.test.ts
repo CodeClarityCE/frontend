@@ -23,6 +23,7 @@ const finding: FindingDetail = {
   review_state: FindingReviewState.UNREVIEWED,
   review_expires_on: null,
   carried_from_scan_on: null,
+  found_again: false,
   is_new: true,
   explanation:
     "The route is open to @everyone since @Public() is set, and q is put in a <b> query.",
@@ -54,6 +55,7 @@ const finding: FindingDetail = {
   },
   verifier: { summary: "q reaches the SQL text.", reason: "Long reason." },
   how_found: { slice: null, hypothesis: null, pass: null, verifier: null },
+  ticket: null,
   reviews: [],
 };
 

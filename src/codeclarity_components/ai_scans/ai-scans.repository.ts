@@ -184,6 +184,27 @@ export class AiScansRepository extends BaseRepository {
     });
   }
 
+  /** Makes a ticket of the finding, or returns the one it already has. */
+  async createFindingTicket(
+    options: ScanOptions & {
+      scanId: string;
+      finding: string;
+      description: string;
+    },
+  ): Promise<{ created: boolean; ticket_id: string }> {
+    const response = await this.postRequest<
+      { data: { created: boolean; ticket_id: string } },
+      { description: string }
+    >({
+      data: { description: options.description },
+      url: this.buildUrl(
+        `${this.base(options)}/${options.scanId}/findings/${options.finding}/ticket`,
+      ),
+      ...this.handlers(options),
+    });
+    return response.data;
+  }
+
   /** The scan's findings as a SARIF 2.1.0 file. */
   async downloadSarif(
     options: ScanOptions & { scanId: string },

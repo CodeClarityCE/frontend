@@ -192,7 +192,7 @@ async function save(data: NewFindingReview): Promise<void> {
         {{ flaggedQuotes(props.finding.citation_flags.length) }}
       </p>
 
-      <!-- An accepted risk has an end date and needs an admin: it changes on the finding's page. -->
+      <!-- An accepted risk has an end date and needs an admin: it changes on the finding's page, as Fixed does. -->
       <p
         v-if="props.finding.review_state === FindingReviewState.ACCEPTED_RISK"
         class="mt-2 font-medium"
@@ -201,6 +201,12 @@ async function save(data: NewFindingReview): Promise<void> {
           until
           {{ formatShortDate(props.finding.review_expires_on) }}</template
         >
+      </p>
+      <p
+        v-else-if="props.finding.review_state === FindingReviewState.FIXED"
+        class="mt-2 font-medium"
+      >
+        Fixed
       </p>
       <ToggleGroup
         v-else
@@ -223,7 +229,15 @@ async function save(data: NewFindingReview): Promise<void> {
         </ToggleGroupItem>
       </ToggleGroup>
       <p
-        v-if="props.finding.carried_from_scan_on"
+        v-if="props.finding.found_again && props.finding.carried_from_scan_on"
+        class="flex items-start gap-1 text-xs text-warning"
+      >
+        <TriangleAlert aria-hidden="true" class="mt-0.5 size-3 shrink-0" />
+        Found again: marked fixed in the scan of
+        {{ formatShortDate(props.finding.carried_from_scan_on) }}
+      </p>
+      <p
+        v-else-if="props.finding.carried_from_scan_on"
         class="text-xs text-muted-foreground"
       >
         Reviewed in the scan of

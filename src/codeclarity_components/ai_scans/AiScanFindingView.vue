@@ -5,6 +5,7 @@ import {
   CircleHelp,
   CircleX,
   ClipboardCopy,
+  TicketPlus,
   TriangleAlert,
 } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
@@ -14,7 +15,13 @@ import {
   PageHeading,
   PreviewBadge,
   SeverityBadge,
+  StatusBadge,
 } from "@/base_components/page";
+import { ticketRoute } from "@/codeclarity_components/tickets/ticket-route";
+import {
+  TicketStatusLabels,
+  TicketStatusTones,
+} from "@/codeclarity_components/tickets/tickets.entity";
 import { Alert, AlertDescription } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
 import { Skeleton } from "@/shadcn/ui/skeleton";
@@ -150,23 +157,54 @@ function link(file: string, line: number | null): string | null {
   return locationUrl(linkBase.value, file, line);
 }
 
-async function copyAsIssue(): Promise<void> {
-  if (!finding.value) return;
+// The finding as Markdown, for the clipboard and for a ticket.
+function issueText(current: FindingDetail): string {
   const path = router.resolve({
     name: "aiScanFinding",
     params: {
       projectId: props.projectId,
       scanId: props.scanId,
-      findingKey: finding.value.key,
+      findingKey: current.key,
     },
   }).href;
-  const text = findingIssueMarkdown(finding.value, {
+  return findingIssueMarkdown(current, {
     findingUrl: new URL(path, window.location.origin).toString(),
     linkBase: linkBase.value,
     commit: scan.value?.source_commit ?? null,
   });
-  if (await copyToClipboard(text))
+}
+
+async function copyAsIssue(): Promise<void> {
+  if (!finding.value) return;
+  if (await copyToClipboard(issueText(finding.value)))
     successToast("Copied the finding as an issue");
+}
+
+const creatingTicket = ref(false);
+const ticketProblem = ref<string | null>(null);
+
+// Makes a ticket with the same text as Copy as issue; a second click finds the first ticket.
+async function createTicket(): Promise<void> {
+  const current = finding.value;
+  if (!current || !orgId.value || creatingTicket.value) return;
+  creatingTicket.value = true;
+  ticketProblem.value = null;
+  try {
+    const made = await repository.createFindingTicket({
+      orgId: orgId.value,
+      projectId: props.projectId,
+      scanId: props.scanId,
+      finding: current.key,
+      description: issueText(current),
+      handleBusinessErrors: true,
+    });
+    successToast(made.created ? "Ticket created" : "This finding has a ticket");
+    await load();
+  } catch {
+    ticketProblem.value = "The ticket could not be created.";
+  } finally {
+    creatingTicket.value = false;
+  }
 }
 </script>
 
@@ -203,12 +241,39 @@ async function copyAsIssue(): Promise<void> {
           <PreviewBadge />
         </span>
         <template #actions>
+          <Button
+            v-if="!finding.ticket"
+            size="sm"
+            :disabled="creatingTicket"
+            @click="createTicket"
+          >
+            <TicketPlus aria-hidden="true" />
+            Create ticket
+          </Button>
           <Button variant="outline" size="sm" @click="copyAsIssue">
             <ClipboardCopy aria-hidden="true" />
             Copy as issue
           </Button>
         </template>
       </PageHeading>
+      <p v-if="ticketProblem" role="alert" class="text-sm text-danger">
+        {{ ticketProblem }}
+      </p>
+      <p
+        v-if="finding.ticket"
+        class="flex flex-wrap items-center gap-2 text-sm wrap-anywhere"
+      >
+        <span class="text-muted-foreground">Tracked by the ticket</span>
+        <RouterLink
+          :to="ticketRoute(finding.ticket.id)"
+          class="font-medium underline underline-offset-4 hover:no-underline"
+          >{{ finding.ticket.title }}</RouterLink
+        >
+        <StatusBadge
+          :tone="TicketStatusTones[finding.ticket.status]"
+          :label="TicketStatusLabels[finding.ticket.status]"
+        />
+      </p>
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <span class="inline-flex items-center gap-1.5">

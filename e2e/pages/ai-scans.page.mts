@@ -71,6 +71,7 @@ export function findingRow(
     review_state: "unreviewed",
     review_expires_on: null,
     carried_from_scan_on: null,
+    found_again: false,
     is_new: true,
     ...overrides,
   };
@@ -150,6 +151,7 @@ export function findingDetail(
       pass: 1,
       verifier: "V3",
     },
+    ticket: null,
     reviews: [],
     ...overrides,
   };
@@ -224,6 +226,8 @@ export function hypothesis(
 export class AiScansPage extends ProjectPage {
   readonly section: Locator;
   readonly reviews: Record<string, unknown>[] = [];
+  /** Descriptions of the tickets made from findings. */
+  readonly tickets: string[] = [];
   readonly created: Record<string, unknown>[] = [];
   /** Scans a stop or cancel was posted for. */
   readonly stops: string[] = [];
@@ -418,8 +422,33 @@ export class AiScansPage extends ProjectPage {
           this.reviews.push(request.postDataJSON() as Record<string, unknown>);
           return route.fulfill({ status: 201, json: { id: "review-new" } });
         }
+        if (rest.endsWith("/ticket") && request.method() === "POST") {
+          const { description } = request.postDataJSON() as {
+            description: string;
+          };
+          this.tickets.push(description);
+          return route.fulfill({
+            status: 201,
+            json: ok({ created: true, ticket_id: "ticket-9" }),
+          });
+        }
         if (/^\/scan-1\/findings\/[^/]+$/.test(rest)) {
-          return route.fulfill({ json: ok(finding) });
+          // Once a ticket is made, the finding has it.
+          const made = this.tickets.length > 0 && !finding["ticket"];
+          return route.fulfill({
+            json: ok(
+              made
+                ? {
+                    ...finding,
+                    ticket: {
+                      id: "ticket-9",
+                      title: finding["summary"],
+                      status: "OPEN",
+                    },
+                  }
+                : finding,
+            ),
+          });
         }
         return route.fulfill({ status: 404, json: { status: "failure" } });
       },

@@ -130,6 +130,29 @@ describe("findingIssueMarkdown", () => {
     expect(text).toContain("````ts\n```\nx\n````");
   });
 
+  it("keeps the model's text from adding links or leaving a code span", () => {
+    const text = findingIssueMarkdown(
+      {
+        ...finding,
+        explanation:
+          "See [the fix](https://evil.example) and ![x](https://evil.example/x.png).",
+        source_to_sink: [
+          { file: "src/a`[x](https://evil.example)`.ts", line: 3, note: null },
+        ],
+      },
+      {
+        findingUrl: "https://cc.example/f",
+        linkBase: "https://github.com/o/r/blob/c0ffee/",
+        commit: null,
+      },
+    );
+    // Outside a code span, every bracket before the link is escaped.
+    const prose = text.replaceAll(/`[^`\n]*`/g, "");
+    expect(prose).not.toMatch(/(?<!\\)\]\(https:\/\/evil/);
+    expect(text).toContain("\\[the fix\\](https://evil.example)");
+    expect(text).toContain("1. `src/a'[x](https://evil.example)'.ts:3`");
+  });
+
   it("leaves out what the finding lacks", () => {
     const text = findingIssueMarkdown(
       {

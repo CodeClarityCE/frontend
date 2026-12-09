@@ -37,11 +37,12 @@ export function pricesForm(
 
 /**
  * Checks the form and builds what the API takes. When editing an Anthropic endpoint, an empty
- * key keeps the stored one.
+ * key keeps the stored one, which only goes to the base URL it was saved with.
  */
 export function endpointFields(
   form: EndpointForm,
   editing: boolean,
+  savedBaseUrl: string | null = null,
 ): { data: AiScanEndpointFields } | { error: string } {
   const name = form.name.trim();
   const model = form.model.trim();
@@ -52,6 +53,13 @@ export function endpointFields(
     if (!name || !model || (!key && !editing) || text(form.maxCost) === "") {
       return {
         error: "Name, model, API key and maximum cost per scan are required.",
+      };
+    }
+    const baseUrl = form.baseUrl.trim() || ANTHROPIC_BASE_URL;
+    if (!key && editing && baseUrl !== savedBaseUrl) {
+      return {
+        error:
+          "Enter the API key again: a stored key is only sent to the base URL it was saved with.",
       };
     }
     if (!Number.isFinite(cap) || cap <= 0) {
@@ -75,7 +83,7 @@ export function endpointFields(
         kind: AiScanEndpointKind.ANTHROPIC,
         model,
         // Empty means Anthropic's own; an egress proxy goes here.
-        base_url: form.baseUrl.trim() || ANTHROPIC_BASE_URL,
+        base_url: baseUrl,
         ...(key ? { api_key: key } : {}),
         price_table: prices,
         max_cost_per_scan_usd: cap,

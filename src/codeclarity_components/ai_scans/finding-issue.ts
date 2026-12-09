@@ -10,12 +10,16 @@ import { verdictReason } from "./finding-groups";
 
 type Item = TextBlock["items"][number];
 
-// Code goes in backticks and stray marks are defused, so the model's text cannot mention people or add HTML.
+// Code goes in backticks and stray marks are defused, so the model's text cannot mention people, add HTML or links.
 function itemMarkdown(item: Item): string {
   return item
     .map((span) =>
       span.kind === "text"
-        ? span.text.replaceAll("<", "&lt;").replaceAll("@", "@​")
+        ? span.text
+            .replaceAll("<", "&lt;")
+            .replaceAll("@", "@​")
+            .replaceAll("[", "\\[")
+            .replaceAll("]", "\\]")
         : `\`${span.text.replaceAll("`", "'")}\``,
     )
     .join("");
@@ -58,7 +62,7 @@ export function findingIssueMarkdown(
   },
 ): string {
   const place = (file: string, line: number | null): string => {
-    const where = `\`${locationText(file, line)}\``;
+    const where = `\`${locationText(file, line).replaceAll("`", "'")}\``;
     const url = locationUrl(links.linkBase, file, line);
     return url ? `[${where}](${url})` : where;
   };

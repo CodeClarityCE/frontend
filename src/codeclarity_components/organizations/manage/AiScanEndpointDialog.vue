@@ -158,7 +158,11 @@ const title = computed(() =>
 );
 
 function fields(): AiScanEndpointFields | null {
-  const built = endpointFields(form.value, props.endpoint !== null);
+  const built = endpointFields(
+    form.value,
+    props.endpoint !== null,
+    props.endpoint?.base_url ?? null,
+  );
   if ("error" in built) {
     formError.value = built.error;
     return null;

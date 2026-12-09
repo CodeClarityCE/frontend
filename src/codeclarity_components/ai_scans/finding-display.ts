@@ -15,13 +15,20 @@ export function locationText(file: string, line: number | null): string {
   return line === null ? file : `${file}:${line}`;
 }
 
+// A relative path inside the repository: the model's paths are not trusted.
+function isRepoPath(file: string): boolean {
+  if (file === "" || file.startsWith("/") || /[\\`\n\r\t]/.test(file))
+    return false;
+  return file.split("/").every((part) => part !== ".." && part !== ".");
+}
+
 /** A link to the line at the scanned commit, when the project comes from GitHub or GitLab. */
 export function locationUrl(
   linkBase: string | null,
   file: string,
   line: number | null,
 ): string | null {
-  if (!linkBase) return null;
+  if (!linkBase || !isRepoPath(file)) return null;
   const path = file.split("/").map(encodeURIComponent).join("/");
   return `${linkBase}${path}${line === null ? "" : `#L${line}`}`;
 }

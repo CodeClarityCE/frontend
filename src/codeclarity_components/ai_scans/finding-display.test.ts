@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { keyCitation } from "./finding-display";
+import { keyCitation, locationUrl } from "./finding-display";
 
 const quote = (
   file: string,
@@ -41,5 +41,27 @@ describe("keyCitation", () => {
       84,
     );
     expect(at([quote("a.ts", 155, 156, "gone")])).toBeUndefined();
+  });
+});
+
+describe("locationUrl", () => {
+  const base = "https://github.com/o/r/blob/4f2c1a9/";
+
+  it("links a path inside the repository to its line", () => {
+    expect(locationUrl(base, "src/db/my orders.ts", 12)).toBe(
+      `${base}src/db/my%20orders.ts#L12`,
+    );
+  });
+
+  it("does not link a path the model made point outside the repository", () => {
+    for (const file of [
+      "../../../evil/repo/blob/main/fix.md",
+      "src/../../x.ts",
+      "/etc/passwd",
+      "src/a`b.ts",
+      "",
+    ]) {
+      expect(locationUrl(base, file, 1)).toBeNull();
+    }
   });
 });

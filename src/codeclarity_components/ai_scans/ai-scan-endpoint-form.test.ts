@@ -71,8 +71,32 @@ describe("endpointFields for Anthropic", () => {
     expect(endpointFields(hosted({ apiKey: "" }), false)).toEqual({
       error: "Name, model, API key and maximum cost per scan are required.",
     });
-    const edited = endpointFields(hosted({ apiKey: "" }), true);
+    const edited = endpointFields(
+      hosted({ apiKey: "" }),
+      true,
+      "https://api.anthropic.com",
+    );
     expect("data" in edited && "api_key" in edited.data).toBe(false);
+  });
+
+  it("needs the key again when editing moves the endpoint to another base URL", () => {
+    expect(
+      endpointFields(
+        hosted({ apiKey: "", baseUrl: "https://elsewhere.example" }),
+        true,
+        "https://api.anthropic.com",
+      ),
+    ).toEqual({
+      error:
+        "Enter the API key again: a stored key is only sent to the base URL it was saved with.",
+    });
+    expect(
+      endpointFields(
+        hosted({ baseUrl: "https://elsewhere.example" }),
+        true,
+        "https://api.anthropic.com",
+      ),
+    ).toMatchObject({ data: { api_key: "sk-ant-typed" } });
   });
 
   it("needs a positive cost cap and every price", () => {

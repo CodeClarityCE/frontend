@@ -87,6 +87,7 @@ export const APIErrors = {
   AiScanHostedNotAllowed: "AiScanHostedNotAllowed",
   AiScanPriceTableRequired: "AiScanPriceTableRequired",
   AiScanEndpointIncomplete: "AiScanEndpointIncomplete",
+  AiScanEndpointKeyRequired: "AiScanEndpointKeyRequired",
   AiScanSecretsUnavailable: "AiScanSecretsUnavailable",
   AiScanProjectBusy: "AiScanProjectBusy",
   AiScanOrgLimitReached: "AiScanOrgLimitReached",

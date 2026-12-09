@@ -12,10 +12,11 @@ import { APIErrors } from "@/utils/api/ApiErrors";
 import { BusinessLogicError } from "@/utils/api/BaseRepository";
 import { errorToast } from "@/utils/toasts";
 
-import type {
-  AiScan,
-  AiScanCheckpoint,
-  AiScanHypothesis,
+import {
+  type AiScan,
+  type AiScanCheckpoint,
+  type AiScanHypothesis,
+  AiScanHypothesisStatus,
 } from "../ai-scan.entity";
 import { endedText, hypothesisQueue } from "../ai-scan-live";
 import { AiScansRepository } from "../ai-scans.repository";
@@ -124,7 +125,7 @@ const itemOf = (h: AiScanHypothesis): CheckpointRow => ({
 // A skip that has not taken effect yet.
 function pending(h: AiScanHypothesis): string {
   const by = h.skipped_by ? `, skipped by ${h.skipped_by.name}` : "";
-  return h.status === "iterating"
+  return h.status === AiScanHypothesisStatus.ITERATING
     ? `Stops after this pass${by}`
     : `Will not be investigated${by}`;
 }

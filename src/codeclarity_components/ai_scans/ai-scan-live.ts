@@ -3,6 +3,7 @@ import {
   type AiScanCheckpoint,
   AiScanCheckpointStatus,
   type AiScanHypothesis,
+  AiScanHypothesisStatus,
   AiScanMode,
   AiScanStatus,
   type CheckpointKind,
@@ -56,12 +57,14 @@ export function currentStep(
 export function hypothesisQueue(
   hypotheses: AiScanHypothesis[],
 ): Record<"now" | "next" | "done", AiScanHypothesis[]> {
-  const of = (status: string): AiScanHypothesis[] =>
+  const of = (status: AiScanHypothesisStatus): AiScanHypothesis[] =>
     hypotheses.filter((h) => h.status === status);
   return {
-    now: of("iterating"),
-    next: of("picked").sort((a, b) => (a.queue ?? 0) - (b.queue ?? 0)),
-    done: of("stopped"),
+    now: of(AiScanHypothesisStatus.ITERATING),
+    next: of(AiScanHypothesisStatus.PICKED).sort(
+      (a, b) => (a.queue ?? 0) - (b.queue ?? 0),
+    ),
+    done: of(AiScanHypothesisStatus.STOPPED),
   };
 }
 

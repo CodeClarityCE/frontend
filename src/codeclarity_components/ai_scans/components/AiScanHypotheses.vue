@@ -9,7 +9,11 @@ import {
   CollapsibleTrigger,
 } from "@/shadcn/ui/collapsible";
 
-import type { AiScan, AiScanHypothesis } from "../ai-scan.entity";
+import {
+  type AiScan,
+  type AiScanHypothesis,
+  AiScanHypothesisStatus,
+} from "../ai-scan.entity";
 import { AiScansRepository } from "../ai-scans.repository";
 
 // The hypotheses triage gave so far, read when opened and again when there are more.
@@ -51,12 +55,13 @@ async function load(): Promise<void> {
 watch([open, found, () => props.scan.stage], load);
 
 // Where the hypothesis stands once triage picked; nothing to say before that.
-const STATUS_LABELS: Record<string, string> = {
-  picked: "Will be investigated",
-  "not-picked": "Not picked",
-  rejected: "Rejected",
-  iterating: "Being investigated",
-  stopped: "Investigated",
+const STATUS_LABELS: Record<AiScanHypothesisStatus, string | null> = {
+  [AiScanHypothesisStatus.PROPOSED]: null,
+  [AiScanHypothesisStatus.PICKED]: "Will be investigated",
+  [AiScanHypothesisStatus.NOT_PICKED]: "Not picked",
+  [AiScanHypothesisStatus.REJECTED]: "Rejected",
+  [AiScanHypothesisStatus.ITERATING]: "Being investigated",
+  [AiScanHypothesisStatus.STOPPED]: "Investigated",
 };
 
 function about(h: AiScanHypothesis): string {

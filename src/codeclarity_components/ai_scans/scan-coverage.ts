@@ -1,4 +1,7 @@
-import type { AiScanHypothesis } from "./ai-scan.entity";
+import {
+  type AiScanHypothesis,
+  AiScanHypothesisStatus,
+} from "./ai-scan.entity";
 
 /** How much an ended scan looked into, like "6 of 90 suspected flaws were investigated (84 not picked).". */
 export function coverageText(hypotheses: AiScanHypothesis[]): string | null {
@@ -12,9 +15,9 @@ export function coverageText(hypotheses: AiScanHypothesis[]): string | null {
   };
   for (const h of hypotheses) {
     if (h.stop === "user-skipped") counts.skipped++;
-    else if (h.status === "rejected") counts.rejected++;
-    else if (h.status === "not-picked") counts.notPicked++;
-    else if (h.status === "picked") counts.notReached++;
+    else if (h.status === AiScanHypothesisStatus.REJECTED) counts.rejected++;
+    else if (h.status === AiScanHypothesisStatus.NOT_PICKED) counts.notPicked++;
+    else if (h.status === AiScanHypothesisStatus.PICKED) counts.notReached++;
     else counts.investigated++;
   }
   const rest = [

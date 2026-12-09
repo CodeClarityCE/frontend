@@ -33,6 +33,17 @@ export enum FindingReviewState {
   FIXED = "fixed",
 }
 
+/** @public type-sync copy of an API enum: every API value stays */
+export enum AiScanHypothesisStatus {
+  PROPOSED = "proposed",
+  PICKED = "picked",
+  NOT_PICKED = "not-picked",
+  REJECTED = "rejected",
+  ITERATING = "iterating",
+  // Its passes ended.
+  STOPPED = "stopped",
+}
+
 /** The progress line the service keeps on the scan row; counts it cannot know yet are left out. */
 interface AiScanProgress {
   stage?: string;
@@ -66,7 +77,7 @@ export interface AiScanHypothesis {
   focus: string;
   severity: string | null;
   confidence: string | null;
-  status: string;
+  status: AiScanHypothesisStatus;
   // Why it is suspected; only for those chosen for investigation.
   reason: string | null;
   // Its place among those still to start, from 1.

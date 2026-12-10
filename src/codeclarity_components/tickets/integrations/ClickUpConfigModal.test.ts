@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTestApp, org, type TestApp } from "../../../../tests/real-app";
 
+import { takeClickUpOAuthStateMatch } from "./clickup-oauth-handoff";
 import ClickUpConfigModal from "./ClickUpConfigModal.vue";
 
 const REDIRECT_URI =
@@ -26,6 +27,15 @@ function memoryStorage(): Storage {
     removeItem: (key) => items.delete(key),
     setItem: (key, value) => items.set(key, String(value)),
   };
+}
+
+function storedItems(): Record<string, string> {
+  const items: Record<string, string> = {};
+  for (let i = 0; i < sessionStorage.length; i++) {
+    const key = sessionStorage.key(i);
+    if (key !== null) items[key] = sessionStorage.getItem(key) ?? "";
+  }
+  return items;
 }
 
 async function openOAuthTab(): Promise<
@@ -76,7 +86,13 @@ describe("ClickUpConfigModal OAuth", () => {
 
     const start = view.http.requests.find((r) => r.path === urlPath);
     expect(start?.query.has("redirect_uri")).toBe(false);
-    expect(sessionStorage.getItem("clickup_oauth_state")).toBe("state-1");
+    // Only a hash of the state is stored, and it matches once.
+    expect(sessionStorage.getItem("clickup_oauth_state_hash")).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+    expect(Object.values(storedItems())).not.toContain("state-1");
+    expect(await takeClickUpOAuthStateMatch("state-1")).toBe(true);
+    expect(await takeClickUpOAuthStateMatch("state-1")).toBe(false);
     expect(sessionStorage.getItem("clickup_oauth_org_id")).toBe(org.id);
     expect(location.href).toBe(AUTHORIZE_URL);
   });

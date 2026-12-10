@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTestApp, org, type TestApp } from "../../../../tests/real-app";
 
-import { takeClickUpOAuthToken } from "./clickup-oauth-handoff";
+import {
+  keepClickUpOAuthState,
+  takeClickUpOAuthToken,
+} from "./clickup-oauth-handoff";
 import ClickUpConfigModal from "./ClickUpConfigModal.vue";
 import ClickUpOAuthCallback from "./ClickUpOAuthCallback.vue";
 
@@ -49,7 +52,13 @@ async function openCallback(
   app.http.on("GET", workspacesPath, { data: [] });
   app.http.on("GET", redirectPath, { data: { redirect_uri: "https://x/cb" } });
   await app.visit(`/tickets/integrations/clickup/callback${query}`);
-  const { findByText } = render(ClickUpOAuthCallback, { global: app.global });
+  const { findByText, queryByText } = render(ClickUpOAuthCallback, {
+    global: app.global,
+  });
+  // The state check hashes with Web Crypto, which resolves outside the microtask queue.
+  await vi.waitFor(() =>
+    expect(queryByText("Connecting to ClickUp")).toBeNull(),
+  );
   await flushPromises();
   return Object.assign(app, { findByText });
 }
@@ -58,11 +67,11 @@ const MISMATCH =
   "This ClickUp reply doesn't match a connection started here. Please connect again.";
 
 describe("ClickUpOAuthCallback", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubGlobal("sessionStorage", memoryStorage());
     takeClickUpOAuthToken();
     sessionStorage.setItem("clickup_oauth_org_id", org.id);
-    sessionStorage.setItem("clickup_oauth_state", STATE);
+    await keepClickUpOAuthState(STATE);
   });
 
   it("keeps the token out of browser storage and still sends it to the API", async () => {
@@ -116,7 +125,7 @@ describe("ClickUpOAuthCallback", () => {
   );
 
   it("refuses a reply when no connection was started in this tab", async () => {
-    sessionStorage.removeItem("clickup_oauth_state");
+    sessionStorage.removeItem("clickup_oauth_state_hash");
 
     const app = await openCallback();
 

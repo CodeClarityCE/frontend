@@ -36,7 +36,10 @@ import {
 } from "../tickets.entity";
 import { TicketsRepository } from "../tickets.repository";
 
-import { takeClickUpOAuthToken } from "./clickup-oauth-handoff";
+import {
+  keepClickUpOAuthState,
+  takeClickUpOAuthToken,
+} from "./clickup-oauth-handoff";
 import { connectionFailureText } from "./connection-test";
 
 const props = defineProps<{
@@ -185,7 +188,7 @@ async function startOAuthFlow(): Promise<void> {
 
     // The callback page accepts ClickUp's reply only with this state.
     sessionStorage.setItem("clickup_oauth_org_id", orgId);
-    sessionStorage.setItem("clickup_oauth_state", response.data.state);
+    await keepClickUpOAuthState(response.data.state);
 
     // Redirect to ClickUp OAuth
     window.location.href = response.data.url;

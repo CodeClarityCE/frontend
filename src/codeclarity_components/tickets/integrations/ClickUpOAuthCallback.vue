@@ -8,7 +8,10 @@ import { useAuthStore } from "@/stores/auth";
 
 import { TicketsRepository } from "../tickets.repository";
 
-import { holdClickUpOAuthToken } from "./clickup-oauth-handoff";
+import {
+  holdClickUpOAuthToken,
+  takeClickUpOAuthStateMatch,
+} from "./clickup-oauth-handoff";
 
 const route = useRoute();
 const router = useRouter();
@@ -22,9 +25,8 @@ onMounted(async () => {
   const code = route.query.code as string;
   const state = route.query.state;
   const orgId = sessionStorage.getItem("clickup_oauth_org_id");
-  const expectedState = sessionStorage.getItem("clickup_oauth_state");
-  // A state is good for one reply, so forget it before anything else.
-  sessionStorage.removeItem("clickup_oauth_state");
+  // A state is good for one reply, so this forgets it before anything else.
+  const stateMatches = await takeClickUpOAuthStateMatch(state);
 
   if (!code) {
     status.value = "error";
@@ -38,7 +40,7 @@ onMounted(async () => {
     return;
   }
 
-  if (!expectedState || state !== expectedState) {
+  if (!stateMatches || typeof state !== "string") {
     status.value = "error";
     errorMessage.value =
       "This ClickUp reply doesn't match a connection started here. Please connect again.";

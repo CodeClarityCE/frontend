@@ -82,7 +82,8 @@ describe("ClickUpConfigModal OAuth", () => {
     await view.user.click(
       view.getByRole("button", { name: "Connect to ClickUp" }),
     );
-    await flushPromises();
+    // It leaves for ClickUp only after hashing the state with Web Crypto.
+    await vi.waitFor(() => expect(location.href).toBe(AUTHORIZE_URL));
 
     const start = view.http.requests.find((r) => r.path === urlPath);
     expect(start?.query.has("redirect_uri")).toBe(false);

@@ -10,6 +10,10 @@ export class Analyzer {
   @IsNotEmpty()
   name!: string;
 
+  // Every organisation can use a global analyzer, and none can change it
+  @IsOptional()
+  global?: boolean;
+
   @IsNotEmpty()
   description!: string;
 

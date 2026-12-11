@@ -55,6 +55,8 @@ const edges: Ref<Edge[]> = ref([]);
 const savedSteps: Ref<Stage[][] | null> = ref(null);
 const submitting = ref(false);
 const loadFailed = ref(false);
+// Set when the analyzer is global: the page then says so and shows no form.
+const globalName = ref("");
 
 // The API refuses a saved workflow that cannot run, so say why before saving.
 const workflowError = computed(() =>
@@ -124,6 +126,10 @@ async function init(): Promise<void> {
         handleHTTPErrors: true,
       }),
     ]);
+    if (res.data.global) {
+      globalName.value = res.data.name;
+      return;
+    }
     plugins.value = pluginResp.data;
     name.value = res.data.name;
     description.value = res.data.description;
@@ -160,7 +166,18 @@ void init();
       </AlertDescription>
     </Alert>
 
-    <form class="flex flex-col gap-6" novalidate @submit.prevent="submit">
+    <Alert v-if="globalName">
+      <AlertDescription>
+        {{ globalName }} is shared by all organisations, so it cannot be edited.
+      </AlertDescription>
+    </Alert>
+
+    <form
+      v-else
+      class="flex flex-col gap-6"
+      novalidate
+      @submit.prevent="submit"
+    >
       <!-- The form stays disabled until the analyzer has loaded -->
       <fieldset class="flex min-w-0 flex-col gap-6" :disabled="!savedSteps">
         <Card class="rounded-card shadow-card">

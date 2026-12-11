@@ -114,6 +114,25 @@ describe("AnalyzersList", () => {
     );
   });
 
+  it("offers no Edit or Delete on a global analyzer, and says it is shared", async () => {
+    await openList([
+      { ...sample[0], global: true },
+      { ...sample[1], global: false },
+    ]);
+
+    const shared = within(await row("Default analyzer"));
+    expect(shared.queryByRole("link", { name: /Edit/ })).toBeNull();
+    expect(shared.queryByRole("button", { name: /Delete/ })).toBeNull();
+    expect(shared.getByText("Shared by all organisations")).toBeVisible();
+
+    const own = within(await row("Licenses only"));
+    expect(own.getByRole("link", { name: "Edit Licenses only" })).toBeVisible();
+    expect(
+      own.getByRole("button", { name: "Delete Licenses only" }),
+    ).toBeVisible();
+    expect(own.queryByText("Shared by all organisations")).toBeNull();
+  });
+
   it("offers a New analyzer link", async () => {
     await openList();
 

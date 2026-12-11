@@ -124,6 +124,37 @@ describe("AnalysisCreate", () => {
     });
   });
 
+  it("offers CodeQL only for a language it analyzes", async () => {
+    const codeql = {
+      ...analyzer("an-codeql", [], { state: "available" }),
+      steps: [
+        [
+          {
+            name: "codeql",
+            version: "v1",
+            config: { language: { name: "Language", required: true } },
+          },
+        ],
+      ],
+    };
+    app.http.on("GET", `${analyzersPath}/an-codeql`, { data: codeql });
+    const wrapper = await mountForm([codeql]);
+    await wrapper.find('[data-analyzer="an-codeql"] button').trigger("click");
+    await flushPromises();
+
+    const select = wrapper
+      .findAll('[role="combobox"]')
+      .find((box) => box.text().includes("Select a language"));
+    await select!.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+
+    const options = [...document.querySelectorAll('[role="option"]')];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      "Javascript",
+    ]);
+    wrapper.unmount();
+  });
+
   it("shows the API's reason when it refuses the analyzer", async () => {
     app.http.on("GET", `${analyzersPath}/an-default`, {
       data: defaultAnalyzer,

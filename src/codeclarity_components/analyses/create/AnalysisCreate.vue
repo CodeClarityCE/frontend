@@ -79,8 +79,8 @@ interface AnalysisDataPayload {
 
 const VULN_PLUGINS = ["vuln-finder", "js-vuln-finder"];
 const LICENSE_PLUGINS = ["license-finder", "js-license"];
-// Languages a plugin's `language` option accepts
-const LANGUAGES = ["javascript", "php"];
+// Languages the codeql plugin's `language` option offers
+const LANGUAGES = ["javascript"];
 // Large enough that one request usually returns every entry.
 const FETCH_PAGE_SIZE = 100;
 

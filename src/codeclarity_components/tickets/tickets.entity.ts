@@ -47,6 +47,7 @@ export enum TicketType {
   VULNERABILITY = "VULNERABILITY",
   LICENSE = "LICENSE",
   UPGRADE = "UPGRADE",
+  AI_FINDING = "AI_FINDING",
 }
 
 export enum ExternalTicketProvider {
@@ -203,6 +204,10 @@ export class TicketDetails extends TicketSummary {
 
   @IsOptional()
   instances?: TicketInstance[];
+
+  // Where an AI scan finding ticket's finding is now; null once its scans are deleted.
+  @IsOptional()
+  ai_finding?: { project_id: string; ai_scan_id: string; key: string } | null;
 }
 
 /** The remediation a ticket tracks (ADR 0016). */
@@ -469,7 +474,15 @@ export const TicketTypeLabels: Record<TicketType, string> = {
   [TicketType.VULNERABILITY]: "Vulnerability",
   [TicketType.LICENSE]: "License",
   [TicketType.UPGRADE]: "Upgrade",
+  [TicketType.AI_FINDING]: "AI scan finding",
 };
+
+// Types a person picks when making a ticket by hand; AI scan finding tickets come from the finding page.
+export const MANUAL_TICKET_TYPES = [
+  TicketType.VULNERABILITY,
+  TicketType.LICENSE,
+  TicketType.UPGRADE,
+];
 
 // Kanban columns, in board order: one per status, so the cards add up to the total.
 export const KanbanColumns: { status: TicketStatus; label: string }[] = [

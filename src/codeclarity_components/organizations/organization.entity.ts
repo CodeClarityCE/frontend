@@ -60,6 +60,11 @@ export class Organization {
   @IsBoolean()
   service_level_targets_enabled?: boolean;
 
+  /** Whether members may start AI scans (preview) */
+  @IsOptional()
+  @IsBoolean()
+  ai_scans_enabled?: boolean;
+
   @IsOptional()
   service_level_targets?: ServiceLevelTargetDays;
 

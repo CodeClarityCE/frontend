@@ -8,7 +8,10 @@ import { useAuthStore } from "@/stores/auth";
 
 import { TicketsRepository } from "../tickets.repository";
 
-import { holdClickUpOAuthToken } from "./clickup-oauth-handoff";
+import {
+  holdClickUpOAuthToken,
+  takeClickUpOAuthStateMatch,
+} from "./clickup-oauth-handoff";
 
 const route = useRoute();
 const router = useRouter();
@@ -20,7 +23,10 @@ const errorMessage = ref("");
 
 onMounted(async () => {
   const code = route.query.code as string;
+  const state = route.query.state;
   const orgId = sessionStorage.getItem("clickup_oauth_org_id");
+  // A state is good for one reply, so this forgets it before anything else.
+  const stateMatches = await takeClickUpOAuthStateMatch(state);
 
   if (!code) {
     status.value = "error";
@@ -34,6 +40,14 @@ onMounted(async () => {
     return;
   }
 
+  if (!stateMatches || typeof state !== "string") {
+    status.value = "error";
+    errorMessage.value =
+      "This ClickUp reply doesn't match a connection started here. Please connect again.";
+    sessionStorage.removeItem("clickup_oauth_org_id");
+    return;
+  }
+
   if (!auth.getAuthenticated) {
     status.value = "error";
     errorMessage.value = "Not authenticated. Please log in and try again.";
@@ -44,10 +58,7 @@ onMounted(async () => {
     // Exchange the code for an access token
     const response = await ticketsRepository.exchangeClickUpOAuthCode({
       orgId,
-      data: {
-        code,
-        redirect_uri: `${window.location.origin}/tickets/integrations/clickup/callback`,
-      },
+      data: { code, state },
       handleBusinessErrors: true,
       handleHTTPErrors: true,
       handleOtherErrors: true,
@@ -68,7 +79,9 @@ onMounted(async () => {
     }, 1500);
   } catch {
     status.value = "error";
-    errorMessage.value = "Failed to connect to ClickUp. Please try again.";
+    // The state is used up, so only a new connection can work.
+    errorMessage.value =
+      "ClickUp could not finish the connection. Please connect again.";
     sessionStorage.removeItem("clickup_oauth_org_id");
   }
 });

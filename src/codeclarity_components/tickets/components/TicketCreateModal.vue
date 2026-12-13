@@ -28,6 +28,7 @@ import { useUserStore } from "@/stores/user";
 
 import { ticketRoute } from "../ticket-route";
 import {
+  MANUAL_TICKET_TYPES,
   TicketPriority,
   TicketPriorityLabels,
   TicketType,
@@ -316,11 +317,11 @@ function viewExistingTicket(): void {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem
-                  v-for="(label, key) in TicketTypeLabels"
-                  :key="key"
-                  :value="key"
+                  v-for="type in MANUAL_TICKET_TYPES"
+                  :key="type"
+                  :value="type"
                 >
-                  {{ label }}
+                  {{ TicketTypeLabels[type] }}
                 </SelectItem>
               </SelectContent>
             </Select>

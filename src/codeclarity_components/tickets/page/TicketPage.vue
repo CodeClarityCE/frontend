@@ -18,10 +18,12 @@ import { useTicketsData } from "../composables/useTicketsData";
 import {
   TicketStatusLabels,
   TicketStatusTones,
+  TicketType,
   TicketTypeLabels,
 } from "../tickets.entity";
 
 import { groupByVulnerability } from "./ticket-fix";
+import TicketAiFinding from "./TicketAiFinding.vue";
 import TicketRisk from "./TicketRisk.vue";
 import TicketSidebar from "./TicketSidebar.vue";
 import TicketVulnerability from "./TicketVulnerability.vue";
@@ -147,6 +149,10 @@ const showsRisk = computed(() => {
             :remediation="ticket.remediation"
             :ticket-title="ticket.title"
             :instances="ticket.instances ?? []"
+          />
+          <TicketAiFinding
+            v-else-if="ticket.type === TicketType.AI_FINDING"
+            :ticket="ticket"
           />
           <TicketVulnerability
             v-else

@@ -1,0 +1,24 @@
+{
+  "endpoint": "GET /org/:org/ai_scan_endpoints",
+  "note": "Hand-written from the API DTO (an ADMIN's view); recapture once capture.mts covers it.",
+  "response": {
+    "status_code": 200,
+    "status": "success",
+    "data": [
+      {
+        "id": "5b0f2f7e-3a52-4c55-9f0e-0b6a8d8f2c11",
+        "name": "Lab Ollama",
+        "kind": "ollama",
+        "model": "qwen4-35b-a3b-scan:128k",
+        "measured": true,
+        "status": "ok",
+        "status_error": null,
+        "checked_at": "2026-12-05T08:30:00.000Z",
+        "base_url": "http://ollama.lab.example:11434",
+        "context_length": 131072,
+        "max_concurrent_scans": 1,
+        "created_on": "2026-12-01T09:00:00.000Z"
+      }
+    ]
+  }
+}

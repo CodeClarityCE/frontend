@@ -10,9 +10,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/shadcn/ui/sheet";
+import { fromInteractive } from "@/utils/interactive-target";
 
 import type { UpdateSelection } from "../composables/useUpdateSelection";
-import { fromInteractive } from "../interactive-target";
 import { rowName } from "../updates.entity";
 
 import MemberVersions from "./MemberVersions.vue";

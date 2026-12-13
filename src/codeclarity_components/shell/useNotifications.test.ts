@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
-import { nextTick } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { effectScope, nextTick } from "vue";
 
 import { createTestApp, type TestApp } from "../../../tests/real-app";
 
@@ -65,21 +65,28 @@ const notifications = [
 ];
 
 let app: TestApp;
+// Each test's composable lives in a scope, so its timer and listeners end with the test.
+let scope = effectScope();
 
 // Loads the signed-in user's notifications as the shell does.
 async function loaded(
   answer: Notification[] = notifications,
 ): Promise<ReturnType<typeof useNotifications>> {
   app.http.on("GET", "/notifications", page(answer));
-  const state = useNotifications();
+  const state = scope.run(() => useNotifications())!;
   await flushPromises();
   return state;
 }
 
 beforeEach(() => {
+  scope = effectScope();
   app = createTestApp({ signedIn: true });
   app.http.on("DELETE", "/notifications", ok);
   app.http.on("DELETE", "/notifications/02", ok);
+});
+
+afterEach(() => {
+  scope.stop();
 });
 
 describe("useNotifications", () => {
@@ -146,5 +153,59 @@ describe("useNotifications", () => {
     await state.dismissAll();
     expect(deletes()).toEqual(["/notifications/02", "/notifications"]);
     expect(state.visibleCount.value).toBe(0);
+  });
+
+  describe("refreshing", () => {
+    const reads = () =>
+      app.http.requests.filter(
+        (r) => r.method === "GET" && r.path === "/notifications",
+      ).length;
+    const setVisibility = (state: "visible" | "hidden") => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => state,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      setVisibility("visible");
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      setVisibility("visible");
+    });
+
+    it("rereads the list every minute while the tab is visible", async () => {
+      app.http.on("GET", "/notifications", page([]));
+      const state = scope.run(() => useNotifications())!;
+      await flushPromises();
+      expect(state.visibleCount.value).toBe(0);
+
+      app.http.on("GET", "/notifications", page(notifications));
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(reads()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await flushPromises();
+
+      expect(reads()).toBe(2);
+      expect(state.visibleCount.value).toBe(4);
+      expect(state.isLoading.value).toBe(false);
+    });
+
+    it("pauses while the tab is hidden and rereads when it is shown again", async () => {
+      app.http.on("GET", "/notifications", page([]));
+      scope.run(() => useNotifications());
+      await flushPromises();
+
+      setVisibility("hidden");
+      await vi.advanceTimersByTimeAsync(180_000);
+      expect(reads()).toBe(1);
+
+      setVisibility("visible");
+      await flushPromises();
+      expect(reads()).toBe(2);
+    });
   });
 });

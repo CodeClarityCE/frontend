@@ -480,6 +480,83 @@ test.describe("Minimum release age setting", () => {
   });
 });
 
+test.describe("AI scans (preview) setting", () => {
+  test("an admin turns AI scans on and off", async ({ page }) => {
+    const orgs = new OrgSettingsPage(page);
+    await orgs.signIn({
+      org: organization(ORG, "Test Organization", {
+        role: 1,
+        ai_scans_enabled: false,
+      }),
+    });
+    await orgs.gotoOverview();
+
+    const card = page.getByRole("region", { name: "AI scans (preview)" });
+    await expect(card).toContainText("reads a project's source");
+    const toggle = card.getByRole("switch", { name: "Turn on AI scans" });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    const on = page.waitForRequest(
+      (r) => r.method() === "PATCH" && r.url().endsWith(`/org/${ORG}/settings`),
+    );
+    await toggle.click();
+    expect((await on).postDataJSON()).toEqual({ ai_scans_enabled: true });
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText("AI scans are on")).toBeVisible();
+
+    const off = page.waitForRequest(
+      (r) => r.method() === "PATCH" && r.url().endsWith(`/org/${ORG}/settings`),
+    );
+    await toggle.click();
+    expect((await off).postDataJSON()).toEqual({ ai_scans_enabled: false });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await expect(
+      page.getByText("AI scans are off. Queued scans were cancelled"),
+    ).toBeVisible();
+  });
+
+  test("a refused switch goes back and says why", async ({ page }) => {
+    const orgs = new OrgSettingsPage(page);
+    await orgs.signIn({
+      org: organization(ORG, "Test Organization", { role: 1 }),
+    });
+    await page.route(`**/api/org/${ORG}/settings`, (route) =>
+      route.fulfill({
+        status: 403,
+        json: {
+          status_code: 403,
+          status: "failure",
+          error_code: "NotAuthorized",
+          error_message: "Not authorized",
+        },
+      }),
+    );
+    await orgs.gotoOverview();
+
+    const toggle = page.getByRole("switch", { name: "Turn on AI scans" });
+    await toggle.click();
+    await expect(
+      page.getByText("You do not have permission to change this setting"),
+    ).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
+
+  test("a moderator does not see it", async ({ page }) => {
+    const orgs = new OrgSettingsPage(page);
+    await orgs.signIn({
+      org: organization(ORG, "Test Organization", { role: 2 }),
+    });
+    await orgs.gotoOverview();
+    await expect(
+      page.getByRole("button", { name: "Leave organisation" }),
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole("region", { name: "AI scans (preview)" }),
+    ).toHaveCount(0);
+  });
+});
+
 test.describe("Organisation settings in the sidebar", () => {
   test("lists the organisation pages and marks the current one", async ({
     page,

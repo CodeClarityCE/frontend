@@ -17,6 +17,7 @@ import { computed, type Ref, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import { BrandEmphasis, PageHeading } from "@/base_components/page";
+import AiScansSetting from "@/codeclarity_components/organizations/manage/AiScansSetting.vue";
 import FreshnessThresholdSetting from "@/codeclarity_components/organizations/manage/FreshnessThresholdSetting.vue";
 import MinimumReleaseAgeSetting from "@/codeclarity_components/organizations/manage/MinimumReleaseAgeSetting.vue";
 import ServiceLevelTargetsSetting from "@/codeclarity_components/organizations/manage/ServiceLevelTargetsSetting.vue";
@@ -300,6 +301,28 @@ function afterAction(): void {
             class="mt-6 border-t pt-6"
             :org-id="orgInfo.id"
             :days="orgInfo.minimum_release_age_days ?? 2"
+          />
+        </CardContent>
+      </Card>
+
+      <Card
+        v-if="isAdmin"
+        role="region"
+        aria-labelledby="org-ai-scans-heading"
+        class="rounded-card shadow-card"
+      >
+        <CardHeader>
+          <h2
+            id="org-ai-scans-heading"
+            class="text-lg font-semibold leading-none tracking-tight text-foreground-strong"
+          >
+            AI scans (preview)
+          </h2>
+        </CardHeader>
+        <CardContent>
+          <AiScansSetting
+            :org-id="orgInfo.id"
+            :enabled="orgInfo.ai_scans_enabled ?? false"
           />
         </CardContent>
       </Card>

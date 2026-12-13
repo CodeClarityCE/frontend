@@ -12,6 +12,8 @@ export const routeSpecs: Record<string, string> = {
   projects: "projects.spec.mts",
   "projects/add": "projects.spec.mts",
   project: "project.spec.mts",
+  aiScan: "ai-scans.spec.mts",
+  aiScanFinding: "ai-scans.spec.mts",
   clickupOAuthCallback: "tickets.spec.mts",
   tickets: "tickets.spec.mts",
   ticket: "tickets.spec.mts",

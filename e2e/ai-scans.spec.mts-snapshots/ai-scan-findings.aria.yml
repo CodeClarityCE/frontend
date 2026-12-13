@@ -1,0 +1,57 @@
+- main:
+  - link "web-frontend":
+    - /url: /project/proj-2
+  - heading /AI scan of Dec 1, \d+ Preview Finished/ [level=1]
+  - button "Export SARIF"
+  - note "About AI scan findings":
+    - paragraph:
+      - text: AI scan findings are suggestions from a language model and need your review. In our only test, it found 1 of 6 known vulnerabilities in one project.
+      - link "How AI scans work":
+        - /url: https://doc.codeclarity.io/docs/ai-scans
+  - tablist "AI scan":
+    - tab "Findings" [selected]
+    - tab "Live"
+    - tab "Details"
+  - tabpanel "Findings":
+    - 'heading "2 findings: 2 confirmed by the verifier" [level=2]'
+    - paragraph: 1 still to review. Severities are the model's estimates.
+    - paragraph: 1 of 3 suspected flaws were investigated (1 not picked, 1 rejected).
+    - group "Findings to show":
+      - button "All (2)" [pressed]
+      - button "To review (1)"
+      - button "New (1)"
+    - region "Confirmed by the verifier (2)":
+      - heading "Confirmed by the verifier (2)" [level=3]
+      - paragraph: A separate check of the code agreed that these are real.
+      - list "Confirmed by the verifier":
+        - listitem:
+          - text: High F3
+          - paragraph:
+            - link "Order search builds SQL from the query string":
+              - /url: /project/proj-2/ai-scans/scan-1/findings/F3
+            - text: New
+          - paragraph: "Verifier: the query string reaches the SQL text without escaping."
+          - paragraph:
+            - link /src\/routes\/orders\.ts:\d+/:
+              - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/orders.ts#L42
+          - paragraph: /SQL Injection \(CWE-\d+\) · confidence high · reported 3 times/
+          - group "Review of F3":
+            - button "Confirmed"
+            - button "False positive"
+            - button "Decide later" [pressed]
+        - listitem:
+          - text: Medium F5
+          - paragraph:
+            - link "Download path joins a user file name without a check":
+              - /url: /project/proj-2/ai-scans/scan-1/findings/F5
+          - paragraph: "Verifier: the query string reaches the SQL text without escaping."
+          - paragraph:
+            - link /src\/routes\/files\.ts:\d+/:
+              - /url: https://github.com/example/web-frontend/blob/4f2c1a9e7b3d5c8a0e1f2b3c4d5e6f7a8b9c0d1e/src/routes/files.ts#L18
+          - paragraph: /Path Traversal \(CWE-\d+\) · confidence medium/
+          - paragraph: One quote does not match its cited lines
+          - group "Review of F5":
+            - button "Confirmed" [pressed]
+            - button "False positive"
+            - button "Decide later"
+          - paragraph: /Reviewed in the scan of Nov \d+, \d+/

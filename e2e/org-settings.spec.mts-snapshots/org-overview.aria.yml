@@ -30,6 +30,12 @@
         - link "Policies License and vulnerability rules for analyses":
           - /url: /orgs/manage/policies/org-123/
       - listitem:
+        - link "Exceptions Review, edit and revoke recorded vulnerability decisions":
+          - /url: /orgs/manage/exceptions/org-123/
+      - listitem:
+        - link "Organization tokens Issue secrets for pipelines that run analyses":
+          - /url: /orgs/manage/tokens/org-123/
+      - listitem:
         - link "Audit logs Review what happened and who did it":
           - /url: /orgs/manage/logs/org-123/
   - heading "Tickets" [level=2]
@@ -59,6 +65,14 @@
   - paragraph: A newer version waits this long after it is published before Updates offers it. Projects can override it. Fix next never waits.
   - spinbutton "Minimum release age (days)": /\d+/
   - button "Save"
+  - region "AI scans (preview)":
+    - heading "AI scans (preview)" [level=2]
+    - text: Turn on AI scans
+    - paragraph: A model reads a project's source and reports suspected flaws. Moderators and up start scans. Switching off cancels queued scans; running ones finish or can be stopped.
+    - switch "Turn on AI scans"
+    - heading "Model endpoints" [level=3]
+    - button "Add endpoint"
+    - paragraph: No model endpoint yet. Add a local Ollama or the Anthropic API to start AI scans.
   - heading "Update groups" [level=2]
   - paragraph: Packages updated together, such as eslint and its plugins, appear as one row on the Updates page and become eligible only once every member is.
   - button "New group"

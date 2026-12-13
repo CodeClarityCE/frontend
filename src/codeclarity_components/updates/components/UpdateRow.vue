@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 
-import { fromInteractive } from "../interactive-target";
+import { fromInteractive } from "@/utils/interactive-target";
+
 import {
   type AvailableUpdate,
   projectCountLabel,

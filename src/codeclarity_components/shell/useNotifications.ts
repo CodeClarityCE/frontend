@@ -1,3 +1,4 @@
+import { useDocumentVisibility, useIntervalFn } from "@vueuse/core";
 import { computed, type ComputedRef, type Ref, ref, watch } from "vue";
 
 import {
@@ -30,6 +31,8 @@ export interface VersionInfo {
 }
 
 const ENTRIES_PER_PAGE = 10;
+// How often the list is reread while the tab is visible.
+const REFRESH_MS = 60_000;
 const CATEGORY_ORDER: NotificationCategory[] = [
   "vulnerabilities",
   "production",
@@ -187,8 +190,7 @@ export function useNotifications(): NotificationsState {
     if (page >= 0 && page < totalPages.value) currentPage.value = page;
   }
 
-  async function fetch(): Promise<void> {
-    isLoading.value = true;
+  async function read(): Promise<void> {
     try {
       // Load up to 100 so sorting and filtering see the whole list.
       const resp = await repository.getNotifications({
@@ -199,10 +201,31 @@ export function useNotifications(): NotificationsState {
       all.value = resp.data;
     } catch {
       // The base repository already reports failed requests.
+    }
+  }
+
+  async function fetch(): Promise<void> {
+    isLoading.value = true;
+    try {
+      await read();
     } finally {
       isLoading.value = false;
     }
   }
+
+  // Rereads every minute while the tab is visible, keeping page and filter, and on return to the tab.
+  const visibility = useDocumentVisibility();
+  const poll = useIntervalFn(() => void read(), REFRESH_MS, {
+    immediate: visibility.value === "visible",
+  });
+  watch(visibility, (now) => {
+    if (now === "visible") {
+      void read();
+      poll.resume();
+    } else {
+      poll.pause();
+    }
+  });
 
   async function dismiss(notificationId: string): Promise<void> {
     try {

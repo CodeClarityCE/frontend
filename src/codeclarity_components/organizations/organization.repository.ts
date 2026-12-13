@@ -87,6 +87,7 @@ interface OrganizationSettingsUpdate {
   minimum_release_age_days?: number;
   service_level_targets_enabled?: boolean;
   service_level_targets?: Partial<ServiceLevelTargetDays>;
+  ai_scans_enabled?: boolean;
 }
 
 export interface UpdateOrgSettingsRequestOptions

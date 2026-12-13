@@ -21,6 +21,7 @@ export enum ActionClassType {
   Analyzer = "Analyzer",
   Analysis = "Analysis",
   Organization = "Organization",
+  AiScan = "AiScan",
   // Spelling matches the value the API sends.
   Unkown = "Unkown",
 }
@@ -62,6 +63,19 @@ export enum ActionType {
   ExceptionEdited = "ExceptionEdited",
   ExceptionRevoked = "ExceptionRevoked",
   ExceptionExpired = "ExceptionExpired",
+  AiScanStarted = "AiScanStarted",
+  AiScanStopped = "AiScanStopped",
+  AiScanFailed = "AiScanFailed",
+  AiScansSwitchedOn = "AiScansSwitchedOn",
+  AiScansSwitchedOff = "AiScansSwitchedOff",
+  AiScanEndpointCreated = "AiScanEndpointCreated",
+  AiScanEndpointUpdated = "AiScanEndpointUpdated",
+  AiScanEndpointDeleted = "AiScanEndpointDeleted",
+  AiScanEndpointKeyChanged = "AiScanEndpointKeyChanged",
+  AiScanRecordDownloaded = "AiScanRecordDownloaded",
+  AiScanConsentGiven = "AiScanConsentGiven",
+  AiScanConsentWithdrawn = "AiScanConsentWithdrawn",
+  ProjectHostedAiScansChanged = "ProjectHostedAiScansChanged",
 }
 
 export class AuditLog {

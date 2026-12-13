@@ -214,12 +214,11 @@ export interface BulkSyncFromExternalRequestOptions extends AuthRepoMethodPostRe
 // OAuth Request Options
 export interface GetClickUpOAuthUrlRequestOptions extends AuthRepoMethodGetRequestOptions {
   orgId: string;
-  redirectUri: string;
 }
 
 export interface ExchangeClickUpOAuthCodeRequestOptions extends AuthRepoMethodPostRequestOptions<{
   code: string;
-  redirect_uri: string;
+  state: string;
 }> {
   orgId: string;
 }
@@ -1024,26 +1023,48 @@ export class TicketsRepository extends BaseRepository {
   // ============================================
 
   /**
-   * Get ClickUp OAuth authorization URL
+   * Get the redirect URL to register in the ClickUp OAuth app
    */
-  async getClickUpOAuthUrl(
+  async getClickUpOAuthRedirectUri(
     options: GetClickUpOAuthUrlRequestOptions,
-  ): Promise<DataResponse<{ url: string }>> {
-    const RELATIVE_URL = `/org/${options.orgId}/tickets/integrations/clickup/oauth/url`;
+  ): Promise<DataResponse<{ redirect_uri: string }>> {
+    const RELATIVE_URL = `/org/${options.orgId}/tickets/integrations/clickup/oauth/redirect-uri`;
 
-    const response = await this.getRequest<DataResponse<{ url: string }>>({
-      queryParams: {
-        redirect_uri: options.redirectUri,
-      },
+    const response = await this.getRequest<
+      DataResponse<{ redirect_uri: string }>
+    >({
       url: this.buildUrl(RELATIVE_URL),
       handleBusinessErrors: options.handleBusinessErrors,
       handleHTTPErrors: options.handleHTTPErrors,
       handleOtherErrors: options.handleOtherErrors,
     });
 
-    return Entity.unMarshal<DataResponse<{ url: string }>>(
+    return Entity.unMarshal<DataResponse<{ redirect_uri: string }>>(
       response,
-      DataResponse<{ url: string }>,
+      DataResponse<{ redirect_uri: string }>,
+    );
+  }
+
+  /**
+   * Get ClickUp OAuth authorization URL
+   */
+  async getClickUpOAuthUrl(
+    options: GetClickUpOAuthUrlRequestOptions,
+  ): Promise<DataResponse<{ url: string; state: string }>> {
+    const RELATIVE_URL = `/org/${options.orgId}/tickets/integrations/clickup/oauth/url`;
+
+    const response = await this.getRequest<
+      DataResponse<{ url: string; state: string }>
+    >({
+      url: this.buildUrl(RELATIVE_URL),
+      handleBusinessErrors: options.handleBusinessErrors,
+      handleHTTPErrors: options.handleHTTPErrors,
+      handleOtherErrors: options.handleOtherErrors,
+    });
+
+    return Entity.unMarshal<DataResponse<{ url: string; state: string }>>(
+      response,
+      DataResponse<{ url: string; state: string }>,
     );
   }
 
@@ -1057,7 +1078,7 @@ export class TicketsRepository extends BaseRepository {
 
     const response = await this.postRequest<
       DataResponse<{ access_token: string }>,
-      { code: string; redirect_uri: string }
+      { code: string; state: string }
     >({
       data: options.data,
       url: this.buildUrl(RELATIVE_URL),

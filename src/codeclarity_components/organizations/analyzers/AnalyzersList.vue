@@ -211,7 +211,10 @@ defineExpose({ fetchAnalyzers, orgInfo });
         {{ formatShortDate(row.created_on) }}
       </template>
       <template #cell-actions="{ row }">
-        <div class="flex items-center gap-2">
+        <span v-if="row.global" class="text-xs text-muted-foreground">
+          Shared by all organisations
+        </span>
+        <div v-else class="flex items-center gap-2">
           <Button
             :as="RouterLink"
             :to="{

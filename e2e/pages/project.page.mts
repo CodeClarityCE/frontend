@@ -16,8 +16,16 @@ export class ProjectPage {
     this.section = page.getByRole("region", { name: "Updates" });
   }
 
-  signIn(options: Parameters<UpdatesPage["signIn"]>[0] = {}): Promise<void> {
-    return this.updates.signIn(options);
+  async signIn(
+    options: Parameters<UpdatesPage["signIn"]>[0] = {},
+  ): Promise<void> {
+    await this.updates.signIn(options);
+    // The project has no AI scans; the organization leaves them off by default.
+    await this.page.route("**/api/org/*/projects/*/ai_scans**", (route) =>
+      route.fulfill({
+        json: { status_code: 200, status: "success", data: [] },
+      }),
+    );
   }
 
   async goto(projectId: string): Promise<void> {

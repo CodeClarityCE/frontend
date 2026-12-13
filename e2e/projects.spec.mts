@@ -1048,6 +1048,36 @@ test.describe("Project settings", () => {
     await axe(page);
   });
 
+  test("an admin keeps a project's AI scans off hosted endpoints", async ({
+    page,
+  }) => {
+    const projects = new ProjectsPage(page);
+    await projects.signIn({
+      projects: [project("p-2", "example/api-server")],
+    });
+    await projects.gotoList();
+
+    await page
+      .getByRole("button", { name: "Settings for example/api-server" })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Settings for example/api-server",
+    });
+    const hosted = dialog.getByRole("switch", {
+      name: "Allow AI scans on hosted endpoints",
+    });
+    await expect(hosted).toBeChecked();
+    await expect(dialog).toContainText("stops its active scans on hosted ones");
+    await hosted.click();
+    const patch = page.waitForRequest((r) => r.method() === "PATCH");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    expect((await patch).postDataJSON()).toEqual({
+      minimum_release_age_days: null,
+      allow_hosted_ai_scans: false,
+    });
+    await expect(dialog).toBeHidden();
+  });
+
   test("an admin's row keeps one button named after its analyses", async ({
     page,
   }) => {

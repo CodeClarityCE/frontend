@@ -36,7 +36,10 @@ import {
 } from "../tickets.entity";
 import { TicketsRepository } from "../tickets.repository";
 
-import { takeClickUpOAuthToken } from "./clickup-oauth-handoff";
+import {
+  keepClickUpOAuthState,
+  takeClickUpOAuthToken,
+} from "./clickup-oauth-handoff";
 import { connectionFailureText } from "./connection-test";
 
 const props = defineProps<{
@@ -135,13 +138,28 @@ function onOpenChange(open: boolean): void {
   if (!open) close();
 }
 
-// OAuth redirect URI
-function getOAuthRedirectUri(): string {
-  return `${window.location.origin}/tickets/integrations/clickup/callback`;
+// The redirect URL the API sends to ClickUp, to register in the ClickUp app.
+const oauthRedirectUri = ref("");
+
+async function loadOAuthRedirectUri(): Promise<void> {
+  const orgId = userStore.defaultOrg?.id;
+  if (!orgId || !auth.getAuthenticated) return;
+  try {
+    const response = await ticketsRepository.getClickUpOAuthRedirectUri({
+      orgId,
+      handleBusinessErrors: true,
+      handleHTTPErrors: true,
+      handleOtherErrors: true,
+    });
+    oauthRedirectUri.value = response.data.redirect_uri;
+  } catch {
+    oauthRedirectUri.value = "";
+  }
 }
 
 async function copyRedirectUri(): Promise<void> {
-  if (!(await copyToClipboard(getOAuthRedirectUri()))) return;
+  if (!oauthRedirectUri.value) return;
+  if (!(await copyToClipboard(oauthRedirectUri.value))) return;
   testResult.value = {
     success: true,
     message: "Redirect URL copied to clipboard!",
@@ -163,14 +181,14 @@ async function startOAuthFlow(): Promise<void> {
   try {
     const response = await ticketsRepository.getClickUpOAuthUrl({
       orgId,
-      redirectUri: getOAuthRedirectUri(),
       handleBusinessErrors: true,
       handleHTTPErrors: true,
       handleOtherErrors: true,
     });
 
-    // Store state in sessionStorage for callback verification
+    // The callback page accepts ClickUp's reply only with this state.
     sessionStorage.setItem("clickup_oauth_org_id", orgId);
+    await keepClickUpOAuthState(response.data.state);
 
     // Redirect to ClickUp OAuth
     window.location.href = response.data.url;
@@ -579,6 +597,7 @@ watch(folderId, () => {
 
 // Check for OAuth token from callback or existing config on mount
 onMounted(async (): Promise<void> => {
+  void loadOAuthRedirectUri();
   const oauthToken = takeClickUpOAuthToken();
   if (oauthToken) {
     // Switch to the OAuth tab and use the in-memory OAuth token
@@ -880,13 +899,14 @@ async function fetchWorkspacesWithOAuth(): Promise<void> {
                 <code
                   class="flex-1 break-all rounded-control border bg-card px-2 py-1 text-xs text-foreground-strong"
                 >
-                  {{ getOAuthRedirectUri() }}
+                  {{ oauthRedirectUri || "Loading…" }}
                 </code>
                 <Button
                   variant="ghost"
                   size="sm"
                   class="shrink-0 h-7 px-2"
                   aria-label="Copy the redirect URL"
+                  :disabled="!oauthRedirectUri"
                   @click="copyRedirectUri"
                 >
                   <Copy aria-hidden="true" class="size-4" />

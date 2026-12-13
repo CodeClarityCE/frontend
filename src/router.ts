@@ -6,6 +6,8 @@ import {
   type RouteLocationNormalized,
 } from "vue-router";
 
+import AiScanFindingView from "@/codeclarity_components/ai_scans/AiScanFindingView.vue";
+import AiScanView from "@/codeclarity_components/ai_scans/AiScanView.vue";
 import AnalysesView from "@/codeclarity_components/analyses/AnalysesView.vue";
 import { AuthRepository } from "@/codeclarity_components/authentication/auth.repository";
 import type { AuthenticatedUser } from "@/codeclarity_components/authentication/authenticated_user.entity";
@@ -42,6 +44,7 @@ import { BusinessLogicError, gotNoAnswer } from "@/utils/api/BaseRepository";
 import { ensureFreshAccessToken } from "@/utils/api/session";
 import { logger } from "@/utils/logger";
 import { pageTitle } from "@/utils/page-title";
+import { withWaiting } from "@/utils/waiting-title";
 
 // Helper functions to reduce complexity in beforeEach guard
 // "no_answer": the request got no response, as when the page unloads mid-navigation.
@@ -176,6 +179,19 @@ const router = createRouter({
       component: ProjectView as Component,
       props: true,
       meta: { pageQuery: ["update"] },
+    },
+    {
+      path: "/project/:projectId/ai-scans/:scanId",
+      name: "aiScan",
+      component: AiScanView as Component,
+      props: true,
+      meta: { pageQuery: ["show"] },
+    },
+    {
+      path: "/project/:projectId/ai-scans/:scanId/findings/:findingKey",
+      name: "aiScanFinding",
+      component: AiScanFindingView as Component,
+      props: true,
     },
     {
       path: "/tickets/integrations/clickup/callback",
@@ -419,7 +435,7 @@ router.beforeEach(async (to) => {
 });
 
 router.afterEach((to) => {
-  document.title = pageTitle(to);
+  document.title = withWaiting(pageTitle(to));
 });
 
 export default router;

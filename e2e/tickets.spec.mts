@@ -312,6 +312,41 @@ test.describe("Ticket page", () => {
     await expect(tickets.detail()).toContainText("CVSS v3.1");
   });
 
+  test("an AI scan finding ticket shows the finding's text and links to it", async ({
+    page,
+  }) => {
+    const tickets = new TicketsPage(page);
+    await tickets.signIn({
+      detail: {
+        id: "t-ai",
+        title: "Any org ADMIN can rewrite any analyzer row",
+        type: "AI_FINDING",
+        vulnerability_id: undefined,
+        affected_package: undefined,
+        remediation: null,
+        instances: [],
+        description:
+          "## AI scan finding F16: Any org ADMIN can rewrite any analyzer row\n\n### Suggested fix\n\nCheck the analyzer's organization before the update.\n\n<b>not html</b>",
+        ai_finding: { project_id: "proj-2", ai_scan_id: "scan-1", key: "F16" },
+      },
+    });
+    await tickets.goto("/tickets/t-ai");
+
+    const detail = tickets.detail();
+    await expect(detail).toContainText("AI scan finding ticket");
+    const finding = detail.getByRole("region", { name: "AI scan finding" });
+    await expect(
+      finding.getByRole("heading", { name: "Suggested fix" }),
+    ).toBeVisible();
+    // Markdown, never HTML.
+    await expect(finding).toContainText("<b>not html</b>");
+    await expect(
+      finding.getByRole("link", { name: "Open F16 in its latest AI scan" }),
+    ).toHaveAttribute("href", "/project/proj-2/ai-scans/scan-1/findings/F16");
+    await expect(detail).not.toContainText("CVSS v3.1");
+    await axe(page);
+  });
+
   test("says when the ticket does not exist", async ({ page }) => {
     const tickets = new TicketsPage(page);
     await tickets.signIn({ missing: true });

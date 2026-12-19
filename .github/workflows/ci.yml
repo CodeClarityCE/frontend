@@ -30,7 +30,7 @@ jobs:
       test-command: pnpm test:unit:run
       # Mocked Playwright suite, default projects (chromium, pixel-5). Keep the image in step
       # with @playwright/test and .cloud/scripts/e2e-baselines.sh.
-      e2e-image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      e2e-image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       # CI=true means one worker in the config; a runner has room for four.
       e2e-command: pnpm exec playwright test --workers=4
 

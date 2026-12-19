@@ -2,7 +2,7 @@
 import { Info } from "@lucide/vue";
 
 // Not dismissible during the preview; the docs cover unmeasured JavaScript and hosted endpoints.
-const DOCS_URL = "https://doc.codeclarity.io/docs/ai-scans";
+const DOCS_URL = "https://www.codeclarity.io/docs/features/ai-scans";
 </script>
 
 <template>

@@ -7,7 +7,7 @@
     - paragraph:
       - text: AI scan findings are suggestions from a language model and need your review. In our only test, it found 1 of 6 known vulnerabilities in one project.
       - link "How AI scans work":
-        - /url: https://doc.codeclarity.io/docs/ai-scans
+        - /url: https://www.codeclarity.io/docs/features/ai-scans
   - tablist "AI scan":
     - tab "Findings"
     - tab "Live"

@@ -301,7 +301,8 @@ test.describe("New Dataset", () => {
     await expectScreenshots(page, "datasets-create-errors");
   });
 
-  test("the open integration list passes axe", async ({ page }) => {
+  // reka-ui 2.12 leaves the focusable sidebar under aria-hidden; see CodeClarityCE/frontend#288.
+  test.fixme("the open integration list passes axe", async ({ page }) => {
     const datasets = new DatasetsPage(page);
     await datasets.signIn();
     await datasets.gotoCreate();

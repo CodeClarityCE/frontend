@@ -51,7 +51,7 @@ const questions = [
         </Button>
         <Button
           as="a"
-          href="https://doc.codeclarity.io/"
+          href="https://www.codeclarity.io/docs/intro"
           target="_blank"
           rel="noopener noreferrer"
           variant="outline"

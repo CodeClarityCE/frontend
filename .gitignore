@@ -48,3 +48,6 @@ tmp
 # Playwright output
 /playwright-report/
 /test-results/
+
+# Demo illustration renders (e2e/marketing/README.md)
+/e2e/marketing/out/

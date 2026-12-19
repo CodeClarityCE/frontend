@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>CodeClarity demo illustration</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        font-family: system-ui, sans-serif;
+      }
+      #stage {
+        position: relative;
+        width: 970px;
+        height: 700px;
+        overflow: hidden;
+      }
+      /* A soft brand-green glow behind the window. */
+      .glow {
+        position: absolute;
+        inset: 60px 80px 40px 80px;
+        border-radius: 50%;
+        background: radial-gradient(
+          closest-side,
+          rgba(29, 206, 121, 0.35),
+          rgba(29, 206, 121, 0)
+        );
+        filter: blur(20px);
+      }
+      .window {
+        position: absolute;
+        left: 150px;
+        top: 40px;
+        width: 700px;
+        border-radius: 14px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow:
+          0 2px 6px rgba(17, 17, 17, 0.08),
+          0 30px 60px -12px rgba(17, 17, 17, 0.35);
+      }
+      .chrome {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 34px;
+        padding: 0 14px;
+        background: #f3f4f6;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+      }
+      .url {
+        flex: 1;
+        margin: 0 70px 0 40px;
+        height: 20px;
+        border-radius: 6px;
+        background: #fff;
+        color: #6b7280;
+        font-family: Lato, "Helvetica Neue", Arial, sans-serif;
+        font-size: 11px;
+        line-height: 20px;
+        text-align: center;
+      }
+      .window img {
+        display: block;
+        width: 100%;
+      }
+      .card {
+        position: absolute;
+        display: block;
+        border-radius: 12px;
+        box-shadow:
+          0 2px 4px rgba(17, 17, 17, 0.06),
+          0 24px 48px -10px rgba(17, 17, 17, 0.3);
+      }
+      .fix-next {
+        left: 28px;
+        bottom: 40px;
+        width: 310px;
+        transform: rotate(-1.5deg);
+      }
+      .summary {
+        right: 16px;
+        top: 150px;
+        width: 250px;
+        transform: rotate(2deg);
+      }
+      .licenses {
+        left: 24px;
+        top: 150px;
+        width: 240px;
+        transform: rotate(-2deg);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div class="glow"></div>
+      <div class="window">
+        <div class="chrome">
+          <span class="dot" style="background: #ff5f57"></span>
+          <span class="dot" style="background: #febc2e"></span>
+          <span class="dot" style="background: #28c840"></span>
+          <span class="url">localhost</span>
+        </div>
+        <img src="out/hero.png" alt="" />
+      </div>
+      <img class="card fix-next" src="out/fix-next.png" alt="" />
+      <img class="card summary" src="out/summary.png" alt="" />
+      <img class="card licenses" src="out/licenses.png" alt="" />
+    </div>
+  </body>
+</html>

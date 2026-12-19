@@ -3,6 +3,7 @@
   "entry": [
     "e2e/real-stack/*.journey.mts",
     "e2e/contracts/capture.mts",
+    "e2e/marketing/*.shot.mts",
     "eslint-rules/*.d.ts"
   ]
 }

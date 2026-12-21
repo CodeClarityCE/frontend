@@ -18,7 +18,7 @@ set -eu
 
 # Keep in sync with @playwright/test in package.json and e2e-image in .github/workflows/ci.yml
 # (tests/unit/e2e/playwright-version.test.ts fails when they differ).
-IMAGE="mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
+IMAGE="mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MODE=update

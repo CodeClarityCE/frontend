@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SelectContentEmits, SelectContentProps } from "reka-ui";
-import { type HTMLAttributes, nextTick, onBeforeUnmount, watch } from "vue";
+import { type HTMLAttributes, onBeforeUnmount, watch } from "vue";
 import { reactiveOmit } from "@vueuse/core";
 import {
   injectSelectRootContext,
@@ -30,23 +30,43 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
 
 // Reka hides the rest of the page with aria-hidden while the list is open but
 // leaves it focusable; making it inert too keeps assistive tech and focus in step.
+// Reka may hide the page after the list opens, so follow its marker as it changes.
 const root = injectSelectRootContext();
-let madeInert: Element[] = [];
+const madeInert = new Set<Element>();
+let observer: MutationObserver | undefined;
 
-function releaseInert(): void {
-  madeInert.forEach((el) => el.removeAttribute("inert"));
-  madeInert = [];
+function followHidden(): void {
+  for (const el of document.querySelectorAll("[data-aria-hidden]")) {
+    if (!madeInert.has(el) && !el.hasAttribute("inert")) {
+      el.setAttribute("inert", "");
+      madeInert.add(el);
+    }
+  }
+  for (const el of madeInert) {
+    if (!el.hasAttribute("data-aria-hidden")) {
+      el.removeAttribute("inert");
+      madeInert.delete(el);
+    }
+  }
 }
 
-watch(root.open, async (open) => {
+function releaseInert(): void {
+  observer?.disconnect();
+  observer = undefined;
+  madeInert.forEach((el) => el.removeAttribute("inert"));
+  madeInert.clear();
+}
+
+watch(root.open, (open) => {
   releaseInert();
   if (!open) return;
-  await nextTick();
-  if (!root.open.value) return;
-  madeInert = [...document.querySelectorAll("[data-aria-hidden]")].filter(
-    (el) => !el.hasAttribute("inert"),
-  );
-  madeInert.forEach((el) => el.setAttribute("inert", ""));
+  followHidden();
+  observer = new MutationObserver(followHidden);
+  observer.observe(document.body, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-aria-hidden"],
+  });
 });
 
 onBeforeUnmount(releaseInert);

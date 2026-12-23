@@ -17,7 +17,7 @@ RUN corepack install && chmod -R a+rwX /opt/corepack
 # Dev image
 FROM toolchain AS frontend-dev
 COPY --link . /app/
-# Standalone install in /app. /app/pnpm-workspace.yaml (bind-mounted from
+# Standalone install in /app. /pnpm-workspace.yaml (bind-mounted from
 # frontend/.cloud/docker/pnpm-workspace.yaml on host) provides allowBuilds and the
 # minimumReleaseAge gate so this container does not need the repo-root workspace yaml.
 ENTRYPOINT ["/bin/sh", "-c" , "pnpm install && pnpm run dev --host"]

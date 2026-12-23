@@ -1,10 +1,15 @@
-# This file is bind-mounted into the frontend-dev container at /app/pnpm-workspace.yaml
-# so the container's standalone `pnpm install` reads these settings (allowBuilds
-# verdicts + minimumReleaseAge override) WITHOUT polluting the host's frontend/ root
-# (which would make pnpm treat frontend/ as a sub-workspace and fight the root workspace).
+# This file is bind-mounted into the frontend-dev container at /pnpm-workspace.yaml, one level
+# above the package in /app, so the container's standalone `pnpm install` reads these settings
+# (allowBuilds verdicts + minimumReleaseAge). Mounted in /app, it would make Docker leave an
+# empty pnpm-workspace.yaml in the host's frontend/, and pnpm would then take frontend/ for its own
+# workspace and skip the root policy. CI and the image builds copy it into the package instead.
 #
-# Mount declaration lives in frontend/.cloud/docker/docker-compose.yaml:
-#   - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
+# Mount declaration lives in frontend/.cloud/docker/docker-compose.yaml.
+packages:
+  - app
+
+# Keep the lockfile and node_modules in /app, not next to this file.
+sharedWorkspaceLockfile: false
 
 # Cooling-off window before a freshly published version may be resolved, in
 # minutes. 4320 is 3 days. Mirrors the root pnpm-workspace.yaml; the root

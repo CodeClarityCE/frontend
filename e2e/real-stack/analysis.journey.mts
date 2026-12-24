@@ -130,12 +130,17 @@ test.describe.serial("an uploaded npm project", () => {
     await logIn(page);
 
     await test.step("the dashboard's fix-next list leads to the advisory", async () => {
-      await page.goto("/");
-      await page
+      const remediation = page
         .getByRole("list", { name: "Remediations to fix next" })
         .getByRole("link", { name: /\bms\b/ })
-        .first()
-        .click(LOADED);
+        .first();
+      // The API stores a finished analysis's vulnerabilities every 10 s, and the
+      // dashboard reads them once, so reload it until they are there.
+      await expect(async () => {
+        await page.goto("/");
+        await expect(remediation).toBeVisible({ timeout: 5_000 });
+      }).toPass(LOADED);
+      await remediation.click(LOADED);
       await expect(page).toHaveURL(/\/vulnerabilities\//, LOADED);
     });
 
